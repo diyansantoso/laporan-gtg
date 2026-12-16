@@ -304,3 +304,58 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
 }
 .tombol.sedang-proses { cursor: wait; }
 .form-sibuk a.tombol { pointer-events: none; opacity: .55; }
+
+/* ---------- Tampilan terpisah: tamu / owner / admin ---------- */
+.menu-desktop .menu-keluar {
+  background: transparent; border: 1px solid #2b557c; color: #e7f0f8;
+  min-height: 44px; padding: 9px 16px; border-radius: 999px;
+  font-weight: 700; font-size: 15px; cursor: pointer; font-family: inherit;
+}
+.drawer .menu-keluar {
+  background: transparent; border: 0; color: var(--teks); text-align: left;
+  font-weight: 700; font-size: 17px; padding: 14px 10px; border-radius: 10px;
+  min-height: 48px; cursor: pointer; font-family: inherit; width: 100%;
+}
+.drawer .menu-keluar:hover { background: var(--latar); }
+.layar-masuk {
+  max-width: 560px; margin: 28px auto; background: #fff;
+  border: 1px solid var(--garis); border-radius: 20px; padding: 30px 28px;
+  box-shadow: 0 14px 36px rgba(6, 42, 74, .10);
+}
+.layar-masuk h1 { color: var(--navy); margin: 14px 0 8px; font-size: clamp(26px, 4.5vw, 34px); line-height: 1.15; }
+.layar-masuk label { display: grid; gap: 6px; font-weight: 700; color: var(--navy); margin: 18px 0 6px; }
+.layar-masuk input {
+  min-height: 54px; font-size: 16px; padding: 12px 16px; width: 100%;
+  border: 1px solid var(--garis); border-radius: 12px; background: #fff;
+  color: var(--teks); font-family: inherit; font-weight: 400;
+}
+.owner-hero {
+  background: linear-gradient(135deg, var(--navy), var(--navy-2)); color: #fff;
+  border-radius: 20px; padding: 32px 30px; margin-bottom: 22px;
+}
+.owner-kicker { color: #b9d2e6; font-weight: 700; margin: 0; font-size: 14px; letter-spacing: .03em; }
+.owner-hero h1 { margin: 8px 0 2px; font-size: clamp(28px, 5vw, 40px); line-height: 1.12; }
+.owner-area { color: #c7dcee; margin: 0 0 20px; }
+.owner-status {
+  display: inline-flex; align-items: center; gap: 12px; font-size: clamp(24px, 4vw, 32px);
+  font-weight: 900; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.25);
+  padding: 12px 22px; border-radius: 999px;
+}
+.owner-hero.normal .owner-status { color: #5eead4; }
+.owner-hero.perhatian .owner-status { color: #fcd34d; }
+.owner-hero.offline .owner-status { color: #fca5a5; }
+.owner-status .ikon-besar {
+  width: 40px; height: 40px; border-radius: 50%; display: inline-flex;
+  align-items: center; justify-content: center; color: #fff; font-size: 22px; flex: 0 0 auto;
+}
+.owner-hero.normal .ikon-besar { background: var(--teal); }
+.owner-hero.perhatian .ikon-besar { background: var(--kuning); }
+.owner-hero.offline .ikon-besar { background: var(--merah); }
+.owner-ringkas { font-size: 18px; color: #e7f0f8; max-width: 640px; margin: 20px 0 6px; }
+.owner-berikutnya { color: #c7dcee; margin: 0 0 8px; }
+.owner-hero .tombol { border-color: transparent; }
+@media (max-width: 760px) {
+  .layar-masuk { padding: 24px 20px; margin: 12px auto; }
+  .owner-hero { padding: 26px 20px; }
+  .owner-hero .aksi-baris .tombol { flex: 1; justify-content: center; }
+}

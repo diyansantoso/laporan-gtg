@@ -6,8 +6,8 @@
   <title>Laporan CCTV Villa — GTG COMPUTER</title>
   <meta name="description" content="Laporan hasil pengecekan CCTV villa berkala untuk owner: kondisi kamera, rekaman, pantauan dari HP, rekomendasi, dan riwayat kunjungan.">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="stylesheet" href="css/style.css?v=20261216-cetak-bersih-1">
-  <link rel="stylesheet" href="css/print.css?v=20261216-cetak-bersih-1" media="print">
+  <link rel="stylesheet" href="css/style.css?v=20261216-owner-admin-1">
+  <link rel="stylesheet" href="css/print.css?v=20261216-owner-admin-1" media="print">
 </head>
 <body>
   <header class="kepala no-print">
@@ -15,15 +15,8 @@
       <span class="merek-nama">GTG COMPUTER</span>
       <span class="merek-tag">Laporan Pengecekan CCTV Villa</span>
     </a>
-    <nav class="menu-desktop" aria-label="Menu utama">
-      <a href="#/">Beranda</a>
-      <a href="#/tanggal">Laporan per Tanggal</a>
-      <a href="#/semua">Semua Villa</a>
-      <a href="#/admin">Input Laporan (Admin)</a>
-      <a href="#/cara">Cara Membaca Laporan</a>
-      <a class="menu-masuk" href="#/masuk">Masuk Laporan</a>
-      <a class="tombol-wa" href="https://wa.me/6285738127969" target="_blank" rel="noopener">WA: 085738127969</a>
-    </nav>
+    <!-- Menu diisi js/app.js sesuai peran: belum masuk / owner / admin -->
+    <nav class="menu-desktop" id="menuDesktop" aria-label="Menu utama"></nav>
     <button class="hamburger" id="tombolMenu" aria-label="Buka menu" aria-expanded="false" aria-controls="drawer">
       <span></span><span></span><span></span>
     </button>
@@ -33,13 +26,7 @@
   <aside class="drawer no-print" id="drawer" aria-label="Menu">
     <button class="drawer-tutup" id="tombolTutupMenu" aria-label="Tutup menu">&times;</button>
     <p class="drawer-judul">GTG COMPUTER</p>
-    <a href="#/">Beranda</a>
-    <a href="#/tanggal">Laporan per Tanggal</a>
-    <a href="#/semua">Semua Villa</a>
-    <a href="#/admin">Input Laporan (Admin)</a>
-    <a href="#/cara">Cara Membaca Laporan</a>
-    <a class="menu-masuk" href="#/masuk">Masuk Laporan</a>
-    <a href="https://wa.me/6285738127969" target="_blank" rel="noopener">Chat WhatsApp</a>
+    <div id="menuDrawer"></div>
     <p class="drawer-catatan">Hasil pengecekan CCTV villa berkala untuk owner: kamera, rekaman, dan tindak lanjut.</p>
   </aside>
 
@@ -50,7 +37,7 @@
     <p class="kaki-kecil" id="kakiContoh">Data di halaman ini contoh, bukan pelanggan asli. Detail teknis perangkat disimpan teknisi terpisah.</p>
   </footer>
 
-  <script src="js/data.js?v=20261216-cetak-bersih-1"></script>
-  <script src="js/app.js?v=20261216-cetak-bersih-1"></script>
+  <script src="js/data.js?v=20261216-owner-admin-1"></script>
+  <script src="js/app.js?v=20261216-owner-admin-1"></script>
 </body>
 </html>

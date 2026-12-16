@@ -25,15 +25,22 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
    lembar laporan: header/footer browser (tanggal, jam, judul, alamat situs)
    dimatikan lewat `@page { margin: 0 }` + padding lembar; bila browser masih
    menampilkannya, matikan opsi "Header dan footer" di jendela cetak.
-4. **Owner** membuka beranda: laporan terbaru terakhir paling atas,
-   section villa bermasalah/sedang dibahas, lalu semua villa.
-   Klik villa = detail persis mockup laporan CCTV villa
-   (ringkasan hasil pengecekan, kondisi tiap kamera, hasil rekaman &
-   pantauan dari HP, rekomendasi perbaikan, foto bukti pengecekan,
-   kesimpulan, tanda tangan) + riwayat tanggal.
+4. **Tampilan terpisah per peran:**
+   - Belum masuk: hanya layar masuk (kode akses) + Lihat Contoh Laporan
+     berlabel + Cara Membaca + WhatsApp. Menu admin/semua villa tidak tampil.
+   - Owner: Villa Saya (hasil cek terakhir, status besar, ringkasan satu
+     kalimat, pengecekan berikutnya), Riwayat, Cara Membaca, WhatsApp,
+     Keluar. Detail rapi: ringkasan → rekomendasi + keputusan
+     Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →
+     foto bukti asli (tanpa foto, bagian ini disembunyikan) → kesimpulan.
+     Istilah teknis kabel/DVR tidak tampil ke owner.
+   - Admin: Dashboard Kerja (jadwal terdekat, sudah/belum dicek, villa
+     bermasalah, keputusan owner masuk), Input Laporan, Data Villa,
+     Laporan per Tanggal, Lihat sebagai Owner (pratinjau tampilan owner),
+     Keluar. Tombol keputusan hanya untuk owner; admin melihat hasilnya.
 
 ## Keadaan data (jujur)
-- Tanpa login yang tampil **data contoh berlabel**, bukan pelanggan asli.
+- Tanpa login hanya layar masuk + contoh laporan berlabel yang tampil.
 - SQL `supabase/laporan-cctv.sql` sudah dijalankan di project Supabase GTG;
   tabel `laporan_*` terpisah terkunci (RLS, hanya service_role server).
 - API server `api/laporan.js` di Vercel memakai env `SUPABASE_URL` +
