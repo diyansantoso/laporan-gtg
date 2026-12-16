@@ -265,3 +265,10 @@ a { color: var(--navy-2); }
   .kartu-form { padding: 20px 18px; }
   .pilih { flex: 1; padding: 10px 8px; }
 }
+
+/* Foto bukti asli + baris khusus cetak */
+.foto img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.foto figcaption { margin-top: 6px; font-size: 14px; }
+figure.foto { margin: 0; }
+.hanya-cetak { display: none; }
+@media print { .hanya-cetak { display: block; } }

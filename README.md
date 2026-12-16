@@ -21,14 +21,20 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
    foto bukti, kesimpulan, tanda tangan) + riwayat tanggal.
 
 ## Keadaan data (jujur)
-- Data tampil sekarang **contoh berlabel**, bukan pelanggan asli.
-- Input Admin tersimpan di **browser ini saja** (localStorage) sampai
-  database aktif. Ada tombol unduh cadangan JSON di Admin Input.
-- Database: satu project Supabase GTG, tabel `laporan_*` terpisah terkunci.
-  SQL disiapkan di `supabase/laporan-cctv.sql` (**belum dijalankan**),
-  panduan di `docs/DATABASE.md`.
-- **Jangan isi data villa asli sebelum akses terbatas dipasang**
-  (login admin + tautan/login owner) dan halaman tetap noindex.
+- Tanpa login yang tampil **data contoh berlabel**, bukan pelanggan asli.
+- SQL `supabase/laporan-cctv.sql` sudah dijalankan di project Supabase GTG;
+  tabel `laporan_*` terpisah terkunci (RLS, hanya service_role server).
+- API server `api/laporan.js` di Vercel memakai env `SUPABASE_URL` +
+  `SUPABASE_SERVICE_ROLE_KEY` (diisi Diyan di Vercel, tidak di repo).
+- **Login admin**: menu Masuk, kode dari env `LAPORAN_KODE_ADMIN`
+  (diisi Diyan sendiri di Vercel, minimal 8 karakter, lalu Redeploy).
+- **Login owner**: kode per villa (`GTG-XXXX-XXXX-XXXX`) dibuat admin dari
+  menu Admin → Data Villa → "Kode Owner Villa Ini", dikirim ke owner lewat
+  WhatsApp. Owner hanya bisa membaca villa miliknya.
+- Foto bukti masuk bucket Storage privat `laporan-foto` (dibuat otomatis
+  server), tampil ke owner lewat tautan bertanda tangan 1 jam.
+- Data villa asli dimasukkan admin sesudah login; sesudah ada data asli,
+  data contoh tidak tampil lagi untuk yang sudah login.
 
 ## Struktur kode (terbaca manusia)
 ```
@@ -37,7 +43,9 @@ css/style.css               tampilan layar
 css/print.css               tampilan cetak A4 (hanya lembar laporan)
 js/data.js                  data contoh + template item cek
 js/app.js                   logika: beranda, per tanggal, detail,
-                            semua villa, admin input, data villa
+                            semua villa, admin input, data villa, masuk
+api/laporan.js              API server Vercel: login admin/owner,
+                            simpan villa/laporan/foto, keputusan owner
 supabase/laporan-cctv.sql   SQL tabel laporan_* (dijalankan Diyan)
 docs/DATABASE.md            panduan database + akses terbatas
 docs/DEPLOY.md              langkah deploy + domain laporan.gtg.my.id
@@ -48,5 +56,5 @@ AGENTS.md                   aturan kerja proyek ini
 Buka `index.html` langsung, atau `npx serve .`
 
 ## Deploy
-Situs statis tanpa build. Siap Vercel (`vercel.json`) atau Cloudflare Pages
-(`_headers`). Langkah domain ada di `docs/DEPLOY.md`.
+Situs statis + satu API server Vercel (`api/laporan.js`), tanpa build.
+Env wajib di Vercel: lihat `.env.example`. Langkah domain di `docs/DEPLOY.md`.

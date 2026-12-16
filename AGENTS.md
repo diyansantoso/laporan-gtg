@@ -21,9 +21,11 @@ OK / Tidak OK / Perlu Perhatian per item template → simpan.
 ## Aturan kode
 - Kode terstruktur dan terbaca manusia; Diyan harus bisa update sendiri.
 - Data contoh + template item di `js/data.js`. Tampilan di `css/`, logika di `js/app.js`.
-- Input Admin saat ini localStorage browser; database Supabase GTG tabel
-  `laporan_*` terpisah terkunci (SQL di `supabase/`, panduan `docs/DATABASE.md`).
-  Jangan klaim database aktif sebelum SQL + API + akses terbatas terbukti.
+- Data asli lewat API server `api/laporan.js` (Vercel) ke tabel `laporan_*`
+  Supabase GTG terkunci; service_role hanya di env Vercel server.
+  Login admin = env `LAPORAN_KODE_ADMIN`; login owner = kode per villa
+  dari menu Admin. Tanpa login hanya data contoh berlabel yang tampil.
+  localStorage hanya untuk mencoba alur data contoh.
 - Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,
   input 16px, safe-area, hormati prefers-reduced-motion.

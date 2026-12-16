@@ -1,0 +1,475 @@
+// ============================================================
+// API SERVER LAPORAN CCTV GTG — jalan di Vercel (server saja)
+// ------------------------------------------------------------
+// Kunci service_role HANYA dibaca dari env Vercel di server ini,
+// tidak pernah dikirim ke browser. Browser owner/admin memanggil
+// endpoint ini; tabel laporan_* di Supabase tetap terkunci RLS.
+//
+// Env Vercel yang wajib (diisi Diyan sendiri, jangan di chat):
+//   SUPABASE_URL                alamat project Supabase GTG
+//   SUPABASE_SERVICE_ROLE_KEY   kunci service_role (rahasia)
+//   LAPORAN_KODE_ADMIN          kode login admin pilihan Diyan
+//                               (minimal 8 karakter)
+//
+// Login owner: kode per villa dibuat admin dari menu Admin
+// (tombol "Kode Owner"), owner memasukkan kode itu di #/masuk.
+// Owner hanya bisa membaca villa miliknya.
+// ============================================================
+
+const crypto = require("crypto");
+
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const KODE_ADMIN = process.env.LAPORAN_KODE_ADMIN || "";
+const BUCKET_FOTO = "laporan-foto";
+const NAMA_COOKIE = "laporan_gtg_sesi";
+const SESI_HARI = 30;
+
+/* ---------- Util dasar ---------- */
+function sha256(teks) {
+  return crypto.createHash("sha256").update(String(teks)).digest();
+}
+// Rahasia penanda tangan sesi diturunkan dari service_role,
+// jadi tidak perlu env tambahan. Bila service_role diganti,
+// semua sesi + kode owner lama otomatis tidak berlaku.
+function rahasiaSesi() {
+  return sha256("laporan-gtg-sesi:" + SERVICE_KEY);
+}
+function samaAman(a, b) {
+  const ha = sha256(a), hb = sha256(b);
+  return crypto.timingSafeEqual(ha, hb);
+}
+function kirim(res, status, isi, headerTambahan) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    ...(headerTambahan || {}),
+  });
+  res.end(JSON.stringify(isi));
+}
+function bacaBody(req) {
+  return new Promise((selesai, gagal) => {
+    let data = "";
+    req.on("data", (potong) => {
+      data += potong;
+      if (data.length > 6 * 1024 * 1024) { gagal(new Error("body terlalu besar")); req.destroy(); }
+    });
+    req.on("end", () => {
+      try { selesai(data ? JSON.parse(data) : {}); }
+      catch { gagal(new Error("body bukan JSON")); }
+    });
+    req.on("error", gagal);
+  });
+}
+
+/* ---------- Sesi (cookie bertanda tangan) ---------- */
+function buatCookieSesi(sesi) {
+  const payload = Buffer.from(JSON.stringify({
+    ...sesi, exp: Date.now() + SESI_HARI * 24 * 60 * 60 * 1000,
+  })).toString("base64url");
+  const tanda = crypto.createHmac("sha256", rahasiaSesi())
+    .update(payload).digest("base64url");
+  return `${NAMA_COOKIE}=${payload}.${tanda}; Path=/; HttpOnly; Secure; ` +
+    `SameSite=Lax; Max-Age=${SESI_HARI * 24 * 60 * 60}`;
+}
+function bacaSesi(req) {
+  const cookie = req.headers.cookie || "";
+  const cocok = cookie.split(";").map((s) => s.trim())
+    .find((s) => s.startsWith(NAMA_COOKIE + "="));
+  if (!cocok) return null;
+  const [payload, tanda] = cocok.slice(NAMA_COOKIE.length + 1).split(".");
+  if (!payload || !tanda) return null;
+  const tandaBenar = crypto.createHmac("sha256", rahasiaSesi())
+    .update(payload).digest("base64url");
+  if (!samaAman(tanda, tandaBenar)) return null;
+  try {
+    const sesi = JSON.parse(Buffer.from(payload, "base64url").toString());
+    if (!sesi.exp || sesi.exp < Date.now()) return null;
+    if (sesi.peran !== "admin" && sesi.peran !== "owner") return null;
+    return sesi;
+  } catch { return null; }
+}
+
+/* ---------- Kode owner per villa ---------- */
+// Kode diturunkan dari rahasia server + id villa: admin bisa
+// menampilkannya kapan saja, server bisa memeriksanya tanpa
+// menyimpan kode di database. Ganti kode = ganti service_role.
+function kodeOwnerUntuk(villaId) {
+  const h = crypto.createHmac("sha256", rahasiaSesi())
+    .update("owner:" + villaId).digest();
+  const abjad = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let kode = "";
+  for (let i = 0; i < 12; i++) kode += abjad[h[i] % abjad.length];
+  return `GTG-${kode.slice(0, 4)}-${kode.slice(4, 8)}-${kode.slice(8, 12)}`;
+}
+
+/* ---------- Panggilan Supabase (service_role, server saja) ---------- */
+async function supabase(jalur, opsi = {}) {
+  const resp = await fetch(SUPABASE_URL + jalur, {
+    ...opsi,
+    headers: {
+      apikey: SERVICE_KEY,
+      Authorization: "Bearer " + SERVICE_KEY,
+      "Content-Type": "application/json",
+      ...(opsi.headers || {}),
+    },
+  });
+  const teks = await resp.text();
+  let isi = null;
+  try { isi = teks ? JSON.parse(teks) : null; } catch { isi = teks; }
+  if (!resp.ok) {
+    const pesan = (isi && (isi.message || isi.error)) || teks || resp.status;
+    throw new Error("Supabase: " + pesan);
+  }
+  return isi;
+}
+const rest = (tabelQuery, opsi) => supabase("/rest/v1/" + tabelQuery, opsi);
+
+async function pastikanBucketFoto() {
+  // Bucket privat dibuat otomatis bila belum ada.
+  try {
+    await supabase("/storage/v1/bucket", {
+      method: "POST",
+      body: JSON.stringify({ id: BUCKET_FOTO, name: BUCKET_FOTO, public: false }),
+    });
+  } catch (e) {
+    if (!/already exists|duplicate/i.test(e.message)) throw e;
+  }
+}
+async function urlFotoBertanda(path) {
+  try {
+    const hasil = await supabase(
+      `/storage/v1/object/sign/${BUCKET_FOTO}/${path.split("/").map(encodeURIComponent).join("/")}`,
+      { method: "POST", body: JSON.stringify({ expiresIn: 60 * 60 }) });
+    return hasil && hasil.signedURL ? SUPABASE_URL + "/storage/v1" + hasil.signedURL : "";
+  } catch { return ""; }
+}
+
+/* ---------- Ubah baris database -> bentuk tampilan website ---------- */
+const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+  "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+function labelTanggal(iso) {
+  if (!iso) return "—";
+  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
+  return `${d} ${BULAN[m - 1]} ${y}`;
+}
+const KELAS_KAPAN = { Segera: "offline", Berikutnya: "perhatian", Pantau: "normal" };
+
+async function ambilData(sesi) {
+  const filterVilla = sesi.peran === "owner" ? `&id=eq.${sesi.villaId}` : "";
+  const villas = await rest(
+    `laporan_villa?select=*&aktif=eq.true${filterVilla}&order=dibuat_pada.asc`);
+  if (!villas.length) return [];
+  const ids = villas.map((v) => v.id).join(",");
+  const [kamera, cek] = await Promise.all([
+    rest(`laporan_kamera?select=*&villa_id=in.(${ids})&aktif=eq.true&order=urutan.asc`),
+    rest(`laporan_cek?select=*&villa_id=in.(${ids})&order=tanggal.desc`),
+  ]);
+  let item = [], rekomendasi = [], foto = [];
+  if (cek.length) {
+    const cekIds = cek.map((c) => c.id).join(",");
+    [item, rekomendasi, foto] = await Promise.all([
+      rest(`laporan_item?select=*&cek_id=in.(${cekIds})&order=urutan.asc`),
+      rest(`laporan_rekomendasi?select=*&cek_id=in.(${cekIds})&order=urutan.asc`),
+      rest(`laporan_foto?select=*&cek_id=in.(${cekIds})&order=urutan.asc`),
+    ]);
+  }
+  const fotoDenganUrl = await Promise.all(foto.map(async (f) => ({
+    cek_id: f.cek_id, keterangan: f.keterangan,
+    url: await urlFotoBertanda(f.storage_path),
+  })));
+
+  return villas.map((v) => ({
+    id: v.id, nama: v.nama, area: v.area, owner: v.owner_nama, asli: true,
+    daftarKamera: kamera.filter((k) => k.villa_id === v.id).map((k) => k.lokasi),
+    laporan: cek.filter((c) => c.villa_id === v.id).map((c) => {
+      const items = item.filter((i) => i.cek_id === c.id);
+      const sistem = (jenis, nilaiBawaan) => {
+        const i = items.find((x) => x.jenis === jenis);
+        return i
+          ? { status: i.status, nilai: i.nilai || nilaiBawaan, keterangan: i.catatan }
+          : { status: "normal", nilai: nilaiBawaan, keterangan: "Tidak ada masalah." };
+      };
+      return {
+        id: c.id, villaId: v.id, asli: true,
+        tanggalISO: String(c.tanggal).slice(0, 10),
+        tanggal: labelTanggal(c.tanggal),
+        jam: c.jam || "—", teknisi: c.teknisi,
+        kunjunganBerikutnya: labelTanggal(c.kunjungan_berikutnya),
+        ringkasan: c.ringkasan, kesimpulan: c.kesimpulan,
+        fokusBerikutnya: c.fokus_berikutnya,
+        keputusanOwner: c.keputusan_owner || "",
+        kamera: items.filter((i) => i.jenis === "kamera").map((i) => ({
+          lokasi: i.nama, status: i.status, keterangan: i.catatan,
+        })),
+        rekaman: sistem("rekaman", "Normal"),
+        penyimpanan: sistem("penyimpanan", "—"),
+        lihatHp: sistem("lihat_hp", "Bisa"),
+        alatPerekam: sistem("alat_perekam", "Normal"),
+        rekomendasi: rekomendasi.filter((r) => r.cek_id === c.id).map((r) => ({
+          teks: r.teks, kapan: r.kapan, kelas: KELAS_KAPAN[r.kapan] || "perhatian",
+        })),
+        foto: fotoDenganUrl.filter((f) => f.cek_id === c.id && f.url),
+      };
+    }),
+  }));
+}
+
+/* ---------- Batas percobaan login (per alamat, di memori) ---------- */
+const percobaan = new Map();
+function bolehLogin(ip) {
+  const kini = Date.now();
+  const daftar = (percobaan.get(ip) || []).filter((t) => kini - t < 15 * 60 * 1000);
+  percobaan.set(ip, daftar);
+  return daftar.length < 10;
+}
+function catatGagalLogin(ip) {
+  const daftar = percobaan.get(ip) || [];
+  daftar.push(Date.now());
+  percobaan.set(ip, daftar);
+}
+
+/* ---------- Handler utama ---------- */
+module.exports = async (req, res) => {
+  if (!SUPABASE_URL || !SERVICE_KEY) {
+    return kirim(res, 503, { ok: false,
+      pesan: "Env SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belum lengkap di Vercel." });
+  }
+  const url = new URL(req.url, "https://laporan.gtg.my.id");
+  const aksi = url.searchParams.get("aksi") || "";
+  const sesi = bacaSesi(req);
+  const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "anon";
+
+  try {
+    /* --- Status + sesi --- */
+    if (req.method === "GET" && aksi === "status") {
+      let database = false;
+      try { await rest("laporan_villa?select=id&limit=1"); database = true; }
+      catch { database = false; }
+      return kirim(res, 200, {
+        ok: true, database,
+        adminSiap: KODE_ADMIN.length >= 8,
+        sesi: sesi ? { peran: sesi.peran, nama: sesi.nama || "", villaId: sesi.villaId || "" } : null,
+      });
+    }
+
+    /* --- Data laporan (hanya yang sudah login) --- */
+    if (req.method === "GET" && aksi === "data") {
+      if (!sesi) return kirim(res, 401, { ok: false, pesan: "Belum login." });
+      return kirim(res, 200, { ok: true, villa: await ambilData(sesi) });
+    }
+
+    if (req.method !== "POST") {
+      return kirim(res, 405, { ok: false, pesan: "Metode tidak didukung." });
+    }
+    const body = await bacaBody(req);
+
+    /* --- Login admin (kode env) / owner (kode per villa) --- */
+    if (aksi === "masuk") {
+      const kode = String(body.kode || "").trim();
+      if (!kode) return kirim(res, 400, { ok: false, pesan: "Kode wajib diisi." });
+      if (!bolehLogin(ip)) {
+        return kirim(res, 429, { ok: false,
+          pesan: "Terlalu banyak percobaan. Tunggu 15 menit lalu coba lagi." });
+      }
+      await new Promise((r) => setTimeout(r, 500)); // perlambat tebak kode
+
+      if (KODE_ADMIN.length >= 8 && samaAman(kode, KODE_ADMIN)) {
+        pastikanBucketFoto().catch(() => {}); // siapkan bucket privat
+        return kirim(res, 200, { ok: true, peran: "admin" },
+          { "Set-Cookie": buatCookieSesi({ peran: "admin", nama: "Admin GTG" }) });
+      }
+      // Kode owner: cocokkan dengan tiap villa aktif.
+      const villas = await rest("laporan_villa?select=id,nama&aktif=eq.true");
+      const villa = villas.find((v) => samaAman(kode.toUpperCase(), kodeOwnerUntuk(v.id)));
+      if (villa) {
+        return kirim(res, 200, { ok: true, peran: "owner", villa: villa.nama },
+          { "Set-Cookie": buatCookieSesi(
+            { peran: "owner", nama: villa.nama, villaId: villa.id }) });
+      }
+      catatGagalLogin(ip);
+      return kirim(res, 401, { ok: false, pesan: "Kode tidak dikenal." });
+    }
+
+    if (aksi === "keluar") {
+      return kirim(res, 200, { ok: true }, {
+        "Set-Cookie": `${NAMA_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+      });
+    }
+
+    /* --- Semua aksi di bawah wajib login --- */
+    if (!sesi) return kirim(res, 401, { ok: false, pesan: "Belum login." });
+    const wajibAdmin = () => {
+      if (sesi.peran !== "admin") {
+        kirim(res, 403, { ok: false, pesan: "Hanya admin." });
+        return false;
+      }
+      return true;
+    };
+
+    /* --- Admin: data villa baru (dibuat sekali) --- */
+    if (aksi === "simpan-villa") {
+      if (!wajibAdmin()) return;
+      const nama = String(body.nama || "").trim();
+      const daftarKamera = (body.daftarKamera || [])
+        .map((s) => String(s).trim()).filter(Boolean);
+      if (!nama || !daftarKamera.length) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Nama villa dan minimal satu kamera wajib diisi." });
+      }
+      const [villa] = await rest("laporan_villa", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          nama, area: String(body.area || "Bali").trim(),
+          owner_nama: String(body.owner || "").trim(), aktif: true,
+        }),
+      });
+      await rest("laporan_kamera", {
+        method: "POST",
+        body: JSON.stringify(daftarKamera.map((lokasi, i) => ({
+          villa_id: villa.id, lokasi, urutan: i, aktif: true,
+        }))),
+      });
+      return kirim(res, 200, { ok: true, villaId: villa.id,
+        kodeOwner: kodeOwnerUntuk(villa.id) });
+    }
+
+    /* --- Admin: tampilkan kode owner satu villa --- */
+    if (aksi === "kode-owner") {
+      if (!wajibAdmin()) return;
+      const villaId = String(body.villaId || "");
+      const [villa] = await rest(
+        `laporan_villa?select=id,nama&id=eq.${encodeURIComponent(villaId)}`);
+      if (!villa) return kirim(res, 404, { ok: false, pesan: "Villa tidak ditemukan." });
+      return kirim(res, 200, { ok: true, villa: villa.nama,
+        kodeOwner: kodeOwnerUntuk(villa.id) });
+    }
+
+    /* --- Admin: simpan laporan satu villa satu tanggal --- */
+    if (aksi === "simpan-laporan") {
+      if (!wajibAdmin()) return;
+      const lap = body.laporan || {};
+      const statusSah = ["normal", "perhatian", "offline"];
+      if (!lap.villaId || !/^\d{4}-\d{2}-\d{2}$/.test(lap.tanggalISO || "")) {
+        return kirim(res, 400, { ok: false, pesan: "Villa dan tanggal wajib benar." });
+      }
+      const semuaStatus = [...(lap.kamera || []).map((k) => k.status),
+        lap.rekaman?.status, lap.penyimpanan?.status,
+        lap.lihatHp?.status, lap.alatPerekam?.status];
+      const statusKeseluruhan = semuaStatus.includes("offline") ? "offline"
+        : semuaStatus.includes("perhatian") ? "perhatian" : "normal";
+      const kunjungan = /^\d{4}-\d{2}-\d{2}$/.test(lap.kunjunganBerikutnyaISO || "")
+        ? lap.kunjunganBerikutnyaISO : null;
+
+      const [cek] = await rest("laporan_cek?on_conflict=villa_id,tanggal", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify({
+          villa_id: lap.villaId, tanggal: lap.tanggalISO,
+          jam: lap.jam || "", teknisi: lap.teknisi || "Diyan Santoso",
+          status_keseluruhan: statusKeseluruhan,
+          ringkasan: lap.ringkasan || "", kesimpulan: lap.kesimpulan || "",
+          fokus_berikutnya: lap.fokusBerikutnya || "",
+          kunjungan_berikutnya: kunjungan,
+          diubah_pada: new Date().toISOString(),
+        }),
+      });
+
+      const itemBaris = [
+        ...(lap.kamera || []).map((k, i) => ({
+          cek_id: cek.id, jenis: "kamera", nama: String(k.lokasi),
+          status: statusSah.includes(k.status) ? k.status : "normal",
+          nilai: "", catatan: k.keterangan || "", urutan: i,
+        })),
+        ...[["rekaman", lap.rekaman], ["penyimpanan", lap.penyimpanan],
+            ["lihat_hp", lap.lihatHp], ["alat_perekam", lap.alatPerekam]]
+          .map(([jenis, s], i) => ({
+            cek_id: cek.id, jenis,
+            nama: { rekaman: "Rekaman", penyimpanan: "Penyimpanan",
+              lihat_hp: "Lihat dari HP", alat_perekam: "Alat Perekam" }[jenis],
+            status: statusSah.includes(s?.status) ? s.status : "normal",
+            nilai: s?.nilai || "", catatan: s?.keterangan || "", urutan: 100 + i,
+          })),
+      ];
+      // Ganti item + rekomendasi lama agar edit laporan bersih.
+      await rest(`laporan_item?cek_id=eq.${cek.id}`, { method: "DELETE" });
+      await rest("laporan_item", { method: "POST", body: JSON.stringify(itemBaris) });
+      await rest(`laporan_rekomendasi?cek_id=eq.${cek.id}`, { method: "DELETE" });
+      const rekomendasi = (lap.rekomendasi || []).filter((r) => r.teks);
+      if (rekomendasi.length) {
+        await rest("laporan_rekomendasi", {
+          method: "POST",
+          body: JSON.stringify(rekomendasi.map((r, i) => ({
+            cek_id: cek.id, teks: String(r.teks),
+            kapan: ["Segera", "Berikutnya", "Pantau"].includes(r.kapan)
+              ? r.kapan : "Berikutnya",
+            urutan: i,
+          }))),
+        });
+      }
+      return kirim(res, 200, { ok: true, cekId: cek.id });
+    }
+
+    /* --- Admin: unggah foto bukti ke bucket privat --- */
+    if (aksi === "unggah-foto") {
+      if (!wajibAdmin()) return;
+      const { villaId, tanggalISO, keterangan, dataBase64, mime } = body;
+      if (!villaId || !tanggalISO || !dataBase64) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Simpan laporan dulu, lalu unggah foto untuk villa + tanggal itu." });
+      }
+      const [cek] = await rest(
+        `laporan_cek?select=id&villa_id=eq.${encodeURIComponent(villaId)}` +
+        `&tanggal=eq.${encodeURIComponent(tanggalISO)}`);
+      if (!cek) {
+        return kirim(res, 404, { ok: false,
+          pesan: "Laporan villa + tanggal itu belum tersimpan." });
+      }
+      const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+      const path = `${villaId}/${tanggalISO}/${Date.now()}.${ext}`;
+      await pastikanBucketFoto();
+      const resp = await fetch(
+        `${SUPABASE_URL}/storage/v1/object/${BUCKET_FOTO}/${path}`, {
+          method: "POST",
+          headers: {
+            apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY,
+            "Content-Type": mime || "image/jpeg", "x-upsert": "true",
+          },
+          body: Buffer.from(dataBase64, "base64"),
+        });
+      if (!resp.ok) throw new Error("Unggah foto gagal: " + (await resp.text()));
+      await rest("laporan_foto", {
+        method: "POST",
+        body: JSON.stringify({
+          cek_id: cek.id, keterangan: String(keterangan || "Foto bukti"),
+          storage_path: path, urutan: Date.now() % 100000,
+        }),
+      });
+      return kirim(res, 200, { ok: true });
+    }
+
+    /* --- Owner/admin: keputusan Setuju / Ditunda --- */
+    if (aksi === "keputusan") {
+      const { cekId, keputusan } = body;
+      if (!["setuju", "ditunda"].includes(keputusan) || !cekId) {
+        return kirim(res, 400, { ok: false, pesan: "Keputusan tidak sah." });
+      }
+      let query = `laporan_cek?id=eq.${encodeURIComponent(cekId)}`;
+      if (sesi.peran === "owner") query += `&villa_id=eq.${sesi.villaId}`;
+      const hasil = await rest(query, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ keputusan_owner: keputusan }),
+      });
+      if (!hasil.length) {
+        return kirim(res, 404, { ok: false, pesan: "Laporan tidak ditemukan." });
+      }
+      return kirim(res, 200, { ok: true });
+    }
+
+    return kirim(res, 400, { ok: false, pesan: "Aksi tidak dikenal." });
+  } catch (e) {
+    return kirim(res, 500, { ok: false, pesan: e.message || "Kesalahan server." });
+  }
+};

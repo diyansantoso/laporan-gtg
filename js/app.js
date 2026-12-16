@@ -4,13 +4,55 @@
 // → pilih villa → OK / Tidak OK / Perlu Perhatian per item → Simpan
 // → laporan ringkas per tanggal (A4) → owner klik villa = detail.
 //
-// Penyimpanan saat ini: browser ini (localStorage), karena SQL
-// Supabase belum dijalankan. Lihat docs/DATABASE.md. Jangan pakai
-// data asli sebelum akses terbatas + database aktif.
+// Data asli: API server Vercel (api/laporan.js) + tabel laporan_*
+// Supabase GTG, hanya tampil setelah login admin/owner.
+// Tanpa login yang tampil data contoh berlabel. Input contoh di
+// browser ini (localStorage) hanya untuk mencoba alur.
 // ============================================================
 
 const isi = document.getElementById("isi");
 const KUNCI_ADMIN = "laporanGtgAdminV1";
+
+/* ---------- Sesi login + data server ---------- */
+let sesi = null;          // {peran: "admin"|"owner", nama, villaId}
+let villaServer = [];     // villa asli dari database (setelah login)
+let statusServer = null;  // {database, adminSiap}
+async function api(aksi, body) {
+  const resp = await fetch("/api/laporan?aksi=" + aksi, body === undefined
+    ? { credentials: "same-origin" }
+    : { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body) });
+  const hasil = await resp.json().catch(() => ({}));
+  if (!resp.ok || hasil.ok === false)
+    throw new Error(hasil.pesan || "Server tidak menjawab (" + resp.status + ").");
+  return hasil;
+}
+async function muatServer() {
+  try {
+    statusServer = await api("status");
+    sesi = statusServer.sesi;
+    villaServer = sesi ? (await api("data")).villa : [];
+  } catch { statusServer = null; sesi = null; villaServer = []; }
+  perbaruiMenuMasuk();
+}
+function adaContoh() { return !(sesi && villaServer.length); }
+function labelContoh() {
+  return adaContoh()
+    ? '<span class="label-contoh">CONTOH DATA — BUKAN PELANGGAN ASLI</span>' : "";
+}
+function perbaruiMenuMasuk() {
+  document.querySelectorAll(".menu-masuk").forEach((a) => {
+    a.textContent = sesi
+      ? (sesi.peran === "admin" ? "Admin (masuk)" : sesi.nama + " (masuk)")
+      : "Masuk";
+    a.href = "#/masuk";
+  });
+  const kaki = document.getElementById("kakiContoh");
+  if (kaki) kaki.textContent = adaContoh()
+    ? "Data di halaman ini contoh, bukan pelanggan asli. Detail teknis disimpan teknisi terpisah."
+    : "Laporan pribadi owner. Detail teknis disimpan teknisi terpisah.";
+}
 
 /* ---------- Util ---------- */
 function esc(s) {
@@ -42,6 +84,18 @@ function bacaAdmin() {
 function simpanAdmin(data) { localStorage.setItem(KUNCI_ADMIN, JSON.stringify(data)); }
 
 function semuaVilla() {
+  // Sudah login + ada data asli: tampilkan data asli saja.
+  // Owner hanya menerima villanya sendiri dari server.
+  if (sesi && villaServer.length) {
+    const salin = JSON.parse(JSON.stringify(villaServer));
+    for (const v of salin) {
+      v.laporan.sort((a, b) => b.tanggalISO.localeCompare(a.tanggalISO));
+      if (!v.daftarKamera?.length && v.laporan[0])
+        v.daftarKamera = v.laporan[0].kamera.map((k) => k.lokasi);
+    }
+    return salin;
+  }
+  if (sesi?.peran === "owner") return [];
   const admin = bacaAdmin();
   const peta = new Map();
   for (const v of VILLA_CONTOH) peta.set(v.id, JSON.parse(JSON.stringify(v)));
@@ -126,7 +180,7 @@ function halamanBeranda() {
 
   isi.innerHTML = `
     <section class="hero">
-      <span class="label-contoh">CONTOH DATA — BUKAN PELANGGAN ASLI</span>
+      ${labelContoh()}
       <h1>Laporan Pengecekan CCTV Villa</h1>
       <p>Pengecekan tiap tanggal 16 dan 30/1. Laporan terbaru di paling atas,
          villa bermasalah di bawahnya, riwayat tanggal sebelumnya tetap bisa dibuka.</p>
@@ -209,7 +263,7 @@ function halamanTanggal(iso) {
         <div class="kontak">${KONTAK.tagline} &nbsp;&bull;&nbsp; WA: ${KONTAK.whatsappTampil}</div>
         <h1>Laporan Ringkas CCTV — ${labelTanggal(iso)}</h1>
         <p class="sub">Semua villa yang dicek pada tanggal ini. Klik villa untuk detailnya.</p>
-        <span class="label-contoh">CONTOH DATA — BUKAN PELANGGAN ASLI</span>
+        ${labelContoh()}
       </div>
       <div class="lembar-isi">
         <div class="grid-4">
@@ -273,7 +327,7 @@ function halamanDetail(idVilla, kunci) {
         <div class="kontak">${KONTAK.tagline} &nbsp;&bull;&nbsp; WA: ${KONTAK.whatsappTampil}</div>
         <h1>Laporan Pengecekan CCTV Villa</h1>
         <p class="sub">Pemeriksaan berkala — ringkasan sederhana untuk owner</p>
-        <span class="label-contoh">CONTOH DATA — BUKAN PELANGGAN ASLI</span>
+        ${labelContoh()}
       </div>
       <div class="lembar-isi">
         <h2>1. Ringkasan Villa</h2>
@@ -296,21 +350,32 @@ function halamanDetail(idVilla, kunci) {
         <h2>3. Rekaman, Penyimpanan &amp; Jaringan</h2>
         <div class="grid-4">
           ${kotakSistem("Rekaman", lap.rekaman)}
-          ${kotakSistem("Penyimpanan", lap.penyimpanan,
-            `<div class="bar"><i style="width:${lap.penyimpanan.persen || 0}%"></i></div>`)}
+          ${kotakSistem("Penyimpanan", lap.penyimpanan, lap.penyimpanan.persen
+            ? `<div class="bar"><i style="width:${lap.penyimpanan.persen}%"></i></div>` : "")}
           ${kotakSistem("Lihat dari HP", lap.lihatHp)}
           ${kotakSistem("Alat Perekam", lap.alatPerekam)}
         </div>
         <h2>4. Rekomendasi &amp; Tindak Lanjut</h2>
         <ul class="rekomendasi">${rekomendasi}</ul>
-        <p>Keputusan owner: &#9744; Setuju &nbsp; &#9744; Ditunda<br>Fokus berikutnya: ${esc(lap.fokusBerikutnya)}</p>
+        ${lap.asli && sesi ? `<p class="no-print">Keputusan owner:
+          <button type="button" class="tombol ${lap.keputusanOwner === "setuju" ? "utama" : ""}"
+            onclick="kirimKeputusan('${lap.id}','setuju')">Setuju</button>
+          <button type="button" class="tombol ${lap.keputusanOwner === "ditunda" ? "utama" : ""}"
+            onclick="kirimKeputusan('${lap.id}','ditunda')">Ditunda</button>
+          ${lap.keputusanOwner ? `<strong>Terpilih: ${lap.keputusanOwner === "setuju" ? "Setuju" : "Ditunda"}</strong>` : ""}</p>
+        <p class="hanya-cetak">Keputusan owner: ${lap.keputusanOwner === "setuju" ? "&#9746; Setuju &nbsp; &#9744; Ditunda" : lap.keputusanOwner === "ditunda" ? "&#9744; Setuju &nbsp; &#9746; Ditunda" : "&#9744; Setuju &nbsp; &#9744; Ditunda"}</p>`
+        : "<p>Keputusan owner: &#9744; Setuju &nbsp; &#9744; Ditunda</p>"}
+        <p>Fokus berikutnya: ${esc(lap.fokusBerikutnya)}</p>
         <h2>5. Foto Bukti</h2>
-        <div class="foto-grid">
+        ${lap.foto?.length ? `<div class="foto-grid">${lap.foto.map((f) =>
+          `<figure class="foto"><img src="${esc(f.url)}" alt="${esc(f.keterangan)}" loading="lazy">
+           <figcaption>${esc(f.keterangan)}</figcaption></figure>`).join("")}</div>`
+        : `<div class="foto-grid">
           <div class="foto"><strong>Foto 1</strong>Tampilan monitor (semua kamera)</div>
           <div class="foto"><strong>Foto 2</strong>Alat perekam &amp; ruang perangkat</div>
           <div class="foto"><strong>Foto 3</strong>Kamera bermasalah (sebelum)</div>
           <div class="foto"><strong>Foto 4</strong>Kamera bermasalah (sesudah)</div>
-        </div>
+        </div>`}
         <h2>6. Kesimpulan</h2>
         <p>${esc(lap.kesimpulan)}</p>
         <div class="ttd">
@@ -412,6 +477,18 @@ function ringkasanAdmin() {
   };
 }
 function halamanAdmin() {
+  if (sesi?.peran !== "admin") {
+    isi.innerHTML = `<section class="kartu-cara"><h1>Admin Input Laporan</h1>
+      <p>Menu ini khusus admin GTG COMPUTER. Masuk dulu dengan kode admin.</p>
+      ${statusServer && !statusServer.adminSiap
+        ? `<div class="peringatan perhatian"><div class="ikon">!</div><div>
+           <h3>Kode admin belum dipasang</h3>
+           <p>Tambahkan env <code>LAPORAN_KODE_ADMIN</code> di Vercel project
+           laporan-gtg (kode pilihanmu sendiri, minimal 8 karakter), lalu Redeploy.</p></div></div>` : ""}
+      <p><a class="tombol utama" href="#/masuk">Masuk sebagai Admin</a></p></section>`;
+    document.title = "Admin Input Laporan — GTG COMPUTER";
+    return;
+  }
   if (!admin) mulaiAdmin();
   const villas = semuaVilla();
   const r = ringkasanAdmin();
@@ -432,10 +509,13 @@ function halamanAdmin() {
 
   isi.innerHTML = `
     <h1 class="judul-halaman">Admin Input Laporan</h1>
-    <div class="peringatan perhatian"><div class="ikon">!</div><div>
-      <h3>Mode admin — data tersimpan di browser ini</h3>
-      <p>Database Supabase belum aktif (SQL disiapkan di <code>supabase/laporan-cctv.sql</code>).
-      Jangan isi data villa asli sebelum akses terbatas dipasang. Lihat <code>docs/DATABASE.md</code>.</p></div></div>
+    ${adaContoh() ? `<div class="peringatan perhatian"><div class="ikon">!</div><div>
+      <h3>Belum ada data villa asli</h3>
+      <p>Yang tampil masih data contoh. Buat data villa asli lewat
+      <strong>Data Villa Baru</strong>, laporan yang disimpan untuk villa asli
+      masuk database Supabase GTG dan hanya bisa dibuka owner villa itu.</p></div></div>`
+    : `<div class="peringatan normal"><div class="ikon">&#10003;</div><div>
+      <p>Mode admin — laporan villa asli tersimpan di database Supabase GTG.</p></div></div>`}
     ${admin.pesan ? `<div class="peringatan normal"><div class="ikon">&#10003;</div><div><p>${admin.pesan}</p></div></div>` : ""}
 
     <section class="kartu-form">
@@ -481,13 +561,31 @@ function halamanAdmin() {
       </p>
       <p class="catatan-kecil">Sesudah simpan, ulangi untuk villa berikutnya pada tanggal yang sama.
         Laporan ringkas per tanggal tersusun otomatis.</p>
+      <h2>5. Foto Bukti (villa asli, sesudah laporan tersimpan)</h2>
+      <div class="grid-form">
+        <label>Keterangan foto <select id="fotoKet">
+          <option>Tampilan monitor (semua kamera)</option>
+          <option>Alat perekam &amp; ruang perangkat</option>
+          <option>Kamera bermasalah (sebelum)</option>
+          <option>Kamera bermasalah (sesudah)</option>
+        </select></label>
+        <label>File foto <input id="fotoFile" type="file" accept="image/*"></label>
+      </div>
+      <p class="aksi-baris"><button class="tombol" type="button"
+        onclick="unggahFotoAdmin()">Unggah Foto Bukti</button></p>
       <p class="aksi-baris">
         <button class="tombol" type="button" onclick="unduhCadanganAdmin()">Unduh Cadangan Data Admin (JSON)</button>
       </p>
     </section>`;
   document.title = "Admin Input Laporan — GTG COMPUTER";
 }
-function simpanLaporanAdmin() {
+function kunjunganBerikutnyaISO(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (d === 16) return `${y}-${String(m).padStart(2, "0")}-30`;
+  const nm = m === 12 ? 1 : m + 1, ny = m === 12 ? y + 1 : y;
+  return `${ny}-${String(nm).padStart(2, "0")}-16`;
+}
+async function simpanLaporanAdmin() {
   const v = villaAdmin();
   if (!v || !admin.tanggalISO) return;
   const item = (kunci) => admin.item[kunci] || { status: "normal", catatan: "" };
@@ -527,14 +625,55 @@ function simpanLaporanAdmin() {
     ? "Normal. Semua kamera berfungsi, rekaman dan akses HP tidak ada masalah."
     : `${LABEL_STATUS[st]}. ${t.join(" ")} Detail dan rekomendasi ada di laporan ini.`;
 
-  const data = bacaAdmin();
-  const i = data.laporan.findIndex((l) => l.villaId === v.id && l.tanggalISO === lap.tanggalISO);
-  if (i >= 0) data.laporan[i] = lap; else data.laporan.push(lap);
-  simpanAdmin(data);
-  admin.pesan = `Laporan ${esc(v.nama)} tanggal ${esc(lap.tanggal)} tersimpan. ` +
-    `<a href="#/tanggal/${lap.tanggalISO}">Lihat laporan ringkas tanggal ini</a> atau pilih villa berikutnya di atas.`;
+  if (v.asli) {
+    // Villa asli -> database lewat API server.
+    try {
+      await api("simpan-laporan", { laporan: {
+        ...lap, kunjunganBerikutnyaISO: kunjunganBerikutnyaISO(lap.tanggalISO) } });
+      await muatServer();
+      admin.pesan = `Laporan ${esc(v.nama)} tanggal ${esc(lap.tanggal)} tersimpan di database. ` +
+        `<a href="#/tanggal/${lap.tanggalISO}">Lihat laporan ringkas tanggal ini</a> atau pilih villa berikutnya di atas.`;
+    } catch (e) {
+      admin.pesan = "Gagal simpan ke database: " + esc(e.message);
+    }
+  } else {
+    const data = bacaAdmin();
+    const i = data.laporan.findIndex((l) => l.villaId === v.id && l.tanggalISO === lap.tanggalISO);
+    if (i >= 0) data.laporan[i] = lap; else data.laporan.push(lap);
+    simpanAdmin(data);
+    admin.pesan = `Laporan contoh ${esc(v.nama)} tanggal ${esc(lap.tanggal)} tersimpan di browser ini. ` +
+      `<a href="#/tanggal/${lap.tanggalISO}">Lihat laporan ringkas tanggal ini</a> atau pilih villa berikutnya di atas.`;
+  }
   halamanAdmin();
   window.scrollTo(0, 0);
+}
+async function unggahFotoAdmin() {
+  const v = villaAdmin();
+  const file = document.getElementById("fotoFile")?.files?.[0];
+  if (!v?.asli) { admin.pesan = "Foto bukti hanya untuk villa asli. Buat data villa asli dulu."; halamanAdmin(); return; }
+  if (!file) { admin.pesan = "Pilih file foto dulu."; halamanAdmin(); return; }
+  if (file.size > 4 * 1024 * 1024) { admin.pesan = "Foto terlalu besar, maksimal 4 MB."; halamanAdmin(); return; }
+  const dataBase64 = await new Promise((selesai, gagal) => {
+    const r = new FileReader();
+    r.onload = () => selesai(String(r.result).split(",")[1]);
+    r.onerror = gagal;
+    r.readAsDataURL(file);
+  });
+  try {
+    await api("unggah-foto", { villaId: v.id, tanggalISO: admin.tanggalISO,
+      keterangan: document.getElementById("fotoKet").value,
+      dataBase64, mime: file.type });
+    await muatServer();
+    admin.pesan = "Foto bukti terunggah ke bucket privat. Owner villa ini bisa melihatnya di detail laporan.";
+  } catch (e) { admin.pesan = "Gagal unggah foto: " + esc(e.message); }
+  halamanAdmin();
+  window.scrollTo(0, 0);
+}
+async function kirimKeputusan(cekId, keputusan) {
+  try { await api("keputusan", { cekId, keputusan }); await muatServer(); // Muat sesi + data asli dulu, baru tampilkan halaman.
+isi.innerHTML = "<p class=\"pengantar\">Memuat laporan…</p>";
+muatServer().then(arahkan); }
+  catch (e) { alert("Gagal menyimpan keputusan: " + e.message); }
 }
 function unduhCadanganAdmin() {
   const blob = new Blob([JSON.stringify(bacaAdmin(), null, 2)], { type: "application/json" });
@@ -547,6 +686,7 @@ function unduhCadanganAdmin() {
 
 /* ---------- Admin: data villa sekali ---------- */
 function halamanAdminVilla() {
+  if (sesi?.peran !== "admin") { location.hash = "#/masuk"; return; }
   isi.innerHTML = `
     <h1 class="judul-halaman">Data Villa (dibuat sekali)</h1>
     <p class="pengantar">Daftarkan villa dan daftar kameranya sekali saja. Sesudah itu,
@@ -563,12 +703,26 @@ function halamanAdminVilla() {
     </section>
     <h2 class="judul-bagian">Villa Terdaftar</h2>
     <section class="daftar-villa">${semuaVilla().map((v) => `<div class="kartu-villa">
-      <h3>${esc(v.nama)}</h3><div class="area">${esc(v.area)}</div>
+      <h3>${esc(v.nama)}${v.asli ? "" : " (contoh)"}</h3><div class="area">${esc(v.area)}</div>
       <div class="meta"><span>${(v.daftarKamera || []).length} kamera: ${esc((v.daftarKamera || []).join(", "))}</span>
-      <span>${v.laporan.length} laporan</span></div></div>`).join("")}</section>`;
+      <span>${v.laporan.length} laporan</span></div>
+      ${v.asli ? `<p class="aksi-baris"><button class="tombol" type="button"
+        onclick="tampilKodeOwner('${v.id}')">Kode Owner Villa Ini</button></p>
+        <p class="catatan-kecil" id="kode-${v.id}"></p>` : ""}
+      </div>`).join("")}</section>`;
   document.title = "Data Villa — GTG COMPUTER";
 }
-function simpanVillaBaru() {
+async function tampilKodeOwner(villaId) {
+  const el = document.getElementById("kode-" + villaId);
+  try {
+    const hasil = await api("kode-owner", { villaId });
+    el.innerHTML = `Kode login owner <strong>${esc(hasil.villa)}</strong>: ` +
+      `<strong>${esc(hasil.kodeOwner)}</strong><br>` +
+      `Kirim kode ini ke owner lewat WhatsApp. Owner membuka laporan.gtg.my.id, ` +
+      `menu Masuk, lalu memasukkan kode ini. Jangan bagikan ke orang lain.`;
+  } catch (e) { el.textContent = "Gagal: " + e.message; }
+}
+async function simpanVillaBaru() {
   const nama = document.getElementById("vNama").value.trim();
   const daftarKamera = document.getElementById("vKamera").value
     .split("\n").map((s) => s.trim()).filter(Boolean);
@@ -577,18 +731,31 @@ function simpanVillaBaru() {
     pesan.textContent = "Nama villa dan minimal satu kamera wajib diisi.";
     return;
   }
-  const id = nama.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") +
-    "-" + Date.now().toString(36);
-  const data = bacaAdmin();
-  data.villa.push({
-    id, nama,
-    area: document.getElementById("vArea").value.trim() || "Bali",
-    owner: document.getElementById("vOwner").value.trim(),
-    daftarKamera,
-  });
-  simpanAdmin(data);
-  if (admin) { admin.villaId = id; muatItemAdmin(); }
-  location.hash = "#/admin";
+  // Villa asli masuk database lewat API server.
+  try {
+    const hasil = await api("simpan-villa", {
+      nama,
+      area: document.getElementById("vArea").value.trim() || "Bali",
+      owner: document.getElementById("vOwner").value.trim(),
+      daftarKamera,
+    });
+    await muatServer();
+    if (admin) { admin.villaId = hasil.villaId; muatItemAdmin(); }
+    pesan.innerHTML = `Data villa <strong>${esc(nama)}</strong> tersimpan di database.<br>` +
+      `Kode login owner: <strong>${esc(hasil.kodeOwner)}</strong> — kirim ke owner ` +
+      `lewat WhatsApp, jangan bagikan ke orang lain.<br>` +
+      `<a href="#/admin">Lanjut isi laporan pertama &rarr;</a>`;
+    halamanAdminVillaDaftarSaja();
+  } catch (e) {
+    pesan.textContent = "Gagal simpan ke database: " + e.message;
+  }
+}
+function halamanAdminVillaDaftarSaja() {
+  // Segarkan daftar villa terdaftar tanpa menghapus pesan kode owner.
+  const pesanLama = document.getElementById("vPesan")?.innerHTML;
+  halamanAdminVilla();
+  const el = document.getElementById("vPesan");
+  if (el && pesanLama) el.innerHTML = pesanLama;
 }
 
 /* ---------- Cara membaca ---------- */
@@ -607,6 +774,54 @@ function halamanCara() {
   document.title = "Cara Membaca Laporan — GTG COMPUTER";
 }
 
+/* ---------- Masuk / keluar ---------- */
+function halamanMasuk() {
+  if (sesi) {
+    isi.innerHTML = `<section class="kartu-cara"><h1>Sudah Masuk</h1>
+      <p>Kamu masuk sebagai <strong>${sesi.peran === "admin" ? "Admin GTG" : "Owner " + esc(sesi.nama)}</strong>.</p>
+      <p class="aksi-baris"><a class="tombol utama" href="#/">Lihat Laporan</a>
+      ${sesi.peran === "admin" ? '<a class="tombol" href="#/admin">Admin Input</a>' : ""}
+      <button class="tombol" type="button" onclick="keluar()">Keluar</button></p></section>`;
+  } else {
+    isi.innerHTML = `<section class="kartu-cara"><h1>Masuk Laporan CCTV</h1>
+      <p>Owner: masukkan <strong>kode owner</strong> yang dikirim GTG COMPUTER
+      lewat WhatsApp. Admin: masukkan kode admin.</p>
+      ${statusServer && !statusServer.adminSiap
+        ? `<div class="peringatan perhatian"><div class="ikon">!</div><div>
+           <p>Admin: env <code>LAPORAN_KODE_ADMIN</code> belum dipasang di Vercel,
+           jadi login admin belum bisa. Owner tetap bisa masuk dengan kode owner.</p></div></div>` : ""}
+      <label>Kode masuk <input id="kodeMasuk" type="password" autocomplete="current-password"
+        placeholder="Kode dari GTG COMPUTER"
+        onkeydown="if(event.key==='Enter')masuk()"></label>
+      <p class="aksi-baris"><button class="tombol utama besar" type="button"
+        onclick="masuk()">Masuk</button></p>
+      <p id="pesanMasuk" class="catatan-kecil"></p>
+      <p class="catatan-kecil">Belum punya kode? Chat WhatsApp
+        <a href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">${KONTAK.whatsappTampil}</a>.</p>
+      </section>`;
+  }
+  document.title = "Masuk — GTG COMPUTER";
+}
+async function masuk() {
+  const kode = document.getElementById("kodeMasuk").value.trim();
+  const pesan = document.getElementById("pesanMasuk");
+  if (!kode) { pesan.textContent = "Kode wajib diisi."; return; }
+  pesan.textContent = "Memeriksa kode…";
+  try {
+    await api("masuk", { kode });
+    await muatServer();
+    location.hash = sesi?.peran === "admin" ? "#/admin" : "#/";
+    arahkan();
+  } catch (e) { pesan.textContent = e.message; }
+}
+async function keluar() {
+  try { await api("keluar", {}); } catch {}
+  await muatServer();
+  admin = null;
+  location.hash = "#/";
+  arahkan();
+}
+
 /* ---------- Pengarah + menu ---------- */
 function arahkan() {
   const b = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -617,6 +832,7 @@ function arahkan() {
   else if (b[0] === "admin" && b[1] === "villa") halamanAdminVilla();
   else if (b[0] === "admin") halamanAdmin();
   else if (b[0] === "cara") halamanCara();
+  else if (b[0] === "masuk") halamanMasuk();
   else halamanBeranda();
   tutupMenu();
 }

@@ -4,13 +4,14 @@ Keputusan: database jadi satu project Supabase GTG (yang sama dengan
 it.gtg.my.id), tetapi tabel laporan terpisah (`laporan_*`) dan terkunci,
 seperti tabel `bot_*`. Tidak mengganggu tabel GTG COMPUTER yang ada.
 
-## Keadaan sekarang (jujur)
-- SQL **disiapkan** di `supabase/laporan-cctv.sql`, **belum dijalankan**.
-- Website saat ini menyimpan input Admin di **browser ini saja**
-  (localStorage) + data contoh berlabel. Cocok untuk mencoba alur,
-  belum untuk data villa asli yang harus dilihat owner dari HP-nya.
-- Sebelum data asli tayang wajib: SQL dijalankan, API server dibuat,
-  dan akses terbatas dipasang (lihat bawah).
+## Keadaan sekarang
+- SQL `supabase/laporan-cctv.sql` **sudah dijalankan** Diyan di project GTG.
+- Env Vercel `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` sudah diisi Diyan.
+- API server `api/laporan.js` + akses terbatas admin/owner sudah dibangun.
+- Tinggal satu env lagi: `LAPORAN_KODE_ADMIN` (kode login admin pilihan
+  Diyan, minimal 8 karakter) di Vercel → Redeploy. Tanpa itu login admin
+  belum bisa; halaman Masuk akan memberi tahu.
+- Tanpa login website menampilkan data contoh berlabel saja.
 
 ## Langkah Diyan menjalankan SQL
 1. Buka Supabase → project **gtg** (yang dipakai it.gtg.my.id).
@@ -30,14 +31,20 @@ seperti tabel `bot_*`. Tidak mengganggu tabel GTG COMPUTER yang ada.
   disimpan di env Vercel oleh Diyan sendiri, jangan di chat/kode/repo.
 - Laporan owner tidak menampilkan IP/password/model alat.
 
-## Langkah sesudah SQL (dibangun berikutnya, belum dikerjakan)
-1. API server kecil di Vercel (repo ini) memakai service_role dari env:
-   admin simpan laporan, owner baca laporan villanya.
-2. Akses terbatas sebelum data asli:
-   - Admin: login (akun GTG yang sudah ada / Cloudflare Access).
-   - Owner: tautan khusus per villa (token acak) atau login owner,
-     hanya membaca villa miliknya.
-3. Bucket Storage privat `laporan-foto` untuk foto bukti
-   (path tersimpan di `laporan_foto`, tampil lewat signed URL).
-4. Pindahkan data Admin localStorage ke database lewat tombol
-   "Unduh Cadangan Data Admin (JSON)" yang sudah ada.
+## Cara login & data villa asli (sudah dibangun)
+1. **Admin**: buka laporan.gtg.my.id → menu **Masuk** → isi kode
+   `LAPORAN_KODE_ADMIN`. Sesi berlaku 30 hari di browser itu.
+2. **Data villa asli**: Admin → Data Villa Baru → isi nama, area, owner,
+   daftar kamera → Simpan. Kode login owner villa itu langsung tampil;
+   kirim ke owner lewat WhatsApp. Kode bisa ditampilkan lagi kapan saja
+   dari daftar villa ("Kode Owner Villa Ini"). Jangan bagikan ke orang lain.
+3. **Laporan**: Admin Input → tanggal 16 / 30-1 → villa asli → OK /
+   Perlu Perhatian / Tidak OK per item → Simpan Laporan (masuk database).
+   Foto bukti diunggah dari form yang sama sesudah laporan tersimpan;
+   bucket privat `laporan-foto` dibuat otomatis server.
+4. **Owner**: buka laporan.gtg.my.id → Masuk → isi kode owner villanya.
+   Owner hanya melihat villa miliknya, bisa Print A4 / Unduh PDF dan
+   memilih keputusan Setuju / Ditunda di detail laporan.
+5. Catatan keamanan: kode owner diturunkan dari rahasia server. Bila
+   service_role Supabase diganti, semua kode owner + sesi lama tidak
+   berlaku dan kode baru harus dikirim ulang ke owner.
