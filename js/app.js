@@ -343,6 +343,18 @@ function kartuVillaOwner(villa, pratinjau, lapPilihan) {
     </div>
     <div class="buka">Lihat detail hasil pengecekan &rarr;</div></a>`;
 }
+/* Laporan singkat per tanggal untuk owner banyak villa: satu baris
+   ringkas per villa (kondisi, kamera normal, temuan utama), klik
+   barisnya untuk membuka detail villa pada tanggal itu. */
+function barisLaporanSingkatOwner({ villa, lap }, pratinjau) {
+  const h = hitung(lap), t = temuan(lap);
+  return `<a class="baris-villa-owner baris-singkat-owner" href="${tautanDetailOwner(villa, lap, pratinjau)}">
+    <span class="baris-villa-utama"><strong>${esc(villa.nama)}</strong>
+    <span>${esc(villa.area)} &bull; ${h.normal} dari ${h.total} kamera normal</span></span>
+    ${pilStatus(statusKeseluruhan(lap))}
+    <span class="baris-villa-meta">${t.length ? esc(t[0]) : "Tidak ada temuan masalah. Rekaman dan pantauan HP normal."}</span>
+    <span class="buka">Detail &rarr;</span></a>`;
+}
 /* Beranda owner: hasil cek tanggal terbaru paling atas (bisa dipilih
    per tanggal laporan, tanggal terbaru urutan pertama), sesudahnya
    daftar semua villa milik owner, lalu riwayat pengecekan.
@@ -426,8 +438,10 @@ function renderOwnerBeranda(villas, opsi = {}) {
         <a class="tombol teal besar" href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">Chat WhatsApp</a>
       </p>
     </section>
-    ${satu ? "" : `<h2 class="judul-bagian">Hasil per Villa — ${labelTanggal(tanggalDipilih)}</h2>
-    <section class="daftar-villa">${dicek.map((x) => kartuVillaOwner(x.villa, pratinjau, x.lap)).join("")}</section>`}
+    ${satu ? "" : `<h2 class="judul-bagian">Laporan Singkat — ${labelTanggal(tanggalDipilih)}</h2>
+    <p class="pengantar">Ringkasan hasil cek ${dicek.length} villa pada tanggal ini.
+      Klik villa untuk melihat detail hasil pengecekannya.</p>
+    <section class="daftar-ringkas-owner">${dicek.map((x) => barisLaporanSingkatOwner(x, pratinjau)).join("")}</section>`}
     ${belumDicek.length ? `<p class="kartu-cara catatan-belum-dicek">Belum ada laporan
       ${labelTanggal(tanggalDipilih)} untuk: <strong>${belumDicek.map((v) =>
         `${esc(v.nama)}${v.laporan[0] ? ` (cek terakhir ${esc(v.laporan[0].tanggal)})` : " (belum pernah dicek)"}`).join(", ")}</strong>.</p>` : ""}`;

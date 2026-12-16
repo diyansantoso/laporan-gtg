@@ -36,7 +36,9 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
   tampilan owner bukan menu utama, hanya tombol kecil sesudah laporan
   tersimpan dan di Data Villa. Menu tamu hanya Chat WhatsApp.
   Beranda owner: hasil cek tanggal terbaru paling atas, bisa dipilih
-  per tanggal laporan (tanggal terbaru urutan pertama, #/tanggal/<iso>),
+  per tanggal laporan (tanggal terbaru urutan pertama, #/tanggal/<iso>);
+  owner banyak villa: laporan singkat per tanggal dulu (satu baris
+  ringkas per villa), klik villa untuk detail tanggal itu,
   sesudahnya daftar semua villa owner lalu riwayat pengecekan;
   pratinjau admin memakai tampilan yang sama persis.
   Halaman Data Villa admin menampilkan daftar villa dulu (cari +
