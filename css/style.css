@@ -54,6 +54,7 @@ a { color: var(--navy-2); }
 .drawer-latar { position: fixed; inset: 0; background: rgba(3, 24, 43, .55); z-index: 50; }
 .drawer {
   position: fixed; top: 0; right: 0; z-index: 60; height: 100dvh; width: min(320px, 86vw);
+  overflow-y: auto; overscroll-behavior: contain;
   background: #fff; padding: calc(18px + env(safe-area-inset-top)) 20px 20px;
   transform: translateX(105%); transition: transform .25s ease;
   display: flex; flex-direction: column; gap: 6px;
@@ -100,7 +101,7 @@ a { color: var(--navy-2); }
 .angka-kartu .keterangan { color: var(--teks-lembut); font-size: 14px; }
 .angka.teal { color: var(--teal); } .angka.kuning { color: #d97706; } .angka.merah { color: var(--merah); }
 .judul-bagian { font-size: 22px; color: var(--navy); margin: 8px 0 14px; }
-.daftar-villa { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.daftar-villa { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; }
 .kartu-villa {
   background: var(--kartu); border: 1px solid var(--garis); border-radius: 18px;
   padding: 20px; text-decoration: none; color: var(--teks); display: block;
@@ -374,7 +375,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
 .hero-aksi { margin-top: 18px; }
 .hero-aksi .tombol:not(.teal) { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.35); }
 .ringkas-atas { grid-template-columns: repeat(5, 1fr); }
-.daftar-tanggal { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 26px; }
+.daftar-tanggal { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; margin-bottom: 26px; }
 .kartu-tanggal {
   background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px;
   padding: 16px 18px; text-decoration: none; color: var(--teks); display: grid; gap: 3px;
@@ -605,7 +606,7 @@ a.baris-singkat-owner:hover, a.baris-singkat-owner:focus-visible {
 @media (max-width: 760px) {
   .admin-hero { padding: 24px 20px; }
   .admin-aksi { min-height: 132px; padding: 17px; }
-  .langkah-admin { top: 64px; margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
+  .langkah-admin { top: 68px; margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
   .simpan-melayang { align-items: stretch; flex-direction: column; }
   .simpan-melayang .tombol { width: 100%; min-height: 58px; font-size: 17px; }
   .admin-belum .tanda-laporan { flex: 1 1 100%; }
@@ -614,4 +615,24 @@ a.baris-singkat-owner:hover, a.baris-singkat-owner:focus-visible {
   .admin-menu-besar { grid-template-columns: 1fr 1fr; gap: 10px; }
   .admin-aksi strong { font-size: 17px; }
   .admin-aksi small { font-size: 13px; }
+}
+
+/* ---------- Responsive HP / tablet / desktop (cek 17 Des 2026) ----------
+   HP <=760px: hamburger + drawer, grid 1-2 kolom, tombol besar.
+   Tablet 761-1024px: tetap hamburger + drawer kartu besar supaya menu
+   admin/owner (5 menu berikon) tidak menumpuk/wrap di samping merek;
+   isi memakai ruang tablet (grid 2-5 kolom sesuai bagian).
+   Desktop >1024px: menu pill di kepala, isi maks 1080px di tengah. */
+img { max-width: 100%; height: auto; }
+.isi { width: 100%; }
+h1, h2, h3, .kode-owner-hasil, .baris-villa-utama strong { overflow-wrap: anywhere; }
+.tombol { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 1024px) {
+  .menu-desktop { display: none; }
+  .hamburger { display: flex; flex: 0 0 auto; }
+  .merek { min-width: 0; }
+}
+@media (max-width: 760px) {
+  .kepala { padding-left: 14px; padding-right: 14px; }
+  .aksi-baris .tombol { justify-content: center; }
 }
