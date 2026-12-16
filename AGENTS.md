@@ -46,7 +46,7 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   laporan_owner_kode (tanpa SQL baru), dan kode otomatis/lama owner
   itu mati begitu kode custom aktif.
   Menu admin cukup 5: Dashboard, Input Laporan, Data Lokasi, Laporan
-  (tab Semua Laporan / Per Tanggal / Semua Lokasi), Keluar; menu tampil
+  (tab Semua Laporan / Per Tanggal / Semua Lokasi / Kamera Bermasalah), Keluar; menu tampil
   besar dengan ikon + keterangan singkat dan tanda menu aktif (drawer HP
   berupa kartu besar). Dashboard admin: ringkasan jadwal + progres,
   4 kartu aksi besar, lokasi belum dicek bisa diklik langsung ke input.

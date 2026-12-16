@@ -636,3 +636,6 @@ h1, h2, h3, .kode-owner-hasil, .baris-villa-utama strong { overflow-wrap: anywhe
   .kepala { padding-left: 14px; padding-right: 14px; }
   .aksi-baris .tombol { justify-content: center; }
 }
+
+/* Filter tab Kamera Bermasalah */
+.filter-kamera-bermasalah { margin: 0 0 14px; }

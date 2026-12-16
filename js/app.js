@@ -278,6 +278,103 @@ function temuan(lap) {
   return t;
 }
 
+/* ---------- Filter Kamera Bermasalah (owner + admin) ----------
+   Daftar khusus kamera yang perlu ditindaklanjuti pada satu tanggal:
+   lokasi, kamera/posisi, kondisi, masalahnya, dan tindak lanjutnya.
+   Bukan menu sendiri: tab/filter di laporan owner dan admin, supaya
+   owner tetap sederhana. Lembarnya .lembar sehingga bisa Print A4 /
+   Unduh PDF sendiri (hanya lembar ini yang tercetak). */
+function daftarKameraBermasalah(villas, iso) {
+  return laporanTanggal(villas, iso).flatMap(({ villa, lap }) =>
+    lap.kamera.filter((k) => k.status !== "normal")
+      .map((kamera) => ({ villa, lap, kamera })))
+    .sort((a, b) => urutStatus(a.kamera.status) - urutStatus(b.kamera.status)
+      || a.villa.nama.localeCompare(b.villa.nama, "id")
+      || a.kamera.lokasi.localeCompare(b.kamera.lokasi, "id"));
+}
+function tindakLanjutKamera(lap, kamera) {
+  const cocok = (lap.rekomendasi || []).filter((r) =>
+    kamera.lokasi.toLowerCase().split(/\s+/).some((kata) =>
+      kata.length > 3 && r.teks.toLowerCase().includes(kata)));
+  const daftar = cocok.length ? cocok : (lap.rekomendasi || []);
+  if (daftar.length)
+    return daftar.map((r) => `${r.teks} (${labelKapan(r.kapan)})`).join(" ");
+  return kamera.status === "offline"
+    ? "Perlu ditindaklanjuti: periksa kamera, kabel, dan konektornya, lalu perbaiki agar gambar tampil lagi."
+    : "Dipantau dan dicek lagi pada kunjungan berikutnya.";
+}
+let filterKameraBermasalah = "";
+function saringKameraBermasalah(tombol) {
+  filterKameraBermasalah = tombol.dataset.filter || "";
+  document.querySelectorAll(".filter-kamera-bermasalah .pilih").forEach((b) =>
+    b.classList.toggle("aktif", b === tombol));
+  let tampil = 0;
+  document.querySelectorAll("#tabelKameraBermasalah tbody tr[data-status]").forEach((el) => {
+    const cocok = !filterKameraBermasalah || el.dataset.status === filterKameraBermasalah;
+    el.hidden = !cocok;
+    if (cocok) tampil += 1;
+  });
+  const kosong = document.getElementById("kameraBermasalahKosong");
+  if (kosong) kosong.hidden = tampil > 0;
+}
+function lembarKameraBermasalah(villas, iso, opsi = {}) {
+  const mode = opsi.mode || "admin"; // "admin" | "owner" | "pratinjau"
+  const namaOwner = opsi.namaOwner || "";
+  const rows = daftarKameraBermasalah(villas, iso);
+  const nPerhatian = rows.filter((x) => x.kamera.status === "perhatian").length;
+  const nOffline = rows.filter((x) => x.kamera.status === "offline").length;
+  const lokasiBermasalah = [...new Set(rows.map((x) => x.villa.nama))];
+  const tautanDetail = (villa) => mode === "pratinjau"
+    ? `#/lihat-owner/${villa.id}/${iso}` : `#/villa/${villa.id}/${iso}`;
+  const baris = rows.map(({ villa, lap, kamera }) => `
+    <tr data-status="${kamera.status}">
+      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}${mode === "admin" && villa.owner ? ` &bull; Owner: ${esc(villa.owner)}` : ""}</div></td>
+      <td><strong>${esc(kamera.lokasi)}</strong></td>
+      <td>${pilStatus(kamera.status)}</td>
+      <td class="ket">${esc(kamera.keterangan)}</td>
+      <td class="ket">${esc(tindakLanjutKamera(lap, kamera))}</td>
+      <td class="no-print"><a href="${tautanDetail(villa)}">Detail &rarr;</a></td></tr>`).join("");
+  return `<article class="lembar">
+      <div class="lembar-kepala">
+        <div class="usaha">${KONTAK.namaUsaha}</div>
+        <div class="kontak">${KONTAK.tagline} &nbsp;&bull;&nbsp; WA: ${KONTAK.whatsappTampil}</div>
+        <h1>Kamera Bermasalah — ${labelTanggal(iso)}</h1>
+        <p class="sub">Daftar kamera yang perlu ditindaklanjuti dari hasil pengecekan
+          ${mode === "admin" ? "semua lokasi" : `lokasi Anda${namaOwner ? ` (${esc(namaOwner)})` : ""}`}
+          pada tanggal ini, supaya jelas kamera mana saja yang bermasalah.</p>
+        ${labelContoh()}
+      </div>
+      <div class="lembar-isi">
+        <div class="grid-4">
+          <div class="angka-kartu"><div class="angka">${rows.length}</div><div class="keterangan">Kamera bermasalah</div></div>
+          <div class="angka-kartu"><div class="angka kuning">${nPerhatian}</div><div class="keterangan">Perlu perhatian</div></div>
+          <div class="angka-kartu"><div class="angka merah">${nOffline}</div><div class="keterangan">Tidak tampil / ada masalah</div></div>
+          <div class="angka-kartu"><div class="angka">${lokasiBermasalah.length}</div><div class="keterangan">Lokasi terdampak</div></div>
+        </div>
+        <div class="filter-status filter-kamera-bermasalah no-print" role="group" aria-label="Filter kondisi kamera bermasalah">
+          <button type="button" class="pilih normal aktif" data-filter="" onclick="saringKameraBermasalah(this)">Semua (${rows.length})</button>
+          <button type="button" class="pilih perhatian" data-filter="perhatian" onclick="saringKameraBermasalah(this)">Perlu Perhatian (${nPerhatian})</button>
+          <button type="button" class="pilih offline" data-filter="offline" onclick="saringKameraBermasalah(this)">Ada Masalah (${nOffline})</button>
+        </div>
+        ${rows.length ? `<div class="tabel-bungkus"><table class="tabel-kamera" id="tabelKameraBermasalah">
+          <thead><tr><th>Lokasi yang Dicek</th><th>Kamera / Posisi</th><th>Kondisi</th><th>Masalahnya</th><th>Tindak Lanjut</th><th class="no-print"></th></tr></thead>
+          <tbody>${baris}</tbody></table></div>
+        <p class="kartu-cara" id="kameraBermasalahKosong" hidden>Tidak ada kamera dengan kondisi ini pada tanggal tersebut.</p>`
+        : `<p class="kartu-cara"><strong>Tidak ada kamera bermasalah</strong> pada ${labelTanggal(iso)}.
+          Semua kamera yang diperiksa normal.</p>`}
+        <h2>Kesimpulan Tindak Lanjut</h2>
+        <p>${rows.length
+          ? `${rows.length} kamera di ${lokasiBermasalah.length} lokasi (${lokasiBermasalah.map(esc).join(", ")}) perlu ditindaklanjuti. Kamera yang tidak tampil didahulukan, lalu kamera yang perlu perhatian dicek/dipantau pada kunjungan berikutnya. Detail tiap lokasi bisa dibuka dari kolom Detail.`
+          : `Tidak ada kamera yang perlu ditindaklanjuti pada tanggal ini. Lanjutkan pengecekan rutin berikutnya.`}</p>
+        <div class="ttd">
+          <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div><div class="nilai">Diyan Santoso</div></div>
+          <div class="kotak"><div class="label">Owner / Perwakilan Lokasi</div><div class="nilai">Nama: ....................</div></div>
+        </div>
+        <p class="catatan-kecil">Detail teknis perangkat disimpan teknisi terpisah. &bull; ${KONTAK.namaUsaha} &bull; WA: ${KONTAK.whatsappTampil}</p>
+      </div>
+    </article>`;
+}
+
 
 /* ---------- Halaman awal: masukkan kode owner ---------- */
 function halamanTamu() {
@@ -556,9 +653,12 @@ function renderOwnerBeranda(villas, opsi = {}) {
   const tanggalTerbaru = daftarTanggal[0] || "";
   const tanggalDipilih = daftarTanggal.includes(opsi.tanggalPilihan)
     ? opsi.tanggalPilihan : tanggalTerbaru;
+  const tampilan = opsi.tampilan === "bermasalah" ? "bermasalah" : "singkat";
   const tautanTanggal = (iso) => pratinjau
-    ? `#/lihat-owner/${villaAcuanId}/tanggal/${iso}`
-    : `#/tanggal/${iso}`;
+    ? (tampilan === "bermasalah"
+      ? `#/lihat-owner/${villaAcuanId}/bermasalah/${iso}`
+      : `#/lihat-owner/${villaAcuanId}/tanggal/${iso}`)
+    : (tampilan === "bermasalah" ? `#/bermasalah/${iso}` : `#/tanggal/${iso}`);
   const pemilihTanggal = daftarTanggal.length ? `
     <nav class="pilih-tanggal-owner" aria-label="Pilih tanggal laporan">
       <span class="label-pilih-tanggal">Tanggal laporan:</span>
@@ -572,8 +672,27 @@ function renderOwnerBeranda(villas, opsi = {}) {
     .sort((a, b) => urutStatus(statusKeseluruhan(a.lap)) - urutStatus(statusKeseluruhan(b.lap))
       || a.villa.nama.localeCompare(b.villa.nama, "id"));
   const belumDicek = villas.filter((v) => !dicek.some((x) => x.villa.id === v.id));
+  const jumlahBermasalah = daftarKameraBermasalah(villas, tanggalDipilih).length;
+  const tabOwner = tanggalDipilih ? `
+    <nav class="tab-laporan" aria-label="Pilihan laporan owner">
+      <a class="${tampilan === "singkat" ? "aktif" : ""}" href="${pratinjau ? `#/lihat-owner/${villaAcuanId}/tanggal/${tanggalDipilih}` : `#/tanggal/${tanggalDipilih}`}">Laporan Singkat</a>
+      <a class="${tampilan === "bermasalah" ? "aktif" : ""}" href="${pratinjau ? `#/lihat-owner/${villaAcuanId}/bermasalah/${tanggalDipilih}` : `#/bermasalah/${tanggalDipilih}`}">Kamera Bermasalah (${jumlahBermasalah})</a>
+    </nav>` : "";
   let bagianTerbaru = "";
-  if (dicek.length) {
+  if (tampilan === "bermasalah" && tanggalDipilih) {
+    bagianTerbaru = `
+    <div class="aksi-atas no-print">
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
+      <a class="tombol" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Laporan Ringkas A4</a>
+    </div>
+    <p class="pengantar pengantar-singkat-owner"><strong>Ini daftar kamera yang bermasalah saja</strong>
+      pada ${labelTanggal(tanggalDipilih)}: lokasi, kamera mana, masalahnya, dan tindak lanjutnya.
+      Klik <strong>Detail</strong> untuk masuk ke detail lokasi itu.</p>
+    ${lembarKameraBermasalah(villas, tanggalDipilih, {
+      mode: pratinjau ? "pratinjau" : "owner", namaOwner,
+    })}`;
+  } else if (dicek.length) {
     const statusTerburuk = dicek
       .map((x) => statusKeseluruhan(x.lap))
       .sort((a, b) => urutStatus(a) - urutStatus(b))[0];
@@ -659,6 +778,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
   isi.innerHTML = `
     ${peringatanPratinjau}
     ${pemilihTanggal}
+    ${tabOwner}
     ${bagianTerbaru}
     <h2 class="judul-bagian judul-daftar-owner">Daftar Lokasi Saya (${villas.length} lokasi)</h2>
     <p class="pengantar">Semua lokasi CCTV milik Anda beserta hasil cek terakhirnya.
@@ -682,9 +802,9 @@ function halamanOwnerPersonal(villa, pratinjau) {
     pratinjau, namaOwner: villa?.owner || "", villaAcuanId: villa?.id || "",
   });
 }
-function halamanOwnerBeranda(tanggalPilihan) {
+function halamanOwnerBeranda(tanggalPilihan, tampilan) {
   renderOwnerBeranda(semuaVilla(), {
-    pratinjau: false, namaOwner: sesi?.nama || "", tanggalPilihan,
+    pratinjau: false, namaOwner: sesi?.nama || "", tanggalPilihan, tampilan,
   });
 }
 function halamanRiwayatOwner() {
@@ -790,7 +910,7 @@ function halamanLihatOwner(idVilla, segmen, tanggalPilihan) {
   // #/lihat-owner/<id>/<iso> = detail laporan lokasi tanggal itu
   const villas = semuaVilla();
   const villa = villas.find((v) => v.id === idVilla);
-  if (villa && segmen && segmen !== "tanggal" && segmen !== "a4") {
+  if (villa && segmen && segmen !== "tanggal" && segmen !== "a4" && segmen !== "bermasalah") {
     halamanDetail(villa.id, segmen, true); return;
   }
   if (villa) {
@@ -807,7 +927,8 @@ function halamanLihatOwner(idVilla, segmen, tanggalPilihan) {
     renderOwnerBeranda(milikOwner, {
       pratinjau: true, namaOwner: villa.owner || "",
       villaAcuanId: villa.id,
-      tanggalPilihan: segmen === "tanggal" ? tanggalPilihan : "",
+      tanggalPilihan: (segmen === "tanggal" || segmen === "bermasalah") ? tanggalPilihan : "",
+      tampilan: segmen === "bermasalah" ? "bermasalah" : "singkat",
     });
     return;
   }
@@ -852,6 +973,7 @@ function tabLaporan(aktif) {
     ["semua", "Semua Laporan", "#/laporan"],
     ["tanggal", "Per Tanggal", "#/laporan/tanggal"],
     ["villa", "Semua Lokasi", "#/laporan/villa"],
+    ["bermasalah", "Kamera Bermasalah", "#/laporan/bermasalah"],
   ];
   return `<nav class="tab-laporan" aria-label="Pilihan laporan">${tab.map(([kunci, teks, href]) =>
     `<a class="${aktif === kunci ? "aktif" : ""}" href="${href}">${teks}</a>`).join("")}</nav>`;
@@ -994,6 +1116,37 @@ function halamanTanggal(iso) {
       (&ldquo;Headers and footers&rdquo;) di jendela cetak.</p>
     ${lembarRingkasTanggal(villas, iso, { mode: "admin" })}`;
   document.title = `Laporan Ringkas Pengecekan CCTV ${labelTanggal(iso)} — GTG COMPUTER`;
+  window.scrollTo(0, 0);
+}
+
+/* Tab Kamera Bermasalah admin: daftar tindak lanjut semua lokasi
+   pada satu tanggal (bisa dipilih), lembar A4 siap Print/Unduh. */
+function halamanKameraBermasalahAdmin(isoPilihan) {
+  const villas = semuaVilla();
+  const daftarTanggal = semuaTanggal(villas);
+  const iso = daftarTanggal.includes(isoPilihan) ? isoPilihan : daftarTanggal[0];
+  const pemilih = daftarTanggal.length ? `
+    <nav class="pilih-tanggal-owner" aria-label="Pilih tanggal laporan">
+      <span class="label-pilih-tanggal">Tanggal laporan:</span>
+      ${daftarTanggal.map((t, i) => `<a class="pil-tanggal${t === iso ? " aktif" : ""}"
+        ${t === iso ? 'aria-current="true"' : ""}
+        href="#/laporan/bermasalah/${t}">${labelTanggal(t)}${i === 0 ? " (terbaru)" : ""}</a>`).join("")}
+    </nav>` : "";
+  isi.innerHTML = `
+    ${tabLaporan("bermasalah")}
+    <h1 class="judul-halaman">Kamera Bermasalah</h1>
+    <p class="pengantar">Daftar khusus kamera yang perlu ditindaklanjuti pada satu tanggal:
+      lokasi, kamera mana, masalahnya, dan tindak lanjutnya. Saring dengan tombol
+      Perlu Perhatian / Ada Masalah, klik Detail untuk masuk ke lokasi itu.</p>
+    ${pemilih}
+    ${iso ? `<div class="aksi-atas no-print">
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
+      <a class="tombol" href="#/tanggal/${iso}">Laporan Ringkas A4 ${labelTanggal(iso)}</a>
+    </div>
+    ${lembarKameraBermasalah(villas, iso, { mode: "admin" })}`
+    : "<p>Belum ada laporan pengecekan.</p>"}`;
+  document.title = "Kamera Bermasalah — GTG COMPUTER";
   window.scrollTo(0, 0);
 }
 
@@ -2179,9 +2332,11 @@ function arahkan() {
     else if (b[0] === "a4") halamanOwnerA4(semuaVilla(), b[1] || "", {
       namaOwner: sesi?.nama || "",
     });
+    else if (b[0] === "bermasalah") halamanOwnerBeranda(b[1] || "", "bermasalah");
     else if (b[0] === "tanggal" && b[1]) halamanOwnerBeranda(b[1]);
     else halamanOwnerBeranda();
   }
+  else if (b[0] === "laporan" && b[1] === "bermasalah") halamanKameraBermasalahAdmin(b[2] || "");
   else if (b[0] === "laporan" && b[1] === "tanggal") halamanDaftarTanggal();
   else if (b[0] === "laporan" && b[1] === "villa") halamanSemuaVilla();
   else if (b[0] === "laporan") halamanBeranda();

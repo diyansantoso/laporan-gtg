@@ -62,7 +62,7 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      Print A4 / Unduh PDF sendiri dengan bersih.
    - Admin cukup 5 menu: Dashboard (jadwal terdekat, sudah/belum dicek,
      lokasi bermasalah, keputusan owner masuk), Input Laporan, Data Lokasi,
-     Laporan (tab Semua Laporan / Per Tanggal / Semua Lokasi), Keluar.
+     Laporan (tab Semua Laporan / Per Tanggal / Semua Lokasi / Kamera Bermasalah), Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
      laporan tersimpan dan di Data Lokasi. Tombol keputusan hanya untuk
      owner; admin melihat hasilnya.
