@@ -385,6 +385,130 @@ function barisSingkatBelumDicekOwner(villa, tanggalISO, pratinjau) {
     ? `<a class="baris-villa-owner baris-singkat-owner belum-dicek" href="${tautanDetailOwner(villa, terakhir, pratinjau)}">${isiBaris}</a>`
     : `<div class="baris-villa-owner baris-singkat-owner belum-dicek">${isiBaris}</div>`;
 }
+function tautanA4Owner(iso, pratinjau, villaAcuanId) {
+  return pratinjau
+    ? `#/lihat-owner/${villaAcuanId}/a4/${iso}`
+    : `#/a4/${iso}`;
+}
+/* Lembar A4 owner: SATU tanggal = SATU lembar ringkas berisi SEMUA
+   villa milik owner itu. Hanya rincian yang diperlukan owner:
+   kondisi tiap villa, kamera berfungsi, temuan penting, rekomendasi,
+   kesimpulan, pengecekan berikutnya. Tanpa detail teknis, tanpa foto
+   (foto bukti tetap di detail villa), supaya muat rapi di kertas A4
+   dan bersih saat Print / Unduh PDF (hanya lembar ini yang tercetak). */
+function halamanOwnerA4(villas, isoPilihan, opsi = {}) {
+  const pratinjau = !!opsi.pratinjau;
+  const namaOwner = opsi.namaOwner || villas[0]?.owner || "";
+  const villaAcuanId = opsi.villaAcuanId || villas[0]?.id || "";
+  const daftarTanggal = semuaTanggal(villas);
+  const iso = daftarTanggal.includes(isoPilihan) ? isoPilihan : daftarTanggal[0];
+  const kembali = pratinjau
+    ? `#/lihat-owner/${villaAcuanId}/tanggal/${iso || ""}`
+    : iso ? `#/tanggal/${iso}` : "#/";
+  if (!villas.length || !iso) {
+    isi.innerHTML = `<section class="kartu-cara">
+      <h1>Laporan A4</h1>
+      <p>Belum ada hasil pengecekan, jadi belum ada lembar laporan A4.</p>
+      <p class="aksi-baris"><a class="tombol utama" href="${kembali}">&larr; Kembali</a></p>
+    </section>`;
+    document.title = "Laporan A4 — GTG COMPUTER";
+    window.scrollTo(0, 0);
+    return;
+  }
+  const dicek = laporanTanggal(villas, iso)
+    .sort((a, b) => urutStatus(statusKeseluruhan(a.lap)) - urutStatus(statusKeseluruhan(b.lap))
+      || a.villa.nama.localeCompare(b.villa.nama, "id"));
+  const belumDicek = villas
+    .filter((v) => !dicek.some((x) => x.villa.id === v.id))
+    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+  const totalKamera = dicek.reduce((a, x) => a + hitung(x.lap).total, 0);
+  const kameraNormal = dicek.reduce((a, x) => a + hitung(x.lap).normal, 0);
+  const villaNormal = dicek.filter((x) => statusKeseluruhan(x.lap) === "normal").length;
+  const perluTindak = dicek.length - villaNormal;
+  const berikutnya = [...new Set(dicek.map((x) => x.lap.kunjunganBerikutnya).filter(Boolean))];
+  const rekomendasi = dicek.flatMap(({ villa, lap }) =>
+    lap.rekomendasi.map((r) => ({ villa, r })));
+
+  const barisDicek = dicek.map(({ villa, lap }) => {
+    const h = hitung(lap), t = temuan(lap);
+    return `<tr>
+      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}</div></td>
+      <td>${pilStatus(statusKeseluruhan(lap))}</td>
+      <td>${h.normal} dari ${h.total} normal${h.perhatian ? `, ${h.perhatian} perlu perhatian` : ""}${h.offline ? `, ${h.offline} tidak tampil` : ""}</td>
+      <td class="ket">${t.length ? esc(t.join(" · ")) : "Tidak ada temuan masalah. Rekaman dan pantauan HP normal."}</td>
+    </tr>`;
+  }).join("");
+  const barisBelum = belumDicek.map((villa) => {
+    const terakhir = villa.laporan[0];
+    return `<tr>
+      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}</div></td>
+      <td><span class="pil perhatian">Belum Dicek Tanggal Ini</span></td>
+      <td class="ket">—</td>
+      <td class="ket">${terakhir
+        ? `Cek terakhir ${esc(terakhir.tanggal)}: ${esc(ringkasanSatuKalimat(terakhir))}`
+        : "Belum pernah ada hasil pengecekan."}</td>
+    </tr>`;
+  }).join("");
+
+  isi.innerHTML = `
+    <div class="aksi-atas no-print">
+      <a class="tombol" href="${kembali}">&larr; ${pratinjau ? "Pratinjau Tampilan Owner" : "Villa Saya"}</a>
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
+    </div>
+    <p class="catatan-kecil no-print">Ini lembar laporan ukuran kertas A4 untuk tanggal
+      <strong>${labelTanggal(iso)}</strong>, berisi ringkasan semua villa Anda.
+      Hasil Print/PDF hanya lembar di bawah ini, bersih tanpa tanggal, jam, judul,
+      dan alamat situs dari browser. Bila browser masih menampilkannya di tepi kertas,
+      matikan opsi &ldquo;Header dan footer&rdquo; di jendela cetak.
+      Tanggal lain bisa dipilih di halaman Villa Saya.</p>
+    ${pratinjau ? `<div class="peringatan perhatian no-print"><div class="ikon">!</div><div>
+      <h3>Pratinjau lembar A4 owner (mode admin)</h3>
+      <p>Lembar persis seperti yang dicetak/diunduh owner ${esc(namaOwner || "villa ini")}.</p>
+      </div></div>` : ""}
+    <article class="lembar lembar-owner-a4">
+      <div class="lembar-kepala">
+        <div class="usaha">${KONTAK.namaUsaha}</div>
+        <div class="kontak">${KONTAK.tagline} &nbsp;&bull;&nbsp; WA: ${KONTAK.whatsappTampil}</div>
+        <h1>Laporan Pengecekan CCTV — ${labelTanggal(iso)}</h1>
+        <p class="sub">Ringkasan hasil pengecekan${namaOwner ? ` untuk <strong>${esc(namaOwner)}</strong>` : ""}:
+          ${dicek.length} dari ${villas.length} villa dicek pada tanggal ini.</p>
+        ${labelContoh()}
+      </div>
+      <div class="lembar-isi">
+        <div class="grid-4">
+          <div class="angka-kartu"><div class="angka">${dicek.length}/${villas.length}</div><div class="keterangan">Villa yang dicek</div></div>
+          <div class="angka-kartu"><div class="angka">${kameraNormal}/${totalKamera}</div><div class="keterangan">Kamera normal</div></div>
+          <div class="angka-kartu"><div class="angka teal">${villaNormal}</div><div class="keterangan">Villa normal</div></div>
+          <div class="angka-kartu"><div class="angka kuning">${perluTindak + belumDicek.length}</div><div class="keterangan">Perlu tindak lanjut / belum dicek</div></div>
+        </div>
+        <h2>Rincian Singkat per Villa</h2>
+        <div class="tabel-bungkus"><table class="tabel-kamera tabel-a4-owner">
+          <thead><tr><th>Villa</th><th>Kondisi</th><th>Kamera Berfungsi</th><th>Temuan Penting</th></tr></thead>
+          <tbody>${barisDicek}${barisBelum}</tbody></table></div>
+        ${rekomendasi.length ? `<h2>Rekomendasi &amp; Tindak Lanjut</h2>
+        <ul class="rekomendasi">${rekomendasi.map(({ villa, r }) =>
+          `<li><span class="titik">&bull;</span>
+            <span class="teks"><strong>${esc(villa.nama)}:</strong> ${esc(r.teks)}</span>
+            <span class="pil ${r.kelas}">${esc(labelKapan(r.kapan))}</span></li>`).join("")}</ul>
+        <p>Keputusan owner atas rekomendasi: &#9744; Setuju ditindaklanjuti &nbsp; &#9744; Ditunda</p>` : ""}
+        <h2>Kesimpulan</h2>
+        <p>${perluTindak
+          ? `${perluTindak} dari ${dicek.length} villa yang dicek perlu ditindaklanjuti (${dicek.filter((x) => statusKeseluruhan(x.lap) !== "normal").map((x) => esc(x.villa.nama)).join(", ")}). ${kameraNormal} dari ${totalKamera} kamera normal.`
+          : `Semua villa yang dicek normal: ${kameraNormal} dari ${totalKamera} kamera berfungsi, rekaman berjalan, dan CCTV bisa dipantau dari HP.`}
+          ${belumDicek.length ? ` ${belumDicek.length} villa belum dicek tanggal ini (${belumDicek.map((v) => esc(v.nama)).join(", ")}).` : ""}
+          ${berikutnya.length ? ` Pengecekan berikutnya: <strong>${esc(berikutnya.join(" / "))}</strong>.` : ""}</p>
+        <div class="ttd">
+          <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div><div class="nilai">Diyan Santoso</div></div>
+          <div class="kotak"><div class="label">Owner / Perwakilan Villa</div><div class="nilai">${namaOwner ? esc(namaOwner) : "Nama: ...................."}</div></div>
+        </div>
+        <p class="catatan-kecil">Detail tiap kamera dan foto bukti ada di halaman detail villa.
+          Detail teknis perangkat disimpan teknisi terpisah. &bull; ${KONTAK.namaUsaha} &bull; WA: ${KONTAK.whatsappTampil}</p>
+      </div>
+    </article>`;
+  document.title = `Laporan Pengecekan CCTV ${labelTanggal(iso)} — GTG COMPUTER`;
+  window.scrollTo(0, 0);
+}
 /* Beranda owner: hasil cek tanggal terbaru paling atas (bisa dipilih
    per tanggal laporan, tanggal terbaru urutan pertama), sesudahnya
    daftar semua villa milik owner, lalu riwayat pengecekan.
@@ -464,6 +588,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
         <a class="tautan-terbaru" href="${tautanTanggal(tanggalTerbaru)}">Lihat hasil terbaru (${labelTanggal(tanggalTerbaru)}) &rarr;</a></p>` : ""}
       <p class="aksi-baris">
         ${satu ? `<a class="tombol utama besar" href="${tautanDetailOwner(satu.villa, satu.lap, pratinjau)}">Lihat Detail</a>` : ""}
+        <a class="tombol utama besar" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Laporan A4 Tanggal Ini</a>
         ${pratinjau ? "" : `<a class="tombol besar" href="#/riwayat">Riwayat</a>`}
         <a class="tombol teal besar" href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">Chat WhatsApp</a>
       </p>
@@ -475,7 +600,10 @@ function renderOwnerBeranda(villas, opsi = {}) {
       Klik villa untuk melihat detail hasil pengecekannya.</p>
     <section class="daftar-ringkas-owner">${dicek.map((x) => barisLaporanSingkatOwner(x, pratinjau)).join("")}${[...belumDicek]
       .sort((a, b) => a.nama.localeCompare(b.nama, "id"))
-      .map((v) => barisSingkatBelumDicekOwner(v, tanggalDipilih, pratinjau)).join("")}</section>`}`;
+      .map((v) => barisSingkatBelumDicekOwner(v, tanggalDipilih, pratinjau)).join("")}</section>
+    <p class="aksi-baris"><a class="tombol utama besar" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Lihat Laporan A4 — Print / Unduh PDF</a></p>
+    <p class="catatan-kecil">Lembar A4 berisi rincian singkat yang diperlukan saja:
+      semua villa Anda dalam satu tanggal, siap dicetak atau disimpan sebagai PDF.</p>`}`;
   } else {
     bagianTerbaru = `<section class="kartu-cara">
       <h1>Hasil Cek Terbaru</h1>
@@ -645,10 +773,11 @@ function halamanLihatOwner(idVilla, segmen, tanggalPilihan) {
   // owner, termasuk semua villa milik owner yang sama.
   // #/lihat-owner/<id> = beranda owner (hasil terbaru paling atas)
   // #/lihat-owner/<id>/tanggal/<iso> = beranda owner tanggal itu
+  // #/lihat-owner/<id>/a4/<iso> = lembar A4 owner tanggal itu
   // #/lihat-owner/<id>/<iso> = detail laporan villa tanggal itu
   const villas = semuaVilla();
   const villa = villas.find((v) => v.id === idVilla);
-  if (villa && segmen && segmen !== "tanggal") {
+  if (villa && segmen && segmen !== "tanggal" && segmen !== "a4") {
     halamanDetail(villa.id, segmen, true); return;
   }
   if (villa) {
@@ -656,6 +785,12 @@ function halamanLihatOwner(idVilla, segmen, tanggalPilihan) {
     const milikOwner = namaOwner
       ? villas.filter((v) => (v.owner || "").trim().toLowerCase() === namaOwner)
       : [villa];
+    if (segmen === "a4") {
+      halamanOwnerA4(milikOwner, tanggalPilihan, {
+        pratinjau: true, namaOwner: villa.owner || "", villaAcuanId: villa.id,
+      });
+      return;
+    }
     renderOwnerBeranda(milikOwner, {
       pratinjau: true, namaOwner: villa.owner || "",
       villaAcuanId: villa.id,
@@ -1908,7 +2043,9 @@ function halamanCara() {
         berfungsi, perlu dipantau atau ditindaklanjuti. Ada Masalah = tidak berfungsi dan perlu perbaikan.</li>
       <li><strong>Riwayat</strong> untuk membuka hasil pengecekan tanggal sebelumnya.</li>
       <li><strong>Setuju / Ditunda</strong> pada rekomendasi untuk memberi keputusan ke teknisi.</li>
-      <li><strong>Cetak / Unduh PDF</strong> untuk mencetak atau menyimpan laporan.</li>
+      <li><strong>Laporan A4 Tanggal Ini</strong> untuk lembar ringkas ukuran kertas A4
+        berisi semua villa Anda dalam satu tanggal, lalu <strong>Print A4 / Unduh PDF</strong>
+        untuk mencetak atau menyimpannya bersih.</li>
     </ol>`;
   isi.innerHTML = `<section class="kartu-cara">
     <h1>Cara Membaca Laporan Pengecekan CCTV</h1>
@@ -2004,6 +2141,9 @@ function arahkan() {
     // Beranda owner: hasil cek terbaru paling atas, bisa dipilih per
     // tanggal laporan (#/tanggal/<iso>, tanggal terbaru urutan pertama).
     if (b[0] === "riwayat") halamanRiwayatOwner();
+    else if (b[0] === "a4") halamanOwnerA4(semuaVilla(), b[1] || "", {
+      namaOwner: sesi?.nama || "",
+    });
     else if (b[0] === "tanggal" && b[1]) halamanOwnerBeranda(b[1]);
     else halamanOwnerBeranda();
   }

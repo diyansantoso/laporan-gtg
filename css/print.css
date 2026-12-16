@@ -35,7 +35,18 @@ html, body { margin: 0; padding: 0; background: #fff; }
 }
 .lembar-isi { padding: 16px 2px 0; }
 .lembar-isi h2 { font-size: 16px; margin: 18px 0 9px; break-after: avoid; }
-.kotak, .angka-kartu, .peringatan, .foto { break-inside: avoid; }
+/* Lembar A4 owner: ringkas, muat satu halaman untuk villa sedikit;
+   bila villa banyak, kepala tabel berulang di halaman berikutnya. */
+.lembar-owner-a4 { max-width: none; }
+.lembar-owner-a4 .lembar-kepala { padding: 16px 20px 13px; }
+.lembar-owner-a4 .lembar-kepala h1 { font-size: 23px; margin-top: 10px; }
+.lembar-owner-a4 .lembar-isi { padding: 13px 2px 0; font-size: 13.5px; line-height: 1.45; }
+.lembar-owner-a4 .lembar-isi h2 { font-size: 15px; margin: 14px 0 7px; }
+.lembar-owner-a4 .angka-kartu .angka { font-size: 21px; }
+.tabel-a4-owner { font-size: 12.5px; }
+.tabel-a4-owner th, .tabel-a4-owner td { padding: 6px 6px; }
+.tabel-kamera thead { display: table-header-group; }
+.kotak, .angka-kartu, .peringatan, .foto, .ttd { break-inside: avoid; }
 .tabel-kamera tr { break-inside: avoid; }
 .pil, .label-contoh, .peringatan .ikon, .bar i {
   -webkit-print-color-adjust: exact; print-color-adjust: exact;

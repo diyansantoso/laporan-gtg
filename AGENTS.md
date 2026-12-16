@@ -46,7 +46,14 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
   owner (satu baris ringkas per villa, yang belum dicek tanggal itu
   ditandai di laporan yang sama), klik villa untuk detailnya,
   sesudahnya daftar semua villa owner lalu riwayat pengecekan;
-  pratinjau admin memakai tampilan yang sama persis.
+  pratinjau admin memakai tampilan yang sama persis. Owner juga punya
+  lembar A4 per tanggal (#/a4/<iso>, pratinjau admin
+  #/lihat-owner/<id>/a4/<iso>): satu tanggal satu lembar ringkas
+  semua villa owner itu, hanya rincian yang diperlukan (kondisi,
+  kamera berfungsi, temuan penting, rekomendasi, kesimpulan,
+  pengecekan berikutnya), tanpa detail teknis/foto; tombol
+  "Laporan A4 Tanggal Ini" di beranda owner, Print A4/Unduh PDF
+  hanya mencetak lembar itu bersih.
   Anti-dobel laporan: satu villa satu tanggal hanya satu laporan.
   Form Input Laporan memberi tanda villa yang sudah ada laporan
   pada tanggal terpilih dan langsung mode edit laporan itu;

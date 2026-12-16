@@ -45,7 +45,11 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
      Keluar. Detail rapi: ringkasan → rekomendasi + keputusan
      Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →
      foto bukti asli (tanpa foto, bagian ini disembunyikan) → kesimpulan.
-     Istilah teknis kabel/DVR tidak tampil ke owner.
+     Istilah teknis kabel/DVR tidak tampil ke owner. Tombol
+     **Laporan A4 Tanggal Ini** membuka lembar ukuran kertas A4:
+     satu tanggal satu lembar ringkas semua villa owner itu, hanya
+     rincian yang diperlukan (kondisi, kamera berfungsi, temuan
+     penting, rekomendasi, kesimpulan), siap Print A4 / Unduh PDF bersih.
    - Admin cukup 5 menu: Dashboard (jadwal terdekat, sudah/belum dicek,
      villa bermasalah, keputusan owner masuk), Input Laporan, Data Villa,
      Laporan (tab Semua Laporan / Per Tanggal / Semua Villa), Keluar.
