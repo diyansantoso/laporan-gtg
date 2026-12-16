@@ -32,7 +32,12 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
   membuka semua villa dengan nama owner yang sama (tulis nama owner
   yang sama pada tiap villanya), dan hanya villa milik owner itu.
   Menu admin cukup 5: Dashboard, Input Laporan, Data Villa, Laporan
-  (tab Semua Laporan / Per Tanggal / Semua Villa), Keluar. Pratinjau
+  (tab Semua Laporan / Per Tanggal / Semua Villa), Keluar; menu tampil
+  besar dengan ikon + keterangan singkat dan tanda menu aktif (drawer HP
+  berupa kartu besar). Dashboard admin: ringkasan jadwal + progres,
+  4 kartu aksi besar, villa belum dicek bisa diklik langsung ke input.
+  Input Laporan: navigasi 5 langkah dan tombol simpan melayang yang
+  selalu terlihat beserta ringkasan villa/tanggal/hasil cek. Pratinjau
   tampilan owner bukan menu utama, hanya tombol kecil sesudah laporan
   tersimpan dan di Data Villa. Menu tamu hanya Chat WhatsApp.
   Beranda owner: hasil cek tanggal terbaru paling atas, bisa dipilih

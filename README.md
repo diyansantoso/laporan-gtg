@@ -107,3 +107,5 @@ Buka `index.html` langsung, atau `npx serve .`
 ## Deploy
 Situs statis + satu API server Vercel (`api/laporan.js`), tanpa build.
 Env wajib di Vercel: lihat `.env.example`. Langkah domain di `docs/DEPLOY.md`.
+
+- Admin UX (2026-12-17): menu besar berikon + keterangan + tanda aktif, dashboard progres jadwal + kartu aksi besar + klik villa belum dicek langsung input, input laporan navigasi 5 langkah + tombol simpan melayang.
