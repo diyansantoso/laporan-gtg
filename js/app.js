@@ -28,6 +28,55 @@ async function api(aksi, body) {
     throw new Error(hasil.pesan || "Server tidak menjawab (" + resp.status + ").");
   return hasil;
 }
+/* ---------- Cegah double klik / double simpan ----------
+   Semua tombol yang menyimpan data (villa, edit, laporan, foto,
+   keputusan, login, hapus) lewat mulaiProses(): klik kedua saat
+   proses pertama masih jalan langsung diabaikan, tombol terkait
+   dimatikan (disabled) dan teksnya berubah jadi "Menyimpan…"
+   sampai selesai. Sesudah selesai tombol hidup lagi seperti semula,
+   jadi simpan ulang yang disengaja (edit) tetap bisa. */
+const prosesBerjalan = new Set();
+function mulaiProses(kunci, tombol, teksProses) {
+  if (prosesBerjalan.has(kunci)) return null; // klik kedua: abaikan
+  prosesBerjalan.add(kunci);
+  const grup = tombol?.dataset?.grupProses;
+  const wadah = grup ? null : tombol?.closest(".kartu-form, .kartu-cara");
+  const terkait = grup
+    ? [...document.querySelectorAll(`[data-grup-proses="${grup}"]`)]
+    : wadah
+      ? [...wadah.querySelectorAll("button, input, select, textarea")]
+      : tombol ? [tombol] : [];
+  const keadaanAwal = terkait.map((el) => ({
+    el, disabled: el.disabled, teks: el.tagName === "BUTTON" ? el.textContent : null,
+  }));
+  terkait.forEach((el) => {
+    el.disabled = true;
+    el.setAttribute("aria-busy", "true");
+    el.classList.add("sedang-proses");
+  });
+  if (wadah) wadah.classList.add("form-sibuk");
+  if (tombol && teksProses) tombol.textContent = teksProses;
+  let sudahSelesai = false;
+  return function akhiriProses() {
+    if (sudahSelesai) return;
+    sudahSelesai = true;
+    prosesBerjalan.delete(kunci);
+    if (wadah && document.contains(wadah)) wadah.classList.remove("form-sibuk");
+    keadaanAwal.forEach(({ el, disabled, teks }) => {
+      if (!document.contains(el)) return; // halaman sudah digambar ulang
+      el.disabled = disabled;
+      el.removeAttribute("aria-busy");
+      el.classList.remove("sedang-proses");
+      if (teks !== null) el.textContent = teks;
+    });
+  };
+}
+// Print A4 / Unduh PDF: satu klik saja, tombol mati sebentar.
+function cetakLaporan(tombol) {
+  const selesai = mulaiProses("cetak", tombol, "Membuka cetak…");
+  if (!selesai) return;
+  try { window.print(); } finally { setTimeout(selesai, 800); }
+}
 async function muatServer() {
   try {
     statusServer = await api("status");
@@ -259,8 +308,8 @@ function halamanTanggal(iso) {
   isi.innerHTML = `
     <div class="aksi-atas no-print">
       <a class="tombol" href="#/tanggal">&larr; Semua Tanggal</a>
-      <button class="tombol utama" type="button" onclick="window.print()">Print A4</button>
-      <button class="tombol teal" type="button" onclick="window.print()">Unduh PDF</button>
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
     </div>
     <article class="lembar">
       <div class="lembar-kepala">
@@ -322,8 +371,8 @@ function halamanDetail(idVilla, kunci) {
     <div class="aksi-atas no-print">
       <a class="tombol" href="#/tanggal/${lap.tanggalISO}">&larr; Laporan ${esc(lap.tanggal)}</a>
       <a class="tombol" href="#/">Beranda</a>
-      <button class="tombol utama" type="button" onclick="window.print()">Print A4</button>
-      <button class="tombol teal" type="button" onclick="window.print()">Unduh PDF</button>
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
     </div>
     <div class="riwayat no-print"><span>Riwayat laporan:</span>${tombolRiwayat}</div>
     <article class="lembar">
@@ -369,9 +418,11 @@ function halamanDetail(idVilla, kunci) {
         <ul class="rekomendasi">${rekomendasi}</ul>
         ${lap.asli && sesi ? `<p class="no-print">Keputusan owner:
           <button type="button" class="tombol ${lap.keputusanOwner === "setuju" ? "utama" : ""}"
-            onclick="kirimKeputusan('${lap.id}','setuju')">Setuju</button>
+            data-grup-proses="keputusan-${lap.id}"
+            onclick="kirimKeputusan('${lap.id}','setuju',this)">Setuju</button>
           <button type="button" class="tombol ${lap.keputusanOwner === "ditunda" ? "utama" : ""}"
-            onclick="kirimKeputusan('${lap.id}','ditunda')">Ditunda</button>
+            data-grup-proses="keputusan-${lap.id}"
+            onclick="kirimKeputusan('${lap.id}','ditunda',this)">Ditunda</button>
           ${lap.keputusanOwner ? `<strong>Terpilih: ${lap.keputusanOwner === "setuju" ? "Setuju" : "Ditunda"}</strong>` : ""}</p>
         <p class="hanya-cetak">Keputusan owner: ${lap.keputusanOwner === "setuju" ? "&#9746; Setuju &nbsp; &#9744; Ditunda" : lap.keputusanOwner === "ditunda" ? "&#9744; Setuju &nbsp; &#9746; Ditunda" : "&#9744; Setuju &nbsp; &#9744; Ditunda"}</p>`
         : "<p>Keputusan owner: &#9744; Setuju &nbsp; &#9744; Ditunda</p>"}
@@ -566,7 +617,7 @@ function halamanAdmin() {
         value="${esc(admin.fokus)}" oninput="admin.fokus=this.value"></label>
 
       <p class="aksi-baris">
-        <button class="tombol utama besar" type="button" onclick="simpanLaporanAdmin()">Simpan Laporan</button>
+        <button class="tombol utama besar" type="button" onclick="simpanLaporanAdmin(this)">Simpan Laporan</button>
         <a class="tombol" href="#/tanggal/${admin.tanggalISO}">Lihat sebagai Owner</a>
       </p>
       <p class="catatan-kecil">Sesudah simpan, ulangi untuk villa berikutnya pada tanggal yang sama.
@@ -582,9 +633,9 @@ function halamanAdmin() {
         <label>File foto <input id="fotoFile" type="file" accept="image/*"></label>
       </div>
       <p class="aksi-baris"><button class="tombol" type="button"
-        onclick="unggahFotoAdmin()">Unggah Foto Bukti</button></p>
+        onclick="unggahFotoAdmin(this)">Unggah Foto Bukti</button></p>
       <p class="aksi-baris">
-        <button class="tombol" type="button" onclick="unduhCadanganAdmin()">Unduh Cadangan Data Admin (JSON)</button>
+        <button class="tombol" type="button" onclick="unduhCadanganAdmin(this)">Unduh Cadangan Data Admin (JSON)</button>
       </p>
     </section>`;
   document.title = "Admin Input Laporan — GTG COMPUTER";
@@ -595,7 +646,10 @@ function kunjunganBerikutnyaISO(iso) {
   const nm = m === 12 ? 1 : m + 1, ny = m === 12 ? y + 1 : y;
   return `${ny}-${String(nm).padStart(2, "0")}-16`;
 }
-async function simpanLaporanAdmin() {
+async function simpanLaporanAdmin(tombol) {
+  const selesai = mulaiProses("simpan-laporan", tombol, "Menyimpan…");
+  if (!selesai) return; // klik kedua saat menyimpan: abaikan
+  try {
   const v = villaAdmin();
   if (!v || !admin.tanggalISO) return;
   const item = (kunci) => admin.item[kunci] || { status: "normal", catatan: "" };
@@ -656,43 +710,63 @@ async function simpanLaporanAdmin() {
   }
   halamanAdmin();
   window.scrollTo(0, 0);
+  } finally { selesai(); }
 }
-async function unggahFotoAdmin() {
-  const v = villaAdmin();
-  const file = document.getElementById("fotoFile")?.files?.[0];
-  if (!v?.asli) { admin.pesan = "Foto bukti hanya untuk villa asli. Buat data villa asli dulu."; halamanAdmin(); return; }
-  if (!file) { admin.pesan = "Pilih file foto dulu."; halamanAdmin(); return; }
-  if (file.size > 4 * 1024 * 1024) { admin.pesan = "Foto terlalu besar, maksimal 4 MB."; halamanAdmin(); return; }
-  const dataBase64 = await new Promise((selesai, gagal) => {
-    const r = new FileReader();
-    r.onload = () => selesai(String(r.result).split(",")[1]);
-    r.onerror = gagal;
-    r.readAsDataURL(file);
-  });
+async function unggahFotoAdmin(tombol) {
+  const selesai = mulaiProses("unggah-foto", tombol, "Mengunggah…");
+  if (!selesai) return; // klik kedua saat mengunggah: abaikan
   try {
-    await api("unggah-foto", { villaId: v.id, tanggalISO: admin.tanggalISO,
-      keterangan: document.getElementById("fotoKet").value,
-      dataBase64, mime: file.type });
-    await muatServer();
-    admin.pesan = "Foto bukti terunggah ke bucket privat. Owner villa ini bisa melihatnya di detail laporan.";
-  } catch (e) { admin.pesan = "Gagal unggah foto: " + esc(e.message); }
-  halamanAdmin();
-  window.scrollTo(0, 0);
+    const v = villaAdmin();
+    const file = document.getElementById("fotoFile")?.files?.[0];
+    if (!v?.asli) { admin.pesan = "Foto bukti hanya untuk villa asli. Buat data villa asli dulu."; halamanAdmin(); return; }
+    if (!file) { admin.pesan = "Pilih file foto dulu."; halamanAdmin(); return; }
+    if (file.size > 4 * 1024 * 1024) { admin.pesan = "Foto terlalu besar, maksimal 4 MB."; halamanAdmin(); return; }
+    const keterangan = document.getElementById("fotoKet").value;
+    const dataBase64 = await new Promise((berhasil, gagal) => {
+      const r = new FileReader();
+      r.onload = () => berhasil(String(r.result).split(",")[1]);
+      r.onerror = gagal;
+      r.readAsDataURL(file);
+    });
+    try {
+      const hasil = await api("unggah-foto", { villaId: v.id, tanggalISO: admin.tanggalISO,
+        keterangan, dataBase64, mime: file.type });
+      await muatServer();
+      admin.pesan = hasil.sudahAda
+        ? "Foto yang sama sudah tersimpan sebelumnya, tidak digandakan."
+        : "Foto bukti terunggah ke bucket privat. Owner villa ini bisa melihatnya di detail laporan.";
+    } catch (e) { admin.pesan = "Gagal unggah foto: " + esc(e.message); }
+    halamanAdmin();
+    window.scrollTo(0, 0);
+  } finally { selesai(); }
 }
-async function kirimKeputusan(cekId, keputusan) {
+async function kirimKeputusan(cekId, keputusan, tombol) {
+  const selesai = mulaiProses("keputusan-" + cekId, tombol, "Menyimpan…");
+  if (!selesai) return; // Setuju/Ditunda diklik dua kali: abaikan
   try { await api("keputusan", { cekId, keputusan }); await muatServer(); arahkan(); }
   catch (e) { alert("Gagal menyimpan keputusan: " + e.message); }
+  finally { selesai(); }
 }
-function unduhCadanganAdmin() {
-  const blob = new Blob([JSON.stringify(bacaAdmin(), null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "cadangan-data-admin-laporan-gtg.json";
-  a.click();
-  URL.revokeObjectURL(a.href);
+function unduhCadanganAdmin(tombol) {
+  const selesai = mulaiProses("unduh-cadangan", tombol, "Menyiapkan…");
+  if (!selesai) return;
+  try {
+    const blob = new Blob([JSON.stringify(bacaAdmin(), null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "cadangan-data-admin-laporan-gtg.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } finally { setTimeout(selesai, 1000); }
 }
 
 /* ---------- Admin: data villa (tambah / edit / hapus) ---------- */
+let kunciSimpanVilla = "";
+function buatKunciSimpanVilla() {
+  kunciSimpanVilla = window.crypto?.randomUUID
+    ? crypto.randomUUID()
+    : Date.now() + "-" + Math.random().toString(36).slice(2);
+}
 // villaEdit = null -> form tambah baru; terisi -> form edit villa itu.
 function formVilla(villaEdit) {
   const v = villaEdit || {};
@@ -726,7 +800,7 @@ function formVilla(villaEdit) {
         Ganti dengan nama lokasi bila tahu, misalnya Gerbang depan atau Kolam renang.</p>
       <div id="vNamaKamera" class="grid-form"></div>
       <p class="aksi-baris"><button class="tombol utama besar" type="button"
-        onclick="simpanVilla('${villaEdit ? villaEdit.id : ""}')">${villaEdit ? "Simpan Perubahan Villa" : "Simpan Data Villa"}</button>
+        onclick="simpanVilla('${villaEdit ? villaEdit.id : ""}', this)">${villaEdit ? "Simpan Perubahan Villa" : "Simpan Data Villa"}</button>
       <a class="tombol" href="#/admin">&larr; Admin Input</a>
       ${villaEdit ? '<a class="tombol" href="#/admin/villa">Daftar Villa</a>' : ""}</p>
       <p id="vPesan" class="catatan-kecil"></p>
@@ -743,7 +817,7 @@ function daftarVillaAdmin() {
       ${v.asli ? `<p class="aksi-baris">
         <a class="tombol" href="#/admin/villa/${v.id}">Edit Villa</a>
         <button class="tombol" type="button"
-          onclick="tampilKodeOwner('${v.id}')">Kode Owner</button>
+          onclick="tampilKodeOwner('${v.id}', this)">Kode Owner</button>
         <button class="tombol bahaya" type="button"
           onclick="bukaHapusVilla('${v.id}')">Hapus Villa</button></p>
         <p class="catatan-kecil" id="kode-${v.id}"></p>
@@ -753,6 +827,7 @@ function daftarVillaAdmin() {
 }
 function halamanAdminVilla() {
   if (sesi?.peran !== "admin") { location.hash = "#/masuk"; return; }
+  buatKunciSimpanVilla();
   isi.innerHTML = formVilla(null) + daftarVillaAdmin();
   gambarNamaKamera();
   document.title = "Data Villa — GTG COMPUTER";
@@ -761,6 +836,7 @@ function halamanAdminEditVilla(id) {
   if (sesi?.peran !== "admin") { location.hash = "#/masuk"; return; }
   const v = semuaVilla().find((x) => x.id === id && x.asli);
   if (!v) { halamanAdminVilla(); return; }
+  buatKunciSimpanVilla();
   isi.innerHTML = formVilla(v) + `
     <section class="kartu-form zona-bahaya">
       <h2>Hapus Villa Ini</h2>
@@ -790,16 +866,19 @@ function bukaHapusVilla(id) {
         <input id="konfirmasi-${v.id}" type="text" autocomplete="off"
           placeholder="DELETE"></label>
       <p class="aksi-baris">
-        <button class="tombol bahaya" type="button"
-          onclick="hapusVilla('${v.id}')">Ya, Hapus Permanen</button>
-        <button class="tombol" type="button"
+        <button class="tombol bahaya" type="button" data-grup-proses="hapus-${v.id}"
+          onclick="hapusVilla('${v.id}', this)">Ya, Hapus Permanen</button>
+        <button class="tombol" type="button" data-grup-proses="hapus-${v.id}"
           onclick="document.getElementById('hapus-${v.id}').innerHTML=''">Batal</button>
       </p>
       <p class="catatan-kecil" id="pesanHapus-${v.id}"></p>
     </div></div>`;
   document.getElementById("konfirmasi-" + id)?.focus();
 }
-async function hapusVilla(id) {
+async function hapusVilla(id, tombol) {
+  const selesai = mulaiProses("villa-" + id, tombol, "Menghapus…");
+  if (!selesai) return; // klik kedua saat menghapus: abaikan
+  try {
   const v = semuaVilla().find((x) => x.id === id);
   const konfirmasi = document.getElementById("konfirmasi-" + id)?.value.trim() || "";
   const pesan = document.getElementById("pesanHapus-" + id);
@@ -822,6 +901,7 @@ async function hapusVilla(id) {
   } catch (e) {
     if (pesan) pesan.textContent = "Gagal hapus: " + e.message;
   }
+  } finally { selesai(); }
 }
 // Gambar kolom nama kamera Cam 1..N sesuai jumlah; nama yang sudah
 // diganti (bukan pola Cam N) dipertahankan saat jumlah diubah.
@@ -839,7 +919,9 @@ function gambarNamaKamera(namaAwal) {
         placeholder="Cam ${i + 1}"></label>`;
   }).join("");
 }
-async function tampilKodeOwner(villaId) {
+async function tampilKodeOwner(villaId, tombol) {
+  const selesai = mulaiProses("kode-owner-" + villaId, tombol, "Memuat…");
+  if (!selesai) return;
   const el = document.getElementById("kode-" + villaId);
   try {
     const hasil = await api("kode-owner", { villaId });
@@ -848,9 +930,14 @@ async function tampilKodeOwner(villaId) {
       `Kirim kode ini ke owner lewat WhatsApp. Owner membuka laporan.gtg.my.id, ` +
       `menu Masuk, lalu memasukkan kode ini. Jangan bagikan ke orang lain.`;
   } catch (e) { el.textContent = "Gagal: " + e.message; }
+  finally { selesai(); }
 }
 // idEdit kosong = tambah villa baru; terisi = edit/update villa itu.
-async function simpanVilla(idEdit) {
+async function simpanVilla(idEdit, tombol) {
+  const selesai = mulaiProses(
+    idEdit ? "villa-" + idEdit : "villa-baru", tombol, "Menyimpan…");
+  if (!selesai) return; // klik kedua saat menyimpan: abaikan
+  try {
   const nama = document.getElementById("vNama").value.trim();
   const kategori = document.querySelector('input[name="vKategori"]:checked')?.value || "";
   const jumlahKamera = Math.floor(Number(document.getElementById("vJumlah").value) || 0);
@@ -877,7 +964,7 @@ async function simpanVilla(idEdit) {
   try {
     const hasil = idEdit
       ? await api("edit-villa", { villaId: idEdit, ...isiForm })
-      : await api("simpan-villa", isiForm);
+      : await api("simpan-villa", { ...isiForm, kunciIdempoten: kunciSimpanVilla });
     await muatServer();
     if (admin) { admin.villaId = hasil.villaId; muatItemAdmin(); }
     if (idEdit) {
@@ -902,6 +989,7 @@ async function simpanVilla(idEdit) {
   } catch (e) {
     pesan.textContent = "Gagal simpan ke database: " + e.message;
   }
+  } finally { selesai(); }
 }
 
 /* ---------- Cara membaca ---------- */
@@ -927,7 +1015,7 @@ function halamanMasuk() {
       <p>Kamu masuk sebagai <strong>${sesi.peran === "admin" ? "Admin GTG" : "Owner " + esc(sesi.nama)}</strong>.</p>
       <p class="aksi-baris"><a class="tombol utama" href="#/">Lihat Laporan</a>
       ${sesi.peran === "admin" ? '<a class="tombol" href="#/admin">Admin Input</a>' : ""}
-      <button class="tombol" type="button" onclick="keluar()">Keluar</button></p></section>`;
+      <button class="tombol" type="button" onclick="keluar(this)">Keluar</button></p></section>`;
   } else {
     isi.innerHTML = `<section class="kartu-cara"><h1>Masuk Laporan CCTV</h1>
       <p>Owner: masukkan <strong>kode owner</strong> yang dikirim GTG COMPUTER
@@ -938,9 +1026,9 @@ function halamanMasuk() {
            jadi login admin belum bisa. Owner tetap bisa masuk dengan kode owner.</p></div></div>` : ""}
       <label>Kode masuk <input id="kodeMasuk" type="password" autocomplete="current-password"
         placeholder="Kode dari GTG COMPUTER"
-        onkeydown="if(event.key==='Enter')masuk()"></label>
-      <p class="aksi-baris"><button class="tombol utama besar" type="button"
-        onclick="masuk()">Masuk</button></p>
+        onkeydown="if(event.key==='Enter')masuk(document.getElementById('tombolMasuk'))"></label>
+      <p class="aksi-baris"><button class="tombol utama besar" type="button" id="tombolMasuk"
+        onclick="masuk(this)">Masuk</button></p>
       <p id="pesanMasuk" class="catatan-kecil"></p>
       <p class="catatan-kecil">Belum punya kode? Chat WhatsApp
         <a href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">${KONTAK.whatsappTampil}</a>.</p>
@@ -948,24 +1036,32 @@ function halamanMasuk() {
   }
   document.title = "Masuk — GTG COMPUTER";
 }
-async function masuk() {
-  const kode = document.getElementById("kodeMasuk").value.trim();
-  const pesan = document.getElementById("pesanMasuk");
-  if (!kode) { pesan.textContent = "Kode wajib diisi."; return; }
-  pesan.textContent = "Memeriksa kode…";
+async function masuk(tombol) {
+  const selesai = mulaiProses("masuk", tombol, "Memeriksa…");
+  if (!selesai) return; // klik/Enter kedua saat login: abaikan
   try {
-    await api("masuk", { kode });
-    await muatServer();
-    location.hash = sesi?.peran === "admin" ? "#/admin" : "#/";
-    arahkan();
-  } catch (e) { pesan.textContent = e.message; }
+    const kode = document.getElementById("kodeMasuk").value.trim();
+    const pesan = document.getElementById("pesanMasuk");
+    if (!kode) { pesan.textContent = "Kode wajib diisi."; return; }
+    pesan.textContent = "Memeriksa kode…";
+    try {
+      await api("masuk", { kode });
+      await muatServer();
+      location.hash = sesi?.peran === "admin" ? "#/admin" : "#/";
+      arahkan();
+    } catch (e) { pesan.textContent = e.message; }
+  } finally { selesai(); }
 }
-async function keluar() {
-  try { await api("keluar", {}); } catch {}
-  await muatServer();
-  admin = null;
-  location.hash = "#/";
-  arahkan();
+async function keluar(tombol) {
+  const selesai = mulaiProses("keluar", tombol, "Keluar…");
+  if (!selesai) return;
+  try {
+    try { await api("keluar", {}); } catch {}
+    await muatServer();
+    admin = null;
+    location.hash = "#/";
+    arahkan();
+  } finally { selesai(); }
 }
 
 /* ---------- Pengarah + menu ---------- */

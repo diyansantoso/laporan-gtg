@@ -297,3 +297,10 @@ figure.foto { margin: 0; }
   border: 1px solid var(--garis); border-radius: 12px; background: #fff; color: var(--teks);
   font-family: inherit;
 }
+
+/* ---------- Anti double klik: tombol mati saat proses simpan ---------- */
+button:disabled, input:disabled, select:disabled, textarea:disabled {
+  opacity: .55; cursor: wait;
+}
+.tombol.sedang-proses { cursor: wait; }
+.form-sibuk a.tombol { pointer-events: none; opacity: .55; }

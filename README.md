@@ -41,6 +41,11 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
   server), tampil ke owner lewat tautan bertanda tangan 1 jam.
 - Data villa asli dimasukkan admin sesudah login; sesudah ada data asli,
   data contoh tidak tampil lagi untuk yang sudah login.
+- **Anti double klik/simpan**: semua tombol simpan (villa, edit, laporan,
+  foto, keputusan owner, login, hapus) mati (disabled) dan bertuliskan
+  "Menyimpan…" selama proses, klik kedua diabaikan. Server juga menolak
+  permintaan sama yang datang bersamaan (409) dan simpan ulang bersifat
+  idempoten: villa/laporan/foto yang sama tidak menjadi dobel.
 
 ## Struktur kode (terbaca manusia)
 ```

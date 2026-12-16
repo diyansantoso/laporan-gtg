@@ -27,7 +27,8 @@ const SESI_HARI = 30;
 
 /* ---------- Util dasar ---------- */
 function sha256(teks) {
-  return crypto.createHash("sha256").update(String(teks)).digest();
+  return crypto.createHash("sha256")
+    .update(Buffer.isBuffer(teks) ? teks : String(teks)).digest();
 }
 // Rahasia penanda tangan sesi diturunkan dari service_role,
 // jadi tidak perlu env tambahan. Bila service_role diganti,
@@ -232,6 +233,43 @@ function catatGagalLogin(ip) {
   percobaan.set(ip, daftar);
 }
 
+/* ---------- Anti double simpan di server ----------
+   Browser sudah mematikan tombol saat proses, ini pengaman kedua:
+   permintaan yang sama yang datang bersamaan (klik dua kali, dua
+   tab, kirim ulang) hanya satu yang jalan, sisanya dijawab 409
+   "sedang diproses". Kunci lepas sendiri saat respon selesai. */
+const prosesServer = new Map(); // kunci -> waktu mulai
+function ambilKunciProses(res, kunci) {
+  const kini = Date.now();
+  const lama = prosesServer.get(kunci);
+  if (lama && kini - lama < 60 * 1000) return false;
+  prosesServer.set(kunci, kini);
+  let lepas = () => {
+    if (prosesServer.get(kunci) === kini) prosesServer.delete(kunci);
+  };
+  if (res && typeof res.once === "function") {
+    res.once("finish", lepas);
+    res.once("close", lepas);
+  }
+  setTimeout(lepas, 60 * 1000).unref?.();
+  return true;
+}
+function tolakSedangProses(res) {
+  return kirim(res, 409, { ok: false,
+    pesan: "Sedang diproses, jangan klik lagi. Tunggu sampai selesai." });
+}
+// Hasil simpan villa baru diingat sebentar menurut kunci idempoten
+// dari form: kirim ulang form yang sama mengembalikan villa yang
+// sama, bukan membuat villa dobel.
+const hasilSimpanVilla = new Map(); // kunci -> {hash, hasil, waktu}
+function ingatHasilSimpanVilla(kunci, hash, hasil) {
+  const kini = Date.now();
+  for (const [k, v] of hasilSimpanVilla) {
+    if (kini - v.waktu > 30 * 60 * 1000) hasilSimpanVilla.delete(k);
+  }
+  hasilSimpanVilla.set(kunci, { hash, hasil, waktu: kini });
+}
+
 /* ---------- Handler utama ---------- */
 module.exports = async (req, res) => {
   if (!SUPABASE_URL || !SERVICE_KEY) {
@@ -274,6 +312,10 @@ module.exports = async (req, res) => {
       if (!bolehLogin(ip)) {
         return kirim(res, 429, { ok: false,
           pesan: "Terlalu banyak percobaan. Tunggu 15 menit lalu coba lagi." });
+      }
+      if (!ambilKunciProses(res,
+          "masuk:" + ip + ":" + sha256(kode).toString("hex").slice(0, 16))) {
+        return tolakSedangProses(res);
       }
       await new Promise((r) => setTimeout(r, 500)); // perlambat tebak kode
 
@@ -333,6 +375,23 @@ module.exports = async (req, res) => {
         nama, area: String(body.area || "Bali").trim(),
         owner_nama: String(body.owner || "").trim(), aktif: true,
       };
+      // Idempoten: form yang sama dikirim ulang (klik dua kali /
+      // respon hilang) mengembalikan villa yang sama, bukan dobel.
+      const hashIsi = sha256(JSON.stringify([nama, barisVilla.area,
+        barisVilla.owner_nama, kategoriKamera, jumlahKamera, daftarKamera]))
+        .toString("hex");
+      const kunciIdempoten = String(body.kunciIdempoten || "").slice(0, 100);
+      if (kunciIdempoten) {
+        const pernah = hasilSimpanVilla.get(kunciIdempoten);
+        if (pernah && pernah.hash === hashIsi
+            && Date.now() - pernah.waktu < 30 * 60 * 1000) {
+          return kirim(res, 200, pernah.hasil);
+        }
+      }
+      if (!ambilKunciProses(res,
+          "simpan-villa:" + (kunciIdempoten || hashIsi))) {
+        return tolakSedangProses(res);
+      }
       let villa, peringatan = "";
       try {
         [villa] = await rest("laporan_villa", {
@@ -356,13 +415,16 @@ module.exports = async (req, res) => {
       }
       await rest("laporan_kamera", {
         method: "POST",
+        headers: { Prefer: "resolution=ignore-duplicates" },
         body: JSON.stringify(daftarKamera.map((lokasi, i) => ({
           villa_id: villa.id, lokasi, urutan: i, aktif: true,
         }))),
       });
-      return kirim(res, 200, { ok: true, villaId: villa.id,
+      const hasilVilla = { ok: true, villaId: villa.id,
         kodeOwner: kodeOwnerUntuk(villa.id),
-        ...(peringatan ? { peringatan } : {}) });
+        ...(peringatan ? { peringatan } : {}) };
+      if (kunciIdempoten) ingatHasilSimpanVilla(kunciIdempoten, hashIsi, hasilVilla);
+      return kirim(res, 200, hasilVilla);
     }
 
     /* --- Admin: edit/update data villa (kode owner + riwayat tetap) --- */
@@ -383,6 +445,9 @@ module.exports = async (req, res) => {
       }
       if (new Set(daftarKamera.map((n) => n.toLowerCase())).size !== daftarKamera.length) {
         return kirim(res, 400, { ok: false, pesan: "Nama kamera tidak boleh sama." });
+      }
+      if (!ambilKunciProses(res, "villa:" + villaId)) {
+        return tolakSedangProses(res);
       }
       const [ada] = await rest(
         `laporan_villa?select=id&id=eq.${encodeURIComponent(villaId)}`);
@@ -430,6 +495,7 @@ module.exports = async (req, res) => {
         } else {
           await rest("laporan_kamera", {
             method: "POST",
+            headers: { Prefer: "resolution=ignore-duplicates" },
             body: JSON.stringify({ villa_id: villaId, lokasi: daftarKamera[i],
               urutan: i, aktif: true }),
           });
@@ -453,6 +519,9 @@ module.exports = async (req, res) => {
       if (!wajibAdmin()) return;
       const villaId = String(body.villaId || "");
       const konfirmasi = String(body.konfirmasi || "").trim();
+      if (!ambilKunciProses(res, "villa:" + villaId)) {
+        return tolakSedangProses(res);
+      }
       const [villa] = await rest(
         `laporan_villa?select=id,nama&id=eq.${encodeURIComponent(villaId)}`);
       if (!villa) return kirim(res, 404, { ok: false, pesan: "Villa tidak ditemukan." });
@@ -506,6 +575,10 @@ module.exports = async (req, res) => {
       if (!lap.villaId || !/^\d{4}-\d{2}-\d{2}$/.test(lap.tanggalISO || "")) {
         return kirim(res, 400, { ok: false, pesan: "Villa dan tanggal wajib benar." });
       }
+      if (!ambilKunciProses(res,
+          `laporan:${lap.villaId}:${lap.tanggalISO}`)) {
+        return tolakSedangProses(res);
+      }
       const semuaStatus = [...(lap.kamera || []).map((k) => k.status),
         lap.rekaman?.status, lap.penyimpanan?.status,
         lap.lihatHp?.status, lap.alatPerekam?.status];
@@ -544,9 +617,22 @@ module.exports = async (req, res) => {
             nilai: s?.nilai || "", catatan: s?.keterangan || "", urutan: 100 + i,
           })),
       ];
-      // Ganti item + rekomendasi lama agar edit laporan bersih.
-      await rest(`laporan_item?cek_id=eq.${cek.id}`, { method: "DELETE" });
-      await rest("laporan_item", { method: "POST", body: JSON.stringify(itemBaris) });
+      // Item ditulis idempoten (upsert per cek+jenis+nama): simpan
+      // ulang laporan yang sama memperbarui baris yang sama, tidak
+      // menggandakan. Item lama yang tidak ada lagi baru dihapus.
+      const itemLama = await rest(
+        `laporan_item?select=id,jenis,nama&cek_id=eq.${cek.id}`);
+      await rest("laporan_item?on_conflict=cek_id,jenis,nama", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify(itemBaris),
+      });
+      const kunciBaru = new Set(itemBaris.map((i) => i.jenis + "|" + i.nama));
+      const basi = itemLama.filter((i) => !kunciBaru.has(i.jenis + "|" + i.nama));
+      if (basi.length) {
+        await rest(`laporan_item?id=in.(${basi.map((i) => i.id).join(",")})`,
+          { method: "DELETE" });
+      }
       await rest(`laporan_rekomendasi?cek_id=eq.${cek.id}`, { method: "DELETE" });
       const rekomendasi = (lap.rekomendasi || []).filter((r) => r.teks);
       if (rekomendasi.length) {
@@ -579,7 +665,20 @@ module.exports = async (req, res) => {
           pesan: "Laporan villa + tanggal itu belum tersimpan." });
       }
       const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
-      const path = `${villaId}/${tanggalISO}/${Date.now()}.${ext}`;
+      // Nama file dari isi foto + keterangan: unggah foto yang sama
+      // dua kali menunjuk file yang sama, tidak menggandakan foto.
+      const isiFoto = Buffer.from(dataBase64, "base64");
+      const sidik = sha256(Buffer.concat([
+        isiFoto, Buffer.from("|" + String(keterangan || "Foto bukti")),
+      ])).toString("hex").slice(0, 32);
+      const path = `${villaId}/${tanggalISO}/${sidik}.${ext}`;
+      if (!ambilKunciProses(res, "foto:" + path)) {
+        return tolakSedangProses(res);
+      }
+      const [fotoAda] = await rest(
+        `laporan_foto?select=id&cek_id=eq.${cek.id}` +
+        `&storage_path=eq.${encodeURIComponent(path)}`);
+      if (fotoAda) return kirim(res, 200, { ok: true, sudahAda: true });
       await pastikanBucketFoto();
       const resp = await fetch(
         `${SUPABASE_URL}/storage/v1/object/${BUCKET_FOTO}/${path}`, {
@@ -588,14 +687,15 @@ module.exports = async (req, res) => {
             apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY,
             "Content-Type": mime || "image/jpeg", "x-upsert": "true",
           },
-          body: Buffer.from(dataBase64, "base64"),
+          body: isiFoto,
         });
       if (!resp.ok) throw new Error("Unggah foto gagal: " + (await resp.text()));
       await rest("laporan_foto", {
         method: "POST",
         body: JSON.stringify({
           cek_id: cek.id, keterangan: String(keterangan || "Foto bukti"),
-          storage_path: path, urutan: Date.now() % 100000,
+          storage_path: path,
+          urutan: parseInt(sidik.slice(0, 8), 16) % 100000,
         }),
       });
       return kirim(res, 200, { ok: true });
@@ -606,6 +706,9 @@ module.exports = async (req, res) => {
       const { cekId, keputusan } = body;
       if (!["setuju", "ditunda"].includes(keputusan) || !cekId) {
         return kirim(res, 400, { ok: false, pesan: "Keputusan tidak sah." });
+      }
+      if (!ambilKunciProses(res, "keputusan:" + cekId)) {
+        return tolakSedangProses(res);
       }
       let query = `laporan_cek?id=eq.${encodeURIComponent(cekId)}`;
       if (sesi.peran === "owner") query += `&villa_id=eq.${sesi.villaId}`;
