@@ -69,12 +69,18 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
   `SUPABASE_SERVICE_ROLE_KEY` (diisi Diyan di Vercel, tidak di repo).
 - **Login admin**: buka `/admin`, kode dari env `LAPORAN_KODE_ADMIN`
   (diisi Diyan sendiri di Vercel, minimal 8 karakter, lalu Redeploy).
-- **Login owner**: satu kode owner (`GTG-XXXX-XXXX-XXXX`) dibuat admin dari
-  menu Admin → Data Villa → tombol "Kode Owner" pada villa itu, dikirim ke owner
-  lewat WhatsApp. Owner dikenali dari nama owner pada data villa: tulis nama
+- **Login owner**: satu kode owner per owner dari menu Admin → Data Villa →
+  tombol "Kode Owner" pada villa itu, dikirim ke owner lewat WhatsApp.
+  Admin bisa **membuat kode sendiri yang mudah diingat owner** (8-40
+  karakter, ada huruf dan angka, huruf besar/kecil tidak dibedakan),
+  menggantinya kapan saja, atau kembali ke kode otomatis
+  (`GTG-XXXX-XXXX-XXXX`). Kode buatan sendiri unik per owner, tidak boleh
+  sama dengan kode admin/owner lain, dan hanya hash-nya yang disimpan
+  server (`app_settings` kunci `laporan_owner_kode`, tanpa SQL baru);
+  begitu aktif, kode otomatis/lama owner itu tidak berlaku lagi.
+  Owner dikenali dari nama owner pada data villa: tulis nama
   owner yang sama pada tiap villanya, satu kode membuka semua villa owner itu
-  dan hanya villa itu. Kode lama per villa tetap diterima dan langsung
-  membuka semua villa owner yang sama.
+  dan hanya villa itu.
 - Foto bukti masuk bucket Storage privat `laporan-foto` (dibuat otomatis
   server), tampil ke owner lewat tautan bertanda tangan 1 jam. Sebelum
   unggah, foto dikompres di browser (lebar maks 1600px, JPEG kualitas

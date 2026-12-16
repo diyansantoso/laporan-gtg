@@ -31,6 +31,12 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
   masukkan kode owner, tanpa laporan sama sekali. Satu kode owner
   membuka semua villa dengan nama owner yang sama (tulis nama owner
   yang sama pada tiap villanya), dan hanya villa milik owner itu.
+  Admin bisa membuat kode owner sendiri yang mudah diingat (Data
+  Villa -> Kode Owner), menggantinya, atau kembali ke kode otomatis
+  GTG-XXXX; kode custom unik per owner, tidak boleh sama kode admin,
+  hanya hash HMAC yang disimpan di app_settings kunci
+  laporan_owner_kode (tanpa SQL baru), dan kode otomatis/lama owner
+  itu mati begitu kode custom aktif.
   Menu admin cukup 5: Dashboard, Input Laporan, Data Villa, Laporan
   (tab Semua Laporan / Per Tanggal / Semua Villa), Keluar; menu tampil
   besar dengan ikon + keterangan singkat dan tanda menu aktif (drawer HP

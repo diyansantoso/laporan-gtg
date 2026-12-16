@@ -1904,19 +1904,84 @@ function gambarNamaKamera(namaAwal) {
         placeholder="Cam ${i + 1} atau lokasi, mis. Gerbang depan"></label>`;
   }).join("");
 }
+/* Panel kode owner per owner: admin bisa membuat kode sendiri yang
+   mudah diingat owner (satu kode membuka semua villanya), menggantinya
+   kapan saja, atau kembali ke kode otomatis GTG-XXXX. Kode buatan
+   sendiri tidak ditampilkan lagi sesudah tersimpan (server hanya
+   menyimpan hash-nya); lupa = ganti kode baru dari panel ini. */
+function panelKodeOwner(villaId, hasil, pesan) {
+  const namaOwner = hasil.owner ? ` <strong>${esc(hasil.owner)}</strong>` : "";
+  const daftar = hasil.daftarVilla?.length
+    ? ` (${hasil.daftarVilla.map(esc).join(", ")})` : "";
+  const berlaku = hasil.kodeCustomAktif
+    ? `Owner${namaOwner} sedang memakai <strong>kode buatan sendiri</strong> ` +
+      `(tidak ditampilkan lagi demi keamanan). Satu kode itu membuka ` +
+      `${hasil.jumlahVilla} villa miliknya${daftar}. Kode otomatisnya tidak berlaku.`
+    : `Kode owner${namaOwner} saat ini (otomatis): ` +
+      `<strong>${esc(hasil.kodeOwner)}</strong><br>` +
+      `Satu kode ini membuka ${hasil.jumlahVilla} villa milik owner tersebut${daftar}. ` +
+      `Kirim kode ini ke owner lewat WhatsApp, atau buat kode sendiri di bawah ` +
+      `supaya owner mudah mengingatnya.`;
+  return `${pesan ? `<strong>${esc(pesan)}</strong><br>` : ""}${berlaku}
+    <span class="form-kode-owner">
+      <label>${hasil.kodeCustomAktif ? "Ganti kode owner buatan sendiri" : "Buat kode owner sendiri (mudah diingat owner)"}
+        <input id="kodeBaru-${villaId}" type="text" autocomplete="off"
+          placeholder="Contoh: VillaBudi2026" maxlength="40">
+        <small>8-40 karakter, ada huruf dan angka. Huruf besar/kecil tidak dibedakan.
+        Satu kode hanya untuk owner ini dan semua villanya, tidak boleh sama dengan
+        kode admin atau owner lain. Jangan pakai tanggal lahir/nomor HP.</small></label>
+      <span class="aksi-baris">
+        <button class="tombol kecil utama" type="button" data-grup-proses="kode-owner-${villaId}"
+          onclick="simpanKodeOwner('${villaId}', this)">${hasil.kodeCustomAktif ? "Simpan Kode Baru" : "Simpan Kode Owner"}</button>
+        ${hasil.kodeCustomAktif ? `<button class="tombol kecil" type="button" data-grup-proses="kode-owner-${villaId}"
+          onclick="hapusKodeOwner('${villaId}', this)">Kembali ke Kode Otomatis</button>` : ""}
+      </span>
+      <span class="catatan-kecil" id="pesanKode-${villaId}"></span>
+    </span>
+    Owner membuka laporan.gtg.my.id lalu memasukkan kodenya di halaman awal.
+    Jangan bagikan kode owner ke orang lain.`;
+}
 async function tampilKodeOwner(villaId, tombol) {
   const selesai = mulaiProses("kode-owner-" + villaId, tombol, "Memuat…");
   if (!selesai) return;
   const el = document.getElementById("kode-" + villaId);
   try {
     const hasil = await api("kode-owner", { villaId });
-    el.innerHTML = `Kode owner${hasil.owner ? ` <strong>${esc(hasil.owner)}</strong>` : ""}: ` +
-      `<strong>${esc(hasil.kodeOwner)}</strong><br>` +
-      `Satu kode ini membuka ${hasil.jumlahVilla} villa milik owner tersebut` +
-      `${hasil.daftarVilla?.length ? ` (${hasil.daftarVilla.map(esc).join(", ")})` : ""}. ` +
-      `Kirim kode ini ke owner lewat WhatsApp. Owner membuka laporan.gtg.my.id lalu ` +
-      `memasukkan kode ini di halaman awal. Jangan bagikan ke orang lain.`;
+    el.innerHTML = panelKodeOwner(villaId, hasil);
+    document.getElementById("kodeBaru-" + villaId)?.focus();
   } catch (e) { el.textContent = "Gagal: " + e.message; }
+  finally { selesai(); }
+}
+async function simpanKodeOwner(villaId, tombol) {
+  const selesai = mulaiProses("kode-owner-" + villaId, tombol, "Menyimpan…");
+  if (!selesai) return; // klik kedua saat menyimpan: abaikan
+  const el = document.getElementById("kode-" + villaId);
+  const pesan = document.getElementById("pesanKode-" + villaId);
+  const kodeBaru = document.getElementById("kodeBaru-" + villaId)?.value.trim() || "";
+  try {
+    if (kodeBaru.length < 8) {
+      if (pesan) pesan.textContent =
+        "Kode owner buatan sendiri minimal 8 karakter, ada huruf dan angka, misalnya VillaBudi2026.";
+      return;
+    }
+    if (!confirm("Simpan kode owner buatan sendiri ini? Kode owner yang lama (termasuk kode otomatis) tidak berlaku lagi, owner harus memakai kode baru ini."))
+      return;
+    const hasil = await api("simpan-kode-owner", { villaId, kodeBaru });
+    el.innerHTML = panelKodeOwner(villaId, hasil, hasil.pesan);
+  } catch (e) { if (pesan) pesan.textContent = "Gagal: " + e.message; }
+  finally { selesai(); }
+}
+async function hapusKodeOwner(villaId, tombol) {
+  const selesai = mulaiProses("kode-owner-" + villaId, tombol, "Memproses…");
+  if (!selesai) return;
+  const el = document.getElementById("kode-" + villaId);
+  const pesan = document.getElementById("pesanKode-" + villaId);
+  try {
+    if (!confirm("Hapus kode buatan sendiri dan kembali ke kode otomatis? Kode buatan sendiri yang sekarang tidak berlaku lagi."))
+      return;
+    const hasil = await api("hapus-kode-owner", { villaId });
+    el.innerHTML = panelKodeOwner(villaId, hasil, hasil.pesan);
+  } catch (e) { if (pesan) pesan.textContent = "Gagal: " + e.message; }
   finally { selesai(); }
 }
 // idEdit kosong = tambah villa baru; terisi = edit/update villa itu.
@@ -1958,16 +2023,21 @@ async function simpanVilla(idEdit, tombol) {
       halamanAdminEditVilla(idEdit);
       const el = document.getElementById("vPesan");
       if (el) el.innerHTML =
-        `Perubahan data villa <strong>${esc(nama)}</strong> tersimpan. Kode owner: ` +
-        `<strong>${esc(hasil.kodeOwner)}</strong> (satu kode untuk semua villa dengan nama owner yang sama). ` +
+        `Perubahan data villa <strong>${esc(nama)}</strong> tersimpan. ` +
+        (hasil.kodeCustomAktif
+          ? `Owner ini memakai kode buatan sendiri (satu kode untuk semua villanya); ganti dari Data Villa &rarr; Kode Owner bila perlu. `
+          : `Kode owner: <strong>${esc(hasil.kodeOwner)}</strong> (satu kode untuk semua villa dengan nama owner yang sama; bisa diganti kode buatan sendiri dari Data Villa &rarr; Kode Owner). `) +
         `Riwayat hasil pengecekan tidak hilang.` +
         (hasil.peringatan ? `<br><strong>${esc(hasil.peringatan)}</strong>` : "") +
         `<br><a href="#/admin">Lanjut isi hasil pengecekan &rarr;</a>`;
     } else {
       pesanDaftarVilla =
         `Data villa <strong>${esc(nama)}</strong> tersimpan di database. ` +
-        `Kode owner: <strong>${esc(hasil.kodeOwner)}</strong> — satu kode membuka semua villa ` +
-        `dengan nama owner yang sama. Kirim ke owner lewat WhatsApp, jangan bagikan ke orang lain.` +
+        (hasil.kodeCustomAktif
+          ? `Owner ini sudah memakai kode buatan sendiri yang membuka semua villanya. `
+          : `Kode owner: <strong>${esc(hasil.kodeOwner)}</strong> — satu kode membuka semua villa ` +
+            `dengan nama owner yang sama. Kirim ke owner lewat WhatsApp, atau buat kode sendiri ` +
+            `yang mudah diingat dari tombol Kode Owner. Jangan bagikan ke orang lain. `) +
         (hasil.peringatan ? `<br><strong>${esc(hasil.peringatan)}</strong>` : "") +
         `<br><a href="#/admin">Lanjut isi hasil pengecekan pertama &rarr;</a>`;
       location.hash = "#/admin/villa";

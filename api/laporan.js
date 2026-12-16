@@ -11,9 +11,11 @@
 //   LAPORAN_KODE_ADMIN          kode login admin pilihan Diyan
 //                               (minimal 8 karakter)
 //
-// Login owner: satu kode per owner dibuat admin dari menu Admin.
-// Owner memasukkan kode itu di halaman awal; kode tersebut membuka
-// semua villa CCTV dengan nama owner yang sama, dan hanya villa itu.
+// Login owner: satu kode per owner. Admin bisa membuat kode owner
+// sendiri yang mudah diingat owner (Data Villa -> Kode Owner), atau
+// memakai kode otomatis GTG-XXXX-XXXX-XXXX. Owner memasukkan kode
+// itu di halaman awal; kode tersebut membuka semua villa CCTV
+// dengan nama owner yang sama, dan hanya villa itu.
 // Admin GTG masuk terpisah lewat /admin.
 // ============================================================
 
@@ -132,6 +134,75 @@ function villaMilikOwner(villas, sesi) {
   return kunci
     ? villas.filter((v) => kunciOwner(v.owner_nama) === kunci)
     : villas.filter((v) => v.id === sesi.villaId);
+}
+
+/* ---------- Kode owner buatan admin (mudah diingat) ----------
+   Admin bisa membuat kode sendiri per owner, misalnya gabungan kata
+   + angka yang mudah diingat owner. Yang disimpan HANYA hash HMAC
+   (kunci rahasia server) di app_settings Supabase GTG yang sudah
+   ada, kunci "laporan_owner_kode": { ownerKey: {hash, nama, diubah} }.
+   Kode aslinya tidak pernah disimpan/ditampilkan lagi; admin yang
+   lupa tinggal mengganti kode baru. Satu kode hanya untuk satu
+   owner (unik), tidak boleh sama dengan kode admin, dan begitu kode
+   buatan sendiri aktif, kode otomatis owner itu tidak berlaku lagi
+   (jadi mengganti kode benar-benar mencabut kode lama). */
+const KUNCI_SETTING_KODE_OWNER = "laporan_owner_kode";
+function normalisasiKodeCustom(kode) {
+  // Huruf besar/kecil tidak dibedakan supaya owner tidak salah ketik.
+  return String(kode || "").trim().replace(/\s+/g, " ").toUpperCase();
+}
+function hashKodeCustom(kode) {
+  return crypto.createHmac("sha256", rahasiaSesi())
+    .update("owner-custom:" + normalisasiKodeCustom(kode)).digest("hex");
+}
+function pesanKodeCustomTidakSah(kode) {
+  const k = normalisasiKodeCustom(kode);
+  if (k.length < 8 || k.length > 40)
+    return "Kode owner buatan sendiri harus 8-40 karakter, misalnya gabungan kata dan angka yang mudah diingat owner.";
+  if (!/^[A-Z0-9][A-Z0-9 ._-]*$/.test(k))
+    return "Kode owner hanya boleh huruf, angka, spasi, titik, garis bawah, dan tanda hubung.";
+  if (!/[A-Z]/.test(k) || !/[0-9]/.test(k))
+    return "Kode owner harus ada huruf dan angkanya, misalnya VillaBudi2026, supaya tidak mudah ditebak.";
+  const lemah = ["12345678", "123456789", "PASSWORD1", "QWERTY123",
+    "ABCDEFG1", "OWNER123", "VILLA123", "GTG12345"];
+  if (lemah.includes(k.replace(/[^A-Z0-9]/g, "")) || /^(.)\1+$/.test(k))
+    return "Kode owner itu terlalu mudah ditebak. Buat gabungan kata dan angka lain.";
+  return "";
+}
+// null = penyimpanan tidak terbaca (tabel app_settings belum ada):
+// login tetap jalan dengan kode otomatis, simpan kode custom ditolak
+// dengan pesan jelas, bukan diam-diam gagal.
+async function bacaKodeCustom() {
+  try {
+    const baris = await rest(
+      `app_settings?select=value&key=eq.${KUNCI_SETTING_KODE_OWNER}`);
+    if (!baris.length) return {};
+    const nilai = typeof baris[0].value === "string"
+      ? JSON.parse(baris[0].value || "{}") : (baris[0].value || {});
+    const peta = {};
+    for (const [kunci, isi] of Object.entries(nilai || {})) {
+      if (isi && typeof isi.hash === "string" && isi.hash)
+        peta[kunci] = { hash: isi.hash, nama: String(isi.nama || ""),
+          diubah: String(isi.diubah || "") };
+    }
+    return peta;
+  } catch { return null; }
+}
+async function simpanKodeCustom(peta) {
+  await rest("app_settings?on_conflict=key", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates" },
+    body: JSON.stringify({ key: KUNCI_SETTING_KODE_OWNER,
+      value: JSON.stringify(peta) }),
+  });
+}
+// Info kode yang sedang berlaku untuk satu villa/owner.
+async function infoKodeOwner(villa) {
+  const ownerKey = kunciOwner(villa?.owner_nama || villa?.owner);
+  const peta = ownerKey ? await bacaKodeCustom() : {};
+  const customAktif = !!(ownerKey && peta && peta[ownerKey]);
+  return { ownerKey, customAktif,
+    kodeOwner: customAktif ? "" : kodeOwnerUntuk(villa) };
 }
 
 /* ---------- Panggilan Supabase (service_role, server saja) ---------- */
@@ -365,15 +436,30 @@ module.exports = async (req, res) => {
         return kirim(res, 403, { ok: false,
           pesan: "Halaman /admin hanya untuk admin GTG. Kode owner tidak bisa masuk dari sini." });
       }
-      // Kode owner: cocokkan dengan kelompok owner tiap villa aktif.
-      // Kode lama per villa juga diterima dan membuka semua villa
-      // milik owner yang sama.
+      // Kode owner buatan admin dicek dulu: satu kode membuka semua
+      // villa owner itu. Owner yang sudah punya kode buatan sendiri
+      // TIDAK bisa lagi masuk dengan kode otomatis/lama, jadi kode
+      // yang diganti benar-benar tercabut.
       const villas = await rest(
         "laporan_villa?select=id,nama,owner_nama&aktif=eq.true");
-      const kodeBersih = kode.toUpperCase();
-      const villa = villas.find((v) =>
-        samaAman(kodeBersih, kodeOwnerUntuk(v)) ||
-        samaAman(kodeBersih, kodeOwnerLama(v.id)));
+      const petaCustom = (await bacaKodeCustom()) || {};
+      const hashMasuk = hashKodeCustom(kode);
+      const ownerKeyCustom = Object.keys(petaCustom)
+        .find((k) => samaAman(hashMasuk, petaCustom[k].hash));
+      let villa = ownerKeyCustom
+        ? villas.find((v) => kunciOwner(v.owner_nama) === ownerKeyCustom)
+        : null;
+      if (!villa && !ownerKeyCustom) {
+        // Kode otomatis: cocokkan kelompok owner tiap villa aktif.
+        // Kode lama per villa juga diterima dan membuka semua villa
+        // milik owner yang sama, kecuali owner itu sudah memakai
+        // kode buatan sendiri.
+        const kodeBersih = kode.toUpperCase();
+        villa = villas.find((v) =>
+          !petaCustom[kunciOwner(v.owner_nama)] &&
+          (samaAman(kodeBersih, kodeOwnerUntuk(v)) ||
+           samaAman(kodeBersih, kodeOwnerLama(v.id))));
+      }
       if (villa) {
         const ownerKey = kunciOwner(villa.owner_nama);
         const milikOwner = villaMilikOwner(villas,
@@ -472,8 +558,10 @@ module.exports = async (req, res) => {
           villa_id: villa.id, lokasi, urutan: i, aktif: true,
         }))),
       });
+      const infoKode = await infoKodeOwner(
+        { ...villa, owner_nama: barisVilla.owner_nama });
       const hasilVilla = { ok: true, villaId: villa.id,
-        kodeOwner: kodeOwnerUntuk({ ...villa, owner_nama: barisVilla.owner_nama }),
+        kodeOwner: infoKode.kodeOwner, kodeCustomAktif: infoKode.customAktif,
         ...(peringatan ? { peringatan } : {}) };
       if (kunciIdempoten) ingatHasilSimpanVilla(kunciIdempoten, hashIsi, hasilVilla);
       return kirim(res, 200, hasilVilla);
@@ -502,7 +590,7 @@ module.exports = async (req, res) => {
         return tolakSedangProses(res);
       }
       const [ada] = await rest(
-        `laporan_villa?select=id&id=eq.${encodeURIComponent(villaId)}`);
+        `laporan_villa?select=id,owner_nama&id=eq.${encodeURIComponent(villaId)}`);
       if (!ada) return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
 
       const barisVilla = {
@@ -560,10 +648,30 @@ module.exports = async (req, res) => {
           });
         }
       }
-      // Kode owner mengikuti nama owner: semua villa owner yang sama
-      // memakai kode ini. Mengganti nama owner mengganti kodenya.
+      // Nama owner diganti (mis. ejaan diperbaiki): kode buatan
+      // sendiri ikut pindah ke nama baru bila tidak ada villa lain
+      // yang masih memakai nama lama dan nama baru belum punya kode
+      // sendiri, jadi owner tidak kehilangan kodenya.
+      const kunciLama = kunciOwner(ada.owner_nama);
+      const kunciBaru = kunciOwner(barisVilla.owner_nama);
+      if (kunciLama && kunciBaru && kunciLama !== kunciBaru) {
+        const peta = await bacaKodeCustom();
+        if (peta && peta[kunciLama] && !peta[kunciBaru]) {
+          const sisa = await rest(
+            "laporan_villa?select=id,owner_nama&aktif=eq.true");
+          if (!sisa.some((v) => v.id !== villaId &&
+              kunciOwner(v.owner_nama) === kunciLama)) {
+            peta[kunciBaru] = { ...peta[kunciLama],
+              nama: barisVilla.owner_nama };
+            delete peta[kunciLama];
+            await simpanKodeCustom(peta).catch(() => {});
+          }
+        }
+      }
+      const infoKode = await infoKodeOwner(
+        { id: villaId, owner_nama: barisVilla.owner_nama });
       return kirim(res, 200, { ok: true, villaId,
-        kodeOwner: kodeOwnerUntuk({ id: villaId, owner_nama: barisVilla.owner_nama }),
+        kodeOwner: infoKode.kodeOwner, kodeCustomAktif: infoKode.customAktif,
         ...(peringatan ? { peringatan } : {}) });
     }
 
@@ -609,21 +717,81 @@ module.exports = async (req, res) => {
       return kirim(res, 200, { ok: true, villaId, nama: villa.nama });
     }
 
-    /* --- Admin: tampilkan satu kode owner untuk semua villanya --- */
-    if (aksi === "kode-owner") {
+    /* --- Admin: kode owner (otomatis / buatan sendiri) ---
+       "kode-owner" menampilkan kode yang sedang berlaku,
+       "simpan-kode-owner" membuat/mengganti kode buatan admin per
+       owner (semua villanya), "hapus-kode-owner" kembali ke kode
+       otomatis. Kode buatan sendiri hanya disimpan hash-nya. */
+    if (aksi === "kode-owner" || aksi === "simpan-kode-owner"
+        || aksi === "hapus-kode-owner") {
       if (!wajibAdmin()) return;
       const villaId = String(body.villaId || "");
       const villas = await rest(
         "laporan_villa?select=id,nama,owner_nama&aktif=eq.true");
       const villa = villas.find((v) => v.id === villaId);
       if (!villa) return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
-      const milikOwner = villaMilikOwner(villas,
-        { ownerKey: kunciOwner(villa.owner_nama), villaId: villa.id });
-      return kirim(res, 200, { ok: true, villa: villa.nama,
+      const ownerKey = kunciOwner(villa.owner_nama);
+      const milikOwner = villaMilikOwner(villas, { ownerKey, villaId: villa.id });
+      const dasar = { ok: true, villa: villa.nama,
         owner: String(villa.owner_nama || "").trim(),
         jumlahVilla: milikOwner.length,
-        daftarVilla: milikOwner.map((v) => v.nama),
-        kodeOwner: kodeOwnerUntuk(villa) });
+        daftarVilla: milikOwner.map((v) => v.nama) };
+
+      if (aksi === "kode-owner") {
+        const info = await infoKodeOwner(villa);
+        return kirim(res, 200, { ...dasar, kodeOwner: info.kodeOwner,
+          kodeCustomAktif: info.customAktif });
+      }
+      if (!ownerKey) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Isi nama owner pada data villa dulu, baru kode owner buatan sendiri bisa dibuat untuk semua villanya." });
+      }
+      if (!ambilKunciProses(res, "kode-owner:" + ownerKey)) {
+        return tolakSedangProses(res);
+      }
+      const peta = await bacaKodeCustom();
+      if (!peta) {
+        return kirim(res, 503, { ok: false,
+          pesan: "Penyimpanan kode owner belum siap (tabel app_settings Supabase GTG tidak terbaca). Kode otomatis tetap bisa dipakai." });
+      }
+      if (aksi === "hapus-kode-owner") {
+        delete peta[ownerKey];
+        await simpanKodeCustom(peta);
+        return kirim(res, 200, { ...dasar, kodeCustomAktif: false,
+          kodeOwner: kodeOwnerUntuk(villa),
+          pesan: "Kode buatan sendiri dihapus. Owner kembali memakai kode otomatis ini; kode buatan sendiri yang lama tidak berlaku lagi." });
+      }
+      const kodeBaru = String(body.kodeBaru || "");
+      const tidakSah = pesanKodeCustomTidakSah(kodeBaru);
+      if (tidakSah) return kirim(res, 400, { ok: false, pesan: tidakSah });
+      // Tidak boleh bentrok: kode admin, kode owner lain, dan kode
+      // otomatis villa mana pun.
+      if (KODE_ADMIN && samaAman(normalisasiKodeCustom(kodeBaru),
+          normalisasiKodeCustom(KODE_ADMIN))) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Kode owner tidak boleh sama dengan kode admin GTG. Buat kode lain." });
+      }
+      const hashBaru = hashKodeCustom(kodeBaru);
+      const bentrokOwner = Object.entries(peta)
+        .find(([k, isi]) => k !== ownerKey && samaAman(hashBaru, isi.hash));
+      if (bentrokOwner) {
+        return kirim(res, 409, { ok: false,
+          pesan: "Kode itu sudah dipakai owner lain. Satu kode hanya untuk satu owner, buat kode yang berbeda." });
+      }
+      const kodeBersih = normalisasiKodeCustom(kodeBaru);
+      if (villas.some((v) => samaAman(kodeBersih, kodeOwnerUntuk(v)) ||
+          samaAman(kodeBersih, kodeOwnerLama(v.id)))) {
+        return kirim(res, 409, { ok: false,
+          pesan: "Kode itu sama dengan kode otomatis yang sudah ada. Buat kode buatan sendiri yang berbeda." });
+      }
+      peta[ownerKey] = { hash: hashBaru, nama: dasar.owner,
+        diubah: new Date().toISOString() };
+      await simpanKodeCustom(peta);
+      return kirim(res, 200, { ...dasar, kodeCustomAktif: true,
+        kodeOwner: "",
+        pesan: `Kode owner buatan sendiri tersimpan untuk ${dasar.owner || "owner ini"} ` +
+          `dan membuka ${milikOwner.length} villanya. Kode otomatis/lama owner ini tidak berlaku lagi. ` +
+          "Kirim kode barunya ke owner lewat WhatsApp." });
     }
 
     /* --- Admin: simpan laporan satu villa satu tanggal --- */
