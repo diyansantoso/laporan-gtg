@@ -40,20 +40,23 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
   selalu terlihat beserta ringkasan villa/tanggal/hasil cek. Pratinjau
   tampilan owner bukan menu utama, hanya tombol kecil sesudah laporan
   tersimpan dan di Data Villa. Menu tamu hanya Chat WhatsApp.
-  Beranda owner: hasil cek tanggal terbaru paling atas, bisa dipilih
-  per tanggal laporan (tanggal terbaru urutan pertama, #/tanggal/<iso>);
-  owner banyak villa: satu tanggal satu laporan singkat semua villa
-  owner (satu baris ringkas per villa, yang belum dicek tanggal itu
-  ditandai di laporan yang sama), klik villa untuk detailnya,
+  Beranda owner (halaman utama): LAPORAN SINGKAT dulu yang dicek —
+  ringkasan tanggal terbaru paling atas, bisa dipilih per tanggal
+  laporan (tanggal terbaru urutan pertama, #/tanggal/<iso>); satu
+  tanggal satu laporan singkat semua villa owner (satu baris ringkas
+  per villa, yang belum dicek tanggal itu ditandai di laporan yang
+  sama). Detail villa baru dibuka setelah owner mengklik baris villa
+  itu ("Klik untuk Detail Villa"),
   sesudahnya daftar semua villa owner lalu riwayat pengecekan;
   pratinjau admin memakai tampilan yang sama persis. Owner juga punya
   lembar A4 per tanggal (#/a4/<iso>, pratinjau admin
-  #/lihat-owner/<id>/a4/<iso>): satu tanggal satu lembar ringkas
-  semua villa owner itu, hanya rincian yang diperlukan (kondisi,
-  kamera berfungsi, temuan penting, rekomendasi, kesimpulan,
-  pengecekan berikutnya), tanpa detail teknis/foto; tombol
-  "Laporan A4 Tanggal Ini" di beranda owner, Print A4/Unduh PDF
-  hanya mencetak lembar itu bersih.
+  #/lihat-owner/<id>/a4/<iso>) yang SAMA PERSIS dengan laporan
+  ringkas admin per tanggal (#/tanggal/<iso>): satu pembuat lembar
+  lembarRingkasTanggal dipakai admin dan owner, bedanya hanya
+  cakupan villa (owner hanya villa miliknya; yang belum dicek
+  tanggal itu ditandai di tabel yang sama). Tombol "Laporan Ringkas
+  A4 — Unduh PDF" di beranda owner; owner Print A4/Unduh PDF
+  sendiri, hanya lembar itu yang tercetak bersih.
   Anti-dobel laporan: satu villa satu tanggal hanya satu laporan.
   Form Input Laporan memberi tanda villa yang sudah ada laporan
   pada tanggal terpilih dan langsung mode edit laporan itu;

@@ -196,17 +196,6 @@ a { color: var(--navy-2); }
   text-align: center; padding: 14px 10px; color: var(--teks-lembut); font-size: 13px; font-weight: 600;
 }
 .foto strong { color: var(--navy); font-size: 14px; }
-/* Lembar A4 owner: di layar tampil seperti kertas A4 (lebar 210mm),
-   isi ringkas saja supaya enak dibaca dan muat rapi saat dicetak. */
-.lembar-owner-a4 { max-width: 210mm; margin: 0 auto; }
-.lembar-owner-a4 .lembar-kepala { padding: 20px 24px 16px; }
-.lembar-owner-a4 .lembar-kepala h1 { font-size: clamp(21px, 3.4vw, 27px); }
-.lembar-owner-a4 .lembar-isi { padding: 18px 24px 20px; font-size: 14.5px; line-height: 1.5; }
-.lembar-owner-a4 .lembar-isi h2 { font-size: 16.5px; margin: 18px 0 8px; }
-.lembar-owner-a4 .angka-kartu .angka { font-size: 23px; }
-.tabel-a4-owner { font-size: 13.5px; }
-.tabel-a4-owner th, .tabel-a4-owner td { padding: 8px 7px; }
-.tabel-a4-owner .lokasi { width: 22%; }
 .ttd { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
 .ttd .kotak { min-height: 104px; display: flex; flex-direction: column; justify-content: space-between; }
 .catatan-kecil { color: var(--teks-lembut); font-size: 13px; margin-top: 18px; }
@@ -503,7 +492,12 @@ a.baris-villa-owner:hover { box-shadow: 0 10px 24px rgba(6,42,74,.10); }
   .baris-villa-meta { flex-basis: 100%; }
 }
 
-/* Laporan singkat per tanggal (owner banyak villa): baris klik ke detail */
+/* Halaman utama owner: laporan singkat dulu, klik baris = detail villa */
+.pengantar-singkat-owner { margin: 0 0 12px; font-size: 16px; }
+a.baris-singkat-owner { cursor: pointer; }
+a.baris-singkat-owner:hover, a.baris-singkat-owner:focus-visible {
+  border-color: var(--teal); box-shadow: 0 10px 24px rgba(6,42,74,.12);
+}
 .baris-singkat-owner { border-left: 5px solid var(--teal); }
 .baris-singkat-owner.belum-dicek { border-left-color: var(--kuning); }
 

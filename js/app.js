@@ -116,7 +116,7 @@ function daftarMenu() {
   const wa = { teks: "Chat WhatsApp", href: KONTAK.whatsappLink, luar: true, ikon: "WA", ket: "Hubungi GTG COMPUTER" };
   if (!sesi) return [wa];
   if (sesi.peran === "owner") return [
-    { teks: "Villa Saya", href: "#/", kunci: "owner", ikon: "\u2302", ket: "Hasil cek terbaru villa Anda" },
+    { teks: "Villa Saya", href: "#/", kunci: "owner", ikon: "\u2302", ket: "Laporan singkat villa Anda" },
     { teks: "Riwayat", href: "#/riwayat", kunci: "riwayat", ikon: "\u25f7", ket: "Laporan tanggal sebelumnya" },
     { teks: "Cara Membaca", href: "#/cara", kunci: "cara", ikon: "?", ket: "Arti status laporan" },
     wa,
@@ -369,7 +369,7 @@ function barisLaporanSingkatOwner({ villa, lap }, pratinjau) {
     <span>${esc(villa.area)} &bull; ${h.normal} dari ${h.total} kamera normal</span></span>
     ${pilStatus(statusKeseluruhan(lap))}
     <span class="baris-villa-meta">${t.length ? esc(t[0]) : "Tidak ada temuan masalah. Rekaman dan pantauan HP normal."}</span>
-    <span class="buka">Detail &rarr;</span></a>`;
+    <span class="buka">Klik untuk Detail Villa &rarr;</span></a>`;
 }
 function barisSingkatBelumDicekOwner(villa, tanggalISO, pratinjau) {
   const terakhir = villa.laporan[0];
@@ -380,7 +380,7 @@ function barisSingkatBelumDicekOwner(villa, tanggalISO, pratinjau) {
     <span class="baris-villa-meta">${terakhir
       ? `Cek terakhir ${esc(terakhir.tanggal)}: ${esc(ringkasanSatuKalimat(terakhir))}`
       : "Belum pernah ada hasil pengecekan untuk villa ini."}</span>
-    ${terakhir ? `<span class="buka">Detail cek terakhir &rarr;</span>` : ""}`;
+    ${terakhir ? `<span class="buka">Klik untuk Detail Cek Terakhir &rarr;</span>` : ""}`;
   return terakhir
     ? `<a class="baris-villa-owner baris-singkat-owner belum-dicek" href="${tautanDetailOwner(villa, terakhir, pratinjau)}">${isiBaris}</a>`
     : `<div class="baris-villa-owner baris-singkat-owner belum-dicek">${isiBaris}</div>`;
@@ -390,12 +390,95 @@ function tautanA4Owner(iso, pratinjau, villaAcuanId) {
     ? `#/lihat-owner/${villaAcuanId}/a4/${iso}`
     : `#/a4/${iso}`;
 }
-/* Lembar A4 owner: SATU tanggal = SATU lembar ringkas berisi SEMUA
-   villa milik owner itu. Hanya rincian yang diperlukan owner:
-   kondisi tiap villa, kamera berfungsi, temuan penting, rekomendasi,
-   kesimpulan, pengecekan berikutnya. Tanpa detail teknis, tanpa foto
-   (foto bukti tetap di detail villa), supaya muat rapi di kertas A4
-   dan bersih saat Print / Unduh PDF (hanya lembar ini yang tercetak). */
+/* Lembar laporan ringkas per tanggal (A4) — SATU pembuat lembar
+   dipakai admin (#/tanggal/<iso>, semua villa) DAN owner
+   (#/a4/<iso>, hanya villa milik owner itu), jadi tampilan dan isi
+   laporan ringkasan owner SAMA PERSIS dengan admin: kepala lembar,
+   4 angka ringkasan, tabel hasil per villa, rekomendasi, keputusan,
+   kesimpulan, tanda tangan. Owner mengunduh sendiri lewat tombol
+   Print A4 / Unduh PDF di atas lembar (hanya lembar yang tercetak,
+   bersih tanpa header/footer browser). Villa owner yang belum dicek
+   tanggal itu tetap masuk tabel yang sama, ditandai jelas. */
+function lembarRingkasTanggal(villas, iso, opsi = {}) {
+  const mode = opsi.mode || "admin"; // "admin" | "owner" | "pratinjau"
+  const namaOwner = opsi.namaOwner || "";
+  const isiT = laporanTanggal(villas, iso)
+    .sort((a, b) => urutStatus(statusKeseluruhan(a.lap)) - urutStatus(statusKeseluruhan(b.lap))
+      || a.villa.nama.localeCompare(b.villa.nama, "id"));
+  const belumDicek = mode === "admin" ? [] : villas
+    .filter((v) => !isiT.some((x) => x.villa.id === v.id))
+    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+  const totKam = isiT.reduce((a, x) => a + hitung(x.lap).total, 0);
+  const masalah = isiT.filter((x) => statusKeseluruhan(x.lap) !== "normal");
+  const tautanDetail = (villa) => mode === "pratinjau"
+    ? `#/lihat-owner/${villa.id}/${iso}` : `#/villa/${villa.id}/${iso}`;
+
+  const baris = isiT.map(({ villa, lap }) => {
+    const h = hitung(lap), t = temuan(lap);
+    return `<tr class="baris-klik" onclick="location.hash='${tautanDetail(villa)}'">
+      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div></td>
+      <td>${pilStatus(statusKeseluruhan(lap))}</td>
+      <td>${h.normal} dari ${h.total} kamera normal${h.perhatian ? `, ${h.perhatian} perlu perhatian` : ""}${h.offline ? `, ${h.offline} tidak tampil` : ""}</td>
+      <td class="ket">${t.length ? esc(t.join(" · ")) : "Tidak ada temuan masalah."}</td>
+      <td class="no-print"><a href="${tautanDetail(villa)}">Detail &rarr;</a></td></tr>`;
+  }).join("");
+  const barisBelum = belumDicek.map((villa) => {
+    const terakhir = villa.laporan[0];
+    return `<tr${terakhir ? ` class="baris-klik" onclick="location.hash='${mode === "pratinjau" ? `#/lihat-owner/${villa.id}/${terakhir.tanggalISO}` : `#/villa/${villa.id}/${terakhir.tanggalISO}`}'"` : ""}>
+      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div></td>
+      <td><span class="pil perhatian">Belum Dicek Tanggal Ini</span></td>
+      <td class="ket">—</td>
+      <td class="ket">${terakhir
+        ? `Cek terakhir ${esc(terakhir.tanggal)}: ${esc(ringkasanSatuKalimat(terakhir))}`
+        : "Belum pernah ada hasil pengecekan."}</td>
+      <td class="no-print">${terakhir ? `<a href="${mode === "pratinjau" ? `#/lihat-owner/${villa.id}/${terakhir.tanggalISO}` : `#/villa/${villa.id}/${terakhir.tanggalISO}`}">Detail &rarr;</a>` : ""}</td></tr>`;
+  }).join("");
+
+  const rekomendasi = isiT.flatMap(({ villa, lap }) =>
+    lap.rekomendasi.map((r) => `<li><span class="titik">&bull;</span>
+      <span class="teks"><strong>${esc(villa.nama)}:</strong> ${esc(r.teks)}</span>
+      <span class="pil ${r.kelas}">${esc(labelKapan(r.kapan))}</span></li>`)).join("");
+
+  return `<article class="lembar">
+      <div class="lembar-kepala">
+        <div class="usaha">${KONTAK.namaUsaha}</div>
+        <div class="kontak">${KONTAK.tagline} &nbsp;&bull;&nbsp; WA: ${KONTAK.whatsappTampil}</div>
+        <h1>Laporan Ringkas Pengecekan CCTV — ${labelTanggal(iso)}</h1>
+        <p class="sub">Ringkasan hasil pengecekan ${mode === "admin"
+          ? "semua villa"
+          : `semua villa Anda${namaOwner ? ` (${esc(namaOwner)})` : ""}`} pada tanggal ini. Klik nama villa untuk melihat detailnya.</p>
+        ${labelContoh()}
+      </div>
+      <div class="lembar-isi">
+        <div class="grid-4">
+          <div class="angka-kartu"><div class="angka">${isiT.length}</div><div class="keterangan">Villa yang dicek</div></div>
+          <div class="angka-kartu"><div class="angka">${totKam}</div><div class="keterangan">Kamera yang diperiksa</div></div>
+          <div class="angka-kartu"><div class="angka teal">${isiT.length - masalah.length}</div><div class="keterangan">Villa tanpa masalah</div></div>
+          <div class="angka-kartu"><div class="angka kuning">${masalah.length}</div><div class="keterangan">Villa perlu perhatian</div></div>
+        </div>
+        <h2>1. Hasil Pengecekan per Villa</h2>
+        <div class="tabel-bungkus"><table class="tabel-kamera">
+          <thead><tr><th>Villa yang Dicek</th><th>Kondisi Keseluruhan</th><th>Kamera Berfungsi</th><th>Temuan Penting</th><th class="no-print"></th></tr></thead>
+          <tbody>${baris}${barisBelum}</tbody></table></div>
+        <h2>2. Rekomendasi Perbaikan &amp; Tindak Lanjut</h2>
+        <ul class="rekomendasi">${rekomendasi || `<li><span class="titik">&bull;</span><span class="teks">Tidak ada rekomendasi perbaikan pada tanggal ini.</span></li>`}</ul>
+        <p>Keputusan owner atas rekomendasi: &#9744; Setuju ditindaklanjuti &nbsp; &#9744; Ditunda</p>
+        <h2>3. Kesimpulan Hasil Pengecekan</h2>
+        <p>${masalah.length
+          ? `${masalah.length} dari ${isiT.length} villa perlu ditindaklanjuti: ${masalah.map((x) => esc(x.villa.nama)).join(", ")}. Villa lainnya normal, kamera tampil dan rekaman berjalan. Detail tiap villa bisa diklik pada tabel di atas.`
+          : `Semua ${isiT.length} villa normal: kamera tampil, rekaman berjalan, dan pantauan dari HP tidak ada masalah.`}${belumDicek.length
+          ? ` ${belumDicek.length} villa belum dicek tanggal ini: ${belumDicek.map((v) => esc(v.nama)).join(", ")}.` : ""}</p>
+        <div class="ttd">
+          <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div><div class="nilai">Diyan Santoso</div></div>
+          <div class="kotak"><div class="label">Owner / Perwakilan Villa</div><div class="nilai">Nama: ....................</div></div>
+        </div>
+        <p class="catatan-kecil">Detail teknis perangkat disimpan teknisi terpisah. &bull; ${KONTAK.namaUsaha} &bull; WA: ${KONTAK.whatsappTampil}</p>
+      </div>
+    </article>`;
+}
+/* Halaman A4 owner: lembar yang sama dengan admin per tanggal,
+   hanya berisi villa milik owner itu. Owner bisa Print A4 /
+   Unduh PDF sendiri dari halaman ini. */
 function halamanOwnerA4(villas, isoPilihan, opsi = {}) {
   const pratinjau = !!opsi.pratinjau;
   const namaOwner = opsi.namaOwner || villas[0]?.owner || "";
@@ -407,111 +490,44 @@ function halamanOwnerA4(villas, isoPilihan, opsi = {}) {
     : iso ? `#/tanggal/${iso}` : "#/";
   if (!villas.length || !iso) {
     isi.innerHTML = `<section class="kartu-cara">
-      <h1>Laporan A4</h1>
+      <h1>Laporan Ringkas A4</h1>
       <p>Belum ada hasil pengecekan, jadi belum ada lembar laporan A4.</p>
       <p class="aksi-baris"><a class="tombol utama" href="${kembali}">&larr; Kembali</a></p>
     </section>`;
-    document.title = "Laporan A4 — GTG COMPUTER";
+    document.title = "Laporan Ringkas A4 — GTG COMPUTER";
     window.scrollTo(0, 0);
     return;
   }
-  const dicek = laporanTanggal(villas, iso)
-    .sort((a, b) => urutStatus(statusKeseluruhan(a.lap)) - urutStatus(statusKeseluruhan(b.lap))
-      || a.villa.nama.localeCompare(b.villa.nama, "id"));
-  const belumDicek = villas
-    .filter((v) => !dicek.some((x) => x.villa.id === v.id))
-    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
-  const totalKamera = dicek.reduce((a, x) => a + hitung(x.lap).total, 0);
-  const kameraNormal = dicek.reduce((a, x) => a + hitung(x.lap).normal, 0);
-  const villaNormal = dicek.filter((x) => statusKeseluruhan(x.lap) === "normal").length;
-  const perluTindak = dicek.length - villaNormal;
-  const berikutnya = [...new Set(dicek.map((x) => x.lap.kunjunganBerikutnya).filter(Boolean))];
-  const rekomendasi = dicek.flatMap(({ villa, lap }) =>
-    lap.rekomendasi.map((r) => ({ villa, r })));
-
-  const barisDicek = dicek.map(({ villa, lap }) => {
-    const h = hitung(lap), t = temuan(lap);
-    return `<tr>
-      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}</div></td>
-      <td>${pilStatus(statusKeseluruhan(lap))}</td>
-      <td>${h.normal} dari ${h.total} normal${h.perhatian ? `, ${h.perhatian} perlu perhatian` : ""}${h.offline ? `, ${h.offline} tidak tampil` : ""}</td>
-      <td class="ket">${t.length ? esc(t.join(" · ")) : "Tidak ada temuan masalah. Rekaman dan pantauan HP normal."}</td>
-    </tr>`;
-  }).join("");
-  const barisBelum = belumDicek.map((villa) => {
-    const terakhir = villa.laporan[0];
-    return `<tr>
-      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}</div></td>
-      <td><span class="pil perhatian">Belum Dicek Tanggal Ini</span></td>
-      <td class="ket">—</td>
-      <td class="ket">${terakhir
-        ? `Cek terakhir ${esc(terakhir.tanggal)}: ${esc(ringkasanSatuKalimat(terakhir))}`
-        : "Belum pernah ada hasil pengecekan."}</td>
-    </tr>`;
-  }).join("");
-
   isi.innerHTML = `
     <div class="aksi-atas no-print">
       <a class="tombol" href="${kembali}">&larr; ${pratinjau ? "Pratinjau Tampilan Owner" : "Villa Saya"}</a>
       <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
       <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
     </div>
-    <p class="catatan-kecil no-print">Ini lembar laporan ukuran kertas A4 untuk tanggal
-      <strong>${labelTanggal(iso)}</strong>, berisi ringkasan semua villa Anda.
-      Hasil Print/PDF hanya lembar di bawah ini, bersih tanpa tanggal, jam, judul,
+    <p class="catatan-kecil no-print">Laporan ringkasan ukuran kertas A4 untuk tanggal
+      <strong>${labelTanggal(iso)}</strong>, sama seperti laporan admin, berisi semua villa Anda.
+      Pencet <strong>Unduh PDF</strong> untuk menyimpan sendiri, atau <strong>Print A4</strong> untuk mencetak.
+      Hasilnya hanya lembar laporan di bawah ini, bersih tanpa tanggal, jam, judul,
       dan alamat situs dari browser. Bila browser masih menampilkannya di tepi kertas,
-      matikan opsi &ldquo;Header dan footer&rdquo; di jendela cetak.
+      matikan opsi &ldquo;Header dan footer&rdquo; (&ldquo;Headers and footers&rdquo;) di jendela cetak.
       Tanggal lain bisa dipilih di halaman Villa Saya.</p>
     ${pratinjau ? `<div class="peringatan perhatian no-print"><div class="ikon">!</div><div>
       <h3>Pratinjau lembar A4 owner (mode admin)</h3>
-      <p>Lembar persis seperti yang dicetak/diunduh owner ${esc(namaOwner || "villa ini")}.</p>
+      <p>Lembar sama persis dengan laporan ringkas admin per tanggal, hanya berisi
+      villa milik owner ${esc(namaOwner || "villa ini")}. Owner mengunduhnya sendiri
+      dari tampilannya.</p>
       </div></div>` : ""}
-    <article class="lembar lembar-owner-a4">
-      <div class="lembar-kepala">
-        <div class="usaha">${KONTAK.namaUsaha}</div>
-        <div class="kontak">${KONTAK.tagline} &nbsp;&bull;&nbsp; WA: ${KONTAK.whatsappTampil}</div>
-        <h1>Laporan Pengecekan CCTV — ${labelTanggal(iso)}</h1>
-        <p class="sub">Ringkasan hasil pengecekan${namaOwner ? ` untuk <strong>${esc(namaOwner)}</strong>` : ""}:
-          ${dicek.length} dari ${villas.length} villa dicek pada tanggal ini.</p>
-        ${labelContoh()}
-      </div>
-      <div class="lembar-isi">
-        <div class="grid-4">
-          <div class="angka-kartu"><div class="angka">${dicek.length}/${villas.length}</div><div class="keterangan">Villa yang dicek</div></div>
-          <div class="angka-kartu"><div class="angka">${kameraNormal}/${totalKamera}</div><div class="keterangan">Kamera normal</div></div>
-          <div class="angka-kartu"><div class="angka teal">${villaNormal}</div><div class="keterangan">Villa normal</div></div>
-          <div class="angka-kartu"><div class="angka kuning">${perluTindak + belumDicek.length}</div><div class="keterangan">Perlu tindak lanjut / belum dicek</div></div>
-        </div>
-        <h2>Rincian Singkat per Villa</h2>
-        <div class="tabel-bungkus"><table class="tabel-kamera tabel-a4-owner">
-          <thead><tr><th>Villa</th><th>Kondisi</th><th>Kamera Berfungsi</th><th>Temuan Penting</th></tr></thead>
-          <tbody>${barisDicek}${barisBelum}</tbody></table></div>
-        ${rekomendasi.length ? `<h2>Rekomendasi &amp; Tindak Lanjut</h2>
-        <ul class="rekomendasi">${rekomendasi.map(({ villa, r }) =>
-          `<li><span class="titik">&bull;</span>
-            <span class="teks"><strong>${esc(villa.nama)}:</strong> ${esc(r.teks)}</span>
-            <span class="pil ${r.kelas}">${esc(labelKapan(r.kapan))}</span></li>`).join("")}</ul>
-        <p>Keputusan owner atas rekomendasi: &#9744; Setuju ditindaklanjuti &nbsp; &#9744; Ditunda</p>` : ""}
-        <h2>Kesimpulan</h2>
-        <p>${perluTindak
-          ? `${perluTindak} dari ${dicek.length} villa yang dicek perlu ditindaklanjuti (${dicek.filter((x) => statusKeseluruhan(x.lap) !== "normal").map((x) => esc(x.villa.nama)).join(", ")}). ${kameraNormal} dari ${totalKamera} kamera normal.`
-          : `Semua villa yang dicek normal: ${kameraNormal} dari ${totalKamera} kamera berfungsi, rekaman berjalan, dan CCTV bisa dipantau dari HP.`}
-          ${belumDicek.length ? ` ${belumDicek.length} villa belum dicek tanggal ini (${belumDicek.map((v) => esc(v.nama)).join(", ")}).` : ""}
-          ${berikutnya.length ? ` Pengecekan berikutnya: <strong>${esc(berikutnya.join(" / "))}</strong>.` : ""}</p>
-        <div class="ttd">
-          <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div><div class="nilai">Diyan Santoso</div></div>
-          <div class="kotak"><div class="label">Owner / Perwakilan Villa</div><div class="nilai">${namaOwner ? esc(namaOwner) : "Nama: ...................."}</div></div>
-        </div>
-        <p class="catatan-kecil">Detail tiap kamera dan foto bukti ada di halaman detail villa.
-          Detail teknis perangkat disimpan teknisi terpisah. &bull; ${KONTAK.namaUsaha} &bull; WA: ${KONTAK.whatsappTampil}</p>
-      </div>
-    </article>`;
-  document.title = `Laporan Pengecekan CCTV ${labelTanggal(iso)} — GTG COMPUTER`;
+    ${lembarRingkasTanggal(villas, iso, {
+      mode: pratinjau ? "pratinjau" : "owner", namaOwner,
+    })}`;
+  document.title = `Laporan Ringkas Pengecekan CCTV ${labelTanggal(iso)} — GTG COMPUTER`;
   window.scrollTo(0, 0);
 }
-/* Beranda owner: hasil cek tanggal terbaru paling atas (bisa dipilih
-   per tanggal laporan, tanggal terbaru urutan pertama), sesudahnya
-   daftar semua villa milik owner, lalu riwayat pengecekan.
+/* Beranda owner (halaman utama): LAPORAN SINGKAT dulu yang dicek —
+   ringkasan tanggal terbaru paling atas (bisa dipilih per tanggal
+   laporan, tanggal terbaru urutan pertama), satu baris ringkas per
+   villa. Detail villa baru dibuka setelah owner mengklik baris villa
+   itu. Sesudahnya daftar semua villa milik owner, lalu riwayat.
    Dipakai juga untuk pratinjau admin agar tampilannya persis sama. */
 function renderOwnerBeranda(villas, opsi = {}) {
   const pratinjau = !!opsi.pratinjau;
@@ -520,7 +536,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
   const peringatanPratinjau = pratinjau ? `<div class="peringatan perhatian"><div class="ikon">!</div><div>
       <h3>Pratinjau Tampilan Owner (mode admin)</h3>
       <p>Beginilah tampilan yang dilihat owner ${esc(namaOwner || "villa ini")}:
-      hasil cek terbaru paling atas, satu kode owner membuka
+      laporan singkat tanggal terbaru paling atas untuk dicek dulu, klik villa untuk detailnya, satu kode owner membuka
       ${villas.length} villa miliknya. Tombol keputusan hanya bisa dipakai
       owner saat masuk dengan kode aksesnya.</p></div></div>` : "";
   if (!villas.length) {
@@ -573,41 +589,38 @@ function renderOwnerBeranda(villas, opsi = {}) {
         (jumlahVillaStatus("perhatian") ? `, ${jumlahVillaStatus("perhatian")} perlu perhatian` : "") +
         (jumlahVillaStatus("offline") ? `, ${jumlahVillaStatus("offline")} ada masalah` : "") +
         `. ${kameraNormal} dari ${totalKamera} kamera normal.`;
+    // Halaman utama owner: LAPORAN SINGKAT dulu yang dicek.
+    // Detail villa baru dibuka setelah owner mengklik baris villa.
     bagianTerbaru = `
     <section class="owner-hero ${statusTerburuk}">
-      <p class="owner-kicker">${tanggalDipilih === tanggalTerbaru ? "Hasil Cek Terbaru" : "Hasil Cek"} &bull; ${labelTanggal(tanggalDipilih)}</p>
-      <h1>${satu ? esc(satu.villa.nama) : `${dicek.length} Villa Dicek`}</h1>
-      <p class="owner-area">${satu
-        ? `${esc(satu.villa.area)} &bull; ${satu.lap.kamera.length} kamera terpasang`
-        : `${namaOwner ? `Halo, ${esc(namaOwner)}. ` : ""}${villas.length} villa CCTV milik Anda &bull; ${totalKamera} kamera diperiksa tanggal ini`}</p>
+      <p class="owner-kicker">${tanggalDipilih === tanggalTerbaru ? "Laporan Singkat Terbaru" : "Laporan Singkat"} &bull; ${labelTanggal(tanggalDipilih)}</p>
+      <h1>Laporan Singkat — ${labelTanggal(tanggalDipilih)}</h1>
+      <p class="owner-area">${namaOwner ? `Halo, ${esc(namaOwner)}. ` : ""}${villas.length} villa CCTV milik Anda &bull; ${dicek.length} villa dicek tanggal ini${belumDicek.length ? ` &bull; ${belumDicek.length} belum dicek tanggal ini` : ""} &bull; ${totalKamera} kamera diperiksa</p>
       <div class="owner-status"><span class="ikon-besar">${ikonStatus(statusTerburuk)}</span>
         <span>${LABEL_STATUS[statusTerburuk]}</span></div>
       <p class="owner-ringkas">${esc(ringkas)}</p>
       ${berikutnya.length ? `<p class="owner-berikutnya">Pengecekan berikutnya: <strong>${esc(berikutnya.join(" / "))}</strong></p>` : ""}
-      ${tanggalDipilih !== tanggalTerbaru ? `<p class="owner-berikutnya">Ini laporan tanggal sebelumnya.
-        <a class="tautan-terbaru" href="${tautanTanggal(tanggalTerbaru)}">Lihat hasil terbaru (${labelTanggal(tanggalTerbaru)}) &rarr;</a></p>` : ""}
-      <p class="aksi-baris">
-        ${satu ? `<a class="tombol utama besar" href="${tautanDetailOwner(satu.villa, satu.lap, pratinjau)}">Lihat Detail</a>` : ""}
-        <a class="tombol utama besar" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Laporan A4 Tanggal Ini</a>
-        ${pratinjau ? "" : `<a class="tombol besar" href="#/riwayat">Riwayat</a>`}
-        <a class="tombol teal besar" href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">Chat WhatsApp</a>
-      </p>
+      ${tanggalDipilih !== tanggalTerbaru ? `<p class="owner-berikutnya">Ini laporan singkat tanggal sebelumnya.
+        <a class="tautan-terbaru" href="${tautanTanggal(tanggalTerbaru)}">Lihat laporan singkat terbaru (${labelTanggal(tanggalTerbaru)}) &rarr;</a></p>` : ""}
     </section>
-    ${satu ? "" : `<h2 class="judul-bagian">Laporan Singkat — ${labelTanggal(tanggalDipilih)}</h2>
-    <p class="pengantar">Satu laporan singkat untuk semua <strong>${villas.length} villa Anda</strong>
-      pada tanggal yang sama: ${dicek.length} villa sudah dicek${belumDicek.length
-        ? `, ${belumDicek.length} villa belum dicek tanggal ini` : ""}.
-      Klik villa untuk melihat detail hasil pengecekannya.</p>
-    <section class="daftar-ringkas-owner">${dicek.map((x) => barisLaporanSingkatOwner(x, pratinjau)).join("")}${[...belumDicek]
+    <p class="pengantar pengantar-singkat-owner"><strong>Cek laporan singkat ini dulu.</strong>
+      Satu baris ringkas untuk tiap villa Anda pada tanggal yang sama.
+      <strong>Ingin detail? Klik nama villa</strong> untuk masuk ke detail hasil pengecekan villa itu
+      (kondisi tiap kamera, rekaman, foto bukti, dan rekomendasi).</p>
+    <section class="daftar-ringkas-owner" aria-label="Laporan singkat per villa">${dicek.map((x) => barisLaporanSingkatOwner(x, pratinjau)).join("")}${[...belumDicek]
       .sort((a, b) => a.nama.localeCompare(b.nama, "id"))
       .map((v) => barisSingkatBelumDicekOwner(v, tanggalDipilih, pratinjau)).join("")}</section>
-    <p class="aksi-baris"><a class="tombol utama besar" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Lihat Laporan A4 — Print / Unduh PDF</a></p>
-    <p class="catatan-kecil">Lembar A4 berisi rincian singkat yang diperlukan saja:
-      semua villa Anda dalam satu tanggal, siap dicetak atau disimpan sebagai PDF.</p>`}`;
+    <p class="aksi-baris">
+      <a class="tombol utama besar" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Laporan Ringkas A4 — Print / Unduh PDF Sendiri</a>
+      ${pratinjau ? "" : `<a class="tombol besar" href="#/riwayat">Riwayat</a>`}
+      <a class="tombol teal besar" href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">Chat WhatsApp</a>
+    </p>
+    <p class="catatan-kecil">Lembar A4 sama seperti laporan ringkas admin per tanggal,
+      berisi semua villa Anda dalam satu tanggal, siap dicetak atau diunduh sendiri sebagai PDF.</p>`;
   } else {
     bagianTerbaru = `<section class="kartu-cara">
-      <h1>Hasil Cek Terbaru</h1>
-      <p>Belum ada hasil pengecekan. Hasil pengecekan pertama akan tampil
+      <h1>Laporan Singkat</h1>
+      <p>Belum ada hasil pengecekan. Laporan singkat pertama akan tampil
       di sini sesudah kunjungan teknisi.</p></section>`;
   }
 
@@ -969,24 +982,6 @@ function halamanTanggal(iso) {
   const villas = semuaVilla();
   const isiT = laporanTanggal(villas, iso);
   if (!isiT.length) { halamanDaftarTanggal(); return; }
-  const totKam = isiT.reduce((a, x) => a + hitung(x.lap).total, 0);
-  const masalah = isiT.filter((x) => statusKeseluruhan(x.lap) !== "normal");
-
-  const baris = isiT.map(({ villa, lap }) => {
-    const h = hitung(lap), t = temuan(lap);
-    return `<tr class="baris-klik" onclick="location.hash='#/villa/${villa.id}/${iso}'">
-      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div></td>
-      <td>${pilStatus(statusKeseluruhan(lap))}</td>
-      <td>${h.normal} dari ${h.total} kamera normal${h.perhatian ? `, ${h.perhatian} perlu perhatian` : ""}${h.offline ? `, ${h.offline} tidak tampil` : ""}</td>
-      <td class="ket">${t.length ? esc(t.join(" · ")) : "Tidak ada temuan masalah."}</td>
-      <td class="no-print"><a href="#/villa/${villa.id}/${iso}">Detail &rarr;</a></td></tr>`;
-  }).join("");
-
-  const rekomendasi = isiT.flatMap(({ villa, lap }) =>
-    lap.rekomendasi.map((r) => `<li><span class="titik">&bull;</span>
-      <span class="teks"><strong>${esc(villa.nama)}:</strong> ${esc(r.teks)}</span>
-      <span class="pil ${r.kelas}">${esc(labelKapan(r.kapan))}</span></li>`)).join("");
-
   isi.innerHTML = `
     <div class="aksi-atas no-print">
       <a class="tombol" href="#/laporan/tanggal">&larr; Semua Tanggal Laporan</a>
@@ -997,39 +992,7 @@ function halamanTanggal(iso) {
       tanpa tanggal, jam, judul, dan alamat situs dari browser. Bila browser masih
       menampilkannya di tepi kertas, matikan opsi &ldquo;Header dan footer&rdquo;
       (&ldquo;Headers and footers&rdquo;) di jendela cetak.</p>
-    <article class="lembar">
-      <div class="lembar-kepala">
-        <div class="usaha">${KONTAK.namaUsaha}</div>
-        <div class="kontak">${KONTAK.tagline} &nbsp;&bull;&nbsp; WA: ${KONTAK.whatsappTampil}</div>
-        <h1>Laporan Ringkas Pengecekan CCTV — ${labelTanggal(iso)}</h1>
-        <p class="sub">Ringkasan hasil pengecekan semua villa pada tanggal ini. Klik nama villa untuk melihat detailnya.</p>
-        ${labelContoh()}
-      </div>
-      <div class="lembar-isi">
-        <div class="grid-4">
-          <div class="angka-kartu"><div class="angka">${isiT.length}</div><div class="keterangan">Villa yang dicek</div></div>
-          <div class="angka-kartu"><div class="angka">${totKam}</div><div class="keterangan">Kamera yang diperiksa</div></div>
-          <div class="angka-kartu"><div class="angka teal">${isiT.length - masalah.length}</div><div class="keterangan">Villa tanpa masalah</div></div>
-          <div class="angka-kartu"><div class="angka kuning">${masalah.length}</div><div class="keterangan">Villa perlu perhatian</div></div>
-        </div>
-        <h2>1. Hasil Pengecekan per Villa</h2>
-        <div class="tabel-bungkus"><table class="tabel-kamera">
-          <thead><tr><th>Villa yang Dicek</th><th>Kondisi Keseluruhan</th><th>Kamera Berfungsi</th><th>Temuan Penting</th><th class="no-print"></th></tr></thead>
-          <tbody>${baris}</tbody></table></div>
-        <h2>2. Rekomendasi Perbaikan &amp; Tindak Lanjut</h2>
-        <ul class="rekomendasi">${rekomendasi}</ul>
-        <p>Keputusan owner atas rekomendasi: &#9744; Setuju ditindaklanjuti &nbsp; &#9744; Ditunda</p>
-        <h2>3. Kesimpulan Hasil Pengecekan</h2>
-        <p>${masalah.length
-          ? `${masalah.length} dari ${isiT.length} villa perlu ditindaklanjuti: ${masalah.map((x) => esc(x.villa.nama)).join(", ")}. Villa lainnya normal, kamera tampil dan rekaman berjalan. Detail tiap villa bisa diklik pada tabel di atas.`
-          : `Semua ${isiT.length} villa normal: kamera tampil, rekaman berjalan, dan pantauan dari HP tidak ada masalah.`}</p>
-        <div class="ttd">
-          <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div><div class="nilai">Diyan Santoso</div></div>
-          <div class="kotak"><div class="label">Owner / Perwakilan Villa</div><div class="nilai">Nama: ....................</div></div>
-        </div>
-        <p class="catatan-kecil">Detail teknis perangkat disimpan teknisi terpisah. &bull; ${KONTAK.namaUsaha} &bull; WA: ${KONTAK.whatsappTampil}</p>
-      </div>
-    </article>`;
+    ${lembarRingkasTanggal(villas, iso, { mode: "admin" })}`;
   document.title = `Laporan Ringkas Pengecekan CCTV ${labelTanggal(iso)} — GTG COMPUTER`;
   window.scrollTo(0, 0);
 }
@@ -2033,19 +1996,21 @@ function halamanCara() {
         rapi yang dilihat owner.</li>
     </ol>`
     : `<ol>
-      <li><strong>Villa Saya</strong> menampilkan hasil cek terbaru paling atas
-        (status besar Normal / Perlu Perhatian / Ada Masalah dan ringkasannya),
-        lalu daftar semua villa milik Anda dan riwayat pengecekannya.
+      <li><strong>Villa Saya</strong> menampilkan <strong>laporan singkat dulu</strong>
+        untuk dicek: status besar Normal / Perlu Perhatian / Ada Masalah,
+        ringkasannya, dan satu baris ringkas untuk tiap villa Anda.
         Tanggal laporan bisa dipilih di paling atas, tanggal terbaru urutan pertama.</li>
-      <li><strong>Lihat Detail</strong> untuk rekomendasi, kondisi tiap kamera,
+      <li><strong>Ingin detail? Klik nama villa</strong> pada laporan singkat untuk
+        masuk ke detail villa itu: rekomendasi, kondisi tiap kamera,
         hasil rekaman, pantauan dari HP, dan foto bukti pengecekan.</li>
       <li><strong>Arti kondisi:</strong> Normal = berfungsi baik. Perlu Perhatian = masih
         berfungsi, perlu dipantau atau ditindaklanjuti. Ada Masalah = tidak berfungsi dan perlu perbaikan.</li>
       <li><strong>Riwayat</strong> untuk membuka hasil pengecekan tanggal sebelumnya.</li>
       <li><strong>Setuju / Ditunda</strong> pada rekomendasi untuk memberi keputusan ke teknisi.</li>
-      <li><strong>Laporan A4 Tanggal Ini</strong> untuk lembar ringkas ukuran kertas A4
-        berisi semua villa Anda dalam satu tanggal, lalu <strong>Print A4 / Unduh PDF</strong>
-        untuk mencetak atau menyimpannya bersih.</li>
+      <li><strong>Laporan Ringkas A4 — Unduh PDF</strong> untuk lembar ringkasan ukuran kertas A4
+        yang sama seperti laporan admin, berisi semua villa Anda dalam satu tanggal;
+        pencet <strong>Print A4 / Unduh PDF</strong> di lembar itu untuk mencetak atau
+        mengunduhnya sendiri dengan bersih.</li>
     </ol>`;
   isi.innerHTML = `<section class="kartu-cara">
     <h1>Cara Membaca Laporan Pengecekan CCTV</h1>
