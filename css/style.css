@@ -397,3 +397,63 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
   .hero-aksi .tombol { flex: 1; justify-content: center; }
   .filter-status .pilih { flex: 1 1 42%; }
 }
+
+/* ---------- Data Villa admin: list dulu, tambah lewat tombol ---------- */
+.kepala-daftar-villa {
+  display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start;
+  justify-content: space-between; margin-bottom: 6px;
+}
+.kepala-daftar-villa .pengantar { margin: 0; }
+.kepala-daftar-villa .tombol { flex: 0 0 auto; }
+.alat-daftar-villa {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: end;
+  margin: 16px 0 4px;
+}
+.cari-villa {
+  flex: 1 1 260px; display: grid; gap: 6px;
+  font-weight: 700; color: var(--navy);
+}
+.cari-villa input {
+  min-height: 52px; font-size: 16px; padding: 11px 16px; width: 100%;
+  border: 1px solid var(--garis); border-radius: 12px; background: #fff;
+  color: var(--teks); font-family: inherit; font-weight: 400;
+}
+.ganti-tampilan { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ganti-tampilan > span { font-weight: 700; color: var(--navy); }
+.ganti-tampilan .pilih.aktif { background: var(--navy); border-color: var(--navy); color: #fff; }
+.hitung-villa { margin: 6px 0 14px; }
+.cek-terakhir { color: var(--teks-lembut); font-size: 13px; font-weight: 600; }
+.aksi-villa { margin: 14px 0 0; gap: 8px; }
+.kode-owner-hasil { margin-top: 10px; }
+.kode-owner-hasil:empty { display: none; }
+.kosong-villa { text-align: left; }
+.kosong-villa h2 { color: var(--navy); margin-top: 0; }
+/* Tampilan daftar: baris ringkas satu villa per baris */
+.daftar-villa-baris { display: grid; gap: 12px; }
+.baris-villa {
+  background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px;
+  padding: 18px 20px; display: flex; gap: 18px; justify-content: space-between;
+}
+.baris-villa h3 { margin: 0 0 2px; font-size: 19px; color: var(--navy); }
+.baris-villa .area { color: var(--teks-lembut); font-size: 14px; }
+.baris-villa .meta { font-size: 14px; color: var(--teks-lembut); display: grid; gap: 3px; }
+.baris-villa-isi { min-width: 0; }
+.baris-villa-aksi { flex: 0 0 auto; max-width: 340px; }
+.baris-villa-aksi .aksi-villa { margin-top: 0; justify-content: flex-end; }
+/* Tampilan tabel */
+.tabel-villa-admin {
+  background: #fff; border: 1px solid var(--garis); border-radius: 16px;
+  padding: 6px 14px;
+}
+.tabel-villa-admin table { min-width: 860px; }
+.tabel-villa-admin .sel-aksi { min-width: 220px; }
+.tabel-villa-admin .aksi-villa { margin-top: 0; }
+@media (max-width: 760px) {
+  .kepala-daftar-villa .tombol { width: 100%; justify-content: center; }
+  .alat-daftar-villa { align-items: stretch; }
+  .ganti-tampilan { width: 100%; }
+  .ganti-tampilan .pilih { flex: 1; }
+  .baris-villa { flex-direction: column; gap: 6px; }
+  .baris-villa-aksi { max-width: none; }
+  .baris-villa-aksi .aksi-villa { justify-content: flex-start; }
+}

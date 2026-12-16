@@ -35,6 +35,10 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
   (tab Semua Laporan / Per Tanggal / Semua Villa), Keluar. Pratinjau
   tampilan owner bukan menu utama, hanya tombol kecil sesudah laporan
   tersimpan dan di Data Villa. Menu tamu hanya Chat WhatsApp.
+  Halaman Data Villa admin menampilkan daftar villa dulu (cari +
+  tampilan kartu/daftar/tabel bisa diganti, pilihan tersimpan);
+  form tambah villa dibuka lewat tombol + Tambah Villa
+  (#/admin/villa/baru), bukan tampil duluan.
   localStorage hanya untuk mencoba alur data contoh.
 - Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,

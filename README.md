@@ -5,7 +5,7 @@ Pengecekan tiap tanggal **16 dan 30/1**; owner membuka laporan terbaru,
 villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
 
 ## Alur sistem
-1. **Data villa dibuat sekali** (Admin → Data Villa Baru): nama, area, owner,
+1. **Data villa dibuat sekali** (Admin → Data Villa → tombol + Tambah Villa; daftar villa tampil dulu dan tampilannya bisa diganti kartu/daftar/tabel): nama, area, owner,
    jenis sistem CCTV terpasang (CCTV Analog/DVR, IP Camera Pro PoE/NVR,
    Smart IP Camera Wi-Fi MicroSD/Cloud), jumlah kamera terpasang,
    nama/lokasi kamera otomatis Cam 1, Cam 2,
@@ -57,7 +57,7 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
 - **Login admin**: buka `/admin`, kode dari env `LAPORAN_KODE_ADMIN`
   (diisi Diyan sendiri di Vercel, minimal 8 karakter, lalu Redeploy).
 - **Login owner**: satu kode owner (`GTG-XXXX-XXXX-XXXX`) dibuat admin dari
-  menu Admin → Data Villa → "Kode Owner (Semua Villanya)", dikirim ke owner
+  menu Admin → Data Villa → tombol "Kode Owner" pada villa itu, dikirim ke owner
   lewat WhatsApp. Owner dikenali dari nama owner pada data villa: tulis nama
   owner yang sama pada tiap villanya, satu kode membuka semua villa owner itu
   dan hanya villa itu. Kode lama per villa tetap diterima dan langsung

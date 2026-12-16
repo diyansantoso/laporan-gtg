@@ -987,7 +987,7 @@ function halamanAdmin() {
       <label>Nama villa yang dipantau <select onchange="admin.villaId=this.value;muatItemAdmin();halamanAdmin()">
         ${villas.map((v) => `<option value="${v.id}" ${v.id === admin.villaId ? "selected" : ""}>${esc(v.nama)} — ${esc(v.area)}</option>`).join("")}
       </select></label>
-      <p><a class="tombol" href="#/admin/villa">+ Tambah Data Villa Baru (dibuat sekali)</a></p>
+      <p><a class="tombol" href="#/admin/villa/baru">+ Tambah Data Villa Baru (dibuat sekali)</a></p>
 
       <h2>3. Hasil Pengecekan di Lokasi — pilih kondisi tiap item</h2>
       <p class="pengantar"><strong>OK — Normal</strong> berarti berfungsi baik.
@@ -1328,39 +1328,166 @@ function formVilla(villaEdit) {
       <div id="vNamaKamera" class="grid-form"></div>
       <p class="aksi-baris"><button class="tombol utama besar" type="button"
         onclick="simpanVilla('${villaEdit ? villaEdit.id : ""}', this)">${villaEdit ? "Simpan Perubahan Data Villa" : "Simpan Data Villa Baru"}</button>
-      <a class="tombol" href="#/admin">&larr; Input Laporan</a>
-      ${villaEdit ? '<a class="tombol" href="#/admin/villa">Daftar Villa yang Dipantau</a>' : ""}</p>
+      <a class="tombol" href="#/admin/villa">&larr; Daftar Villa</a>
+      <a class="tombol" href="#/admin">Input Laporan</a></p>
       <p id="vPesan" class="catatan-kecil"></p>
     </section>`;
 }
+/* Daftar villa admin tampil DULU (list rapi), form tambah villa
+   dibuka lewat tombol + Tambah Villa (#/admin/villa/baru).
+   Tampilan list bisa diganti: kartu / daftar / tabel, pilihan
+   tersimpan di browser admin. */
+let tampilanVillaAdmin = (() => {
+  try {
+    const t = localStorage.getItem("laporanGtgTampilanVillaAdmin");
+    return ["kartu", "daftar", "tabel"].includes(t) ? t : "kartu";
+  } catch { return "kartu"; }
+})();
+let cariVillaAdmin = "";
+let pesanDaftarVilla = ""; // pesan sesudah simpan/hapus villa, tampil di atas list
+
+function villaAdminTampil() {
+  const q = cariVillaAdmin.trim().toLowerCase();
+  return semuaVilla()
+    .filter((v) => !q || [v.nama, v.area, v.owner, labelSistem(v)]
+      .join(" ").toLowerCase().includes(q))
+    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+}
+function statusTerakhirVilla(v) {
+  const lap = v.laporan[0];
+  if (!lap) return `<span class="pil perhatian">Belum ada laporan</span>`;
+  return pilStatus(statusKeseluruhan(lap)) +
+    ` <span class="cek-terakhir">cek terakhir ${labelTanggal(lap.tanggalISO)}</span>`;
+}
+function aksiVillaAdmin(v) {
+  if (!v.asli) return `<p class="aksi-baris aksi-villa">
+      <a class="tombol kecil" href="#/lihat-owner/${v.id}">Pratinjau Owner</a></p>
+    <p class="catatan-kecil">Villa contoh tidak bisa diedit/dihapus.
+      Daftarkan villa asli lewat tombol + Tambah Villa.</p>`;
+  return `<p class="aksi-baris aksi-villa">
+      <a class="tombol kecil" href="#/admin/villa/${v.id}">Edit</a>
+      <button class="tombol kecil" type="button"
+        onclick="tampilKodeOwner('${v.id}', this)">Kode Owner</button>
+      <a class="tombol kecil" href="#/lihat-owner/${v.id}">Pratinjau Owner</a>
+      <button class="tombol kecil bahaya" type="button"
+        onclick="bukaHapusVilla('${v.id}')">Hapus</button></p>
+    <p class="catatan-kecil kode-owner-hasil" id="kode-${v.id}"></p>
+    <div id="hapus-${v.id}"></div>`;
+}
+function metaVillaAdmin(v) {
+  const jumlah = v.jumlahKamera || (v.daftarKamera || []).length;
+  return `<div class="meta">
+    ${v.owner ? `<span>Owner: <strong>${esc(v.owner)}</strong></span>` : ""}
+    ${labelSistem(v) ? `<span>Sistem CCTV: ${esc(labelSistem(v))}</span>` : ""}
+    <span>${jumlah} kamera terpasang${(v.daftarKamera || []).length
+      ? `: ${esc(v.daftarKamera.join(", "))}` : ""}</span>
+    <span>${v.laporan.length} laporan pengecekan</span></div>`;
+}
 function daftarVillaAdmin() {
+  const villas = villaAdminTampil();
+  if (!villas.length) return `<section class="kartu-cara kosong-villa">
+    <h2>${cariVillaAdmin ? "Tidak ada villa yang cocok" : "Belum ada villa terdaftar"}</h2>
+    <p>${cariVillaAdmin
+      ? "Coba kata pencarian lain, atau kosongkan pencarian untuk melihat semua villa."
+      : "Daftarkan villa pertama yang dipantau, sesudah itu tiap tanggal 16 dan 30/1 tinggal isi hasil pengecekannya."}</p>
+    <p class="aksi-baris"><a class="tombol utama" href="#/admin/villa/baru">+ Tambah Villa</a></p>
+  </section>`;
+  if (tampilanVillaAdmin === "tabel") return `
+    <div class="tabel-bungkus tabel-villa-admin"><table class="tabel-kamera">
+      <thead><tr><th>Villa</th><th>Area</th><th>Owner</th><th>Sistem CCTV</th>
+        <th>Kamera</th><th>Laporan</th><th>Kondisi Terakhir</th><th>Aksi</th></tr></thead>
+      <tbody>${villas.map((v) => `<tr>
+        <td class="lokasi">${esc(v.nama)}${v.asli ? "" : " (contoh)"}</td>
+        <td>${esc(v.area)}</td>
+        <td>${esc(v.owner || "-")}</td>
+        <td>${esc(labelSistem(v) || "-")}</td>
+        <td>${v.jumlahKamera || (v.daftarKamera || []).length}</td>
+        <td>${v.laporan.length}</td>
+        <td>${statusTerakhirVilla(v)}</td>
+        <td class="sel-aksi">${aksiVillaAdmin(v)}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  if (tampilanVillaAdmin === "daftar") return `
+    <section class="daftar-villa-baris">${villas.map((v) => `<div class="baris-villa">
+      <div class="baris-villa-isi">
+        <h3>${esc(v.nama)}${v.asli ? "" : " (contoh)"}</h3>
+        <div class="area">${esc(v.area)}${v.owner ? ` · Owner: ${esc(v.owner)}` : ""}</div>
+        <div class="baris-status">${statusTerakhirVilla(v)}</div>
+        ${metaVillaAdmin(v)}
+      </div>
+      <div class="baris-villa-aksi">${aksiVillaAdmin(v)}</div>
+    </div>`).join("")}</section>`;
   return `
-    <h2 class="judul-bagian">Villa yang Terdaftar untuk Dipantau</h2>
-    <section class="daftar-villa">${semuaVilla().map((v) => `<div class="kartu-villa">
-      <h3>${esc(v.nama)}${v.asli ? "" : " (contoh)"}</h3><div class="area">${esc(v.area)}</div>
-      <div class="meta">${v.owner ? `<span>Owner: <strong>${esc(v.owner)}</strong></span>` : ""}
-      ${labelSistem(v) ? `<span>Sistem CCTV terpasang: ${esc(labelSistem(v))}</span>` : ""}
-      <span>${v.jumlahKamera || (v.daftarKamera || []).length} kamera terpasang: ${esc((v.daftarKamera || []).join(", "))}</span>
-      <span>${v.laporan.length} laporan pengecekan</span></div>
-      ${v.asli ? `<p class="aksi-baris">
-        <a class="tombol" href="#/admin/villa/${v.id}">Edit Data Villa</a>
-        <button class="tombol" type="button"
-          onclick="tampilKodeOwner('${v.id}', this)">Kode Owner (Semua Villanya)</button>
-        <a class="tombol kecil" href="#/lihat-owner/${v.id}">Pratinjau Owner</a>
-        <button class="tombol bahaya" type="button"
-          onclick="bukaHapusVilla('${v.id}')">Hapus Data Villa</button></p>
-        <p class="catatan-kecil" id="kode-${v.id}"></p>
-        <div id="hapus-${v.id}"></div>`
-      : `<p class="aksi-baris"><a class="tombol kecil" href="#/lihat-owner/${v.id}">Pratinjau Owner</a></p>
-        <p class="catatan-kecil">Villa contoh tidak bisa diedit/dihapus. Daftarkan villa asli lewat form di atas.</p>`}
-      </div>`).join("")}</section>`;
+    <section class="daftar-villa">${villas.map((v) => `<div class="kartu-villa">
+      <h3>${esc(v.nama)}${v.asli ? "" : " (contoh)"}</h3>
+      <div class="area">${esc(v.area)}</div>
+      <div class="baris-status">${statusTerakhirVilla(v)}</div>
+      ${metaVillaAdmin(v)}
+      ${aksiVillaAdmin(v)}
+    </div>`).join("")}</section>`;
+}
+function gantiTampilanVillaAdmin(mode) {
+  if (!["kartu", "daftar", "tabel"].includes(mode)) return;
+  tampilanVillaAdmin = mode;
+  try { localStorage.setItem("laporanGtgTampilanVillaAdmin", mode); } catch {}
+  document.querySelectorAll("[data-tampilan-villa]").forEach((b) => {
+    const aktif = b.dataset.tampilanVilla === mode;
+    b.classList.toggle("aktif", aktif);
+    b.setAttribute("aria-pressed", aktif ? "true" : "false");
+  });
+  const wadah = document.getElementById("daftarVillaAdmin");
+  if (wadah) wadah.innerHTML = daftarVillaAdmin();
+}
+function cariVillaAdminUbah(nilai) {
+  cariVillaAdmin = nilai;
+  const wadah = document.getElementById("daftarVillaAdmin");
+  if (wadah) wadah.innerHTML = daftarVillaAdmin();
+  const hitung = document.getElementById("hitungVillaAdmin");
+  if (hitung) hitung.textContent =
+    `${villaAdminTampil().length} dari ${semuaVilla().length} villa tampil`;
 }
 function halamanAdminVilla() {
   if (sesi?.peran !== "admin") { halamanMasukAdmin(); return; }
-  buatKunciSimpanVilla();
-  isi.innerHTML = formVilla(null) + daftarVillaAdmin();
-  gambarNamaKamera();
+  const total = semuaVilla().length;
+  isi.innerHTML = `
+    <div class="kepala-daftar-villa">
+      <div>
+        <h1 class="judul-halaman">Data Villa yang Dipantau</h1>
+        <p class="pengantar">Daftar villa yang CCTV-nya dicek berkala tiap tanggal
+          16 dan 30/1. Satu owner bisa punya beberapa villa; satu kode owner
+          membuka semua villa miliknya.</p>
+      </div>
+      <a class="tombol utama besar" href="#/admin/villa/baru">+ Tambah Villa</a>
+    </div>
+    ${labelContoh()}
+    ${pesanDaftarVilla ? `<div class="peringatan normal"><div class="ikon">&#10003;</div>
+      <div><h3>Berhasil</h3><p>${pesanDaftarVilla}</p></div></div>` : ""}
+    <div class="alat-daftar-villa">
+      <label class="cari-villa">Cari villa
+        <input type="search" placeholder="Nama villa, area, atau owner"
+          value="${esc(cariVillaAdmin)}" oninput="cariVillaAdminUbah(this.value)"></label>
+      <div class="ganti-tampilan" role="group" aria-label="Ganti tampilan daftar villa">
+        <span>Tampilan:</span>
+        ${[["kartu", "Kartu"], ["daftar", "Daftar"], ["tabel", "Tabel"]].map(([mode, teks]) =>
+          `<button type="button" class="pilih ${tampilanVillaAdmin === mode ? "aktif" : ""}"
+            data-tampilan-villa="${mode}" aria-pressed="${tampilanVillaAdmin === mode}"
+            onclick="gantiTampilanVillaAdmin('${mode}')">${teks}</button>`).join("")}
+      </div>
+    </div>
+    <p class="catatan-kecil hitung-villa" id="hitungVillaAdmin">${villaAdminTampil().length} dari ${total} villa tampil</p>
+    <div id="daftarVillaAdmin">${daftarVillaAdmin()}</div>`;
+  pesanDaftarVilla = "";
   document.title = "Data Villa yang Dipantau — GTG COMPUTER";
+  window.scrollTo(0, 0);
+}
+function halamanAdminVillaBaru() {
+  if (sesi?.peran !== "admin") { halamanMasukAdmin(); return; }
+  buatKunciSimpanVilla();
+  isi.innerHTML = `
+    <p class="aksi-baris"><a class="tombol" href="#/admin/villa">&larr; Daftar Villa</a></p>
+    ${formVilla(null)}`;
+  gambarNamaKamera();
+  document.title = "Tambah Data Villa — GTG COMPUTER";
+  window.scrollTo(0, 0);
 }
 function halamanAdminEditVilla(id) {
   if (sesi?.peran !== "admin") { halamanMasukAdmin(); return; }
@@ -1377,7 +1504,7 @@ function halamanAdminEditVilla(id) {
       <div id="hapus-${v.id}"></div>
       <p class="aksi-baris"><button class="tombol bahaya" type="button"
         onclick="bukaHapusVilla('${v.id}')">Hapus Data Villa Permanen</button></p>
-    </section>` + daftarVillaAdmin();
+    </section>`;
   gambarNamaKamera(v.daftarKamera || []);
   document.title = `Edit Data Villa ${v.nama} — GTG COMPUTER`;
   window.scrollTo(0, 0);
@@ -1423,11 +1550,10 @@ async function hapusVilla(id, tombol) {
     await api("hapus-villa", { villaId: id, konfirmasi });
     if (admin?.villaId === id) admin = null;
     await muatServer();
+    pesanDaftarVilla =
+      `Data villa <strong>${esc(v.nama)}</strong> dan seluruh riwayat hasil pengecekannya sudah terhapus.`;
     location.hash = "#/admin/villa";
     halamanAdminVilla();
-    const el = document.getElementById("vPesan");
-    if (el) el.innerHTML =
-      `Data villa <strong>${esc(v.nama)}</strong> dan seluruh riwayat hasil pengecekannya sudah terhapus.`;
   } catch (e) {
     if (pesan) pesan.textContent = "Gagal menghapus data villa: " + e.message;
   }
@@ -1509,14 +1635,14 @@ async function simpanVilla(idEdit, tombol) {
         (hasil.peringatan ? `<br><strong>${esc(hasil.peringatan)}</strong>` : "") +
         `<br><a href="#/admin">Lanjut isi hasil pengecekan &rarr;</a>`;
     } else {
-      halamanAdminVilla();
-      const el = document.getElementById("vPesan");
-      if (el) el.innerHTML =
-        `Data villa <strong>${esc(nama)}</strong> tersimpan di database.<br>` +
+      pesanDaftarVilla =
+        `Data villa <strong>${esc(nama)}</strong> tersimpan di database. ` +
         `Kode owner: <strong>${esc(hasil.kodeOwner)}</strong> — satu kode membuka semua villa ` +
         `dengan nama owner yang sama. Kirim ke owner lewat WhatsApp, jangan bagikan ke orang lain.` +
         (hasil.peringatan ? `<br><strong>${esc(hasil.peringatan)}</strong>` : "") +
         `<br><a href="#/admin">Lanjut isi hasil pengecekan pertama &rarr;</a>`;
+      location.hash = "#/admin/villa";
+      halamanAdminVilla();
     }
     window.scrollTo(0, 0);
   } catch (e) {
@@ -1532,7 +1658,7 @@ function halamanCara() {
       <li><strong>Dashboard</strong> menampilkan jadwal terdekat, villa sudah/belum dicek,
         villa bermasalah, dan keputusan owner yang masuk.</li>
       <li><strong>Input Laporan</strong> untuk mengisi hasil pengecekan tiap tanggal 16 dan 30/1.</li>
-      <li><strong>Data Villa</strong> untuk tambah/edit/hapus villa, kode akses owner,
+      <li><strong>Data Villa</strong> menampilkan daftar villa dulu (tampilan kartu/daftar/tabel bisa diganti); tombol + Tambah Villa untuk mendaftarkan villa baru, edit/hapus villa dan kode akses owner dari daftar itu,
         dan tombol kecil Pratinjau Owner.</li>
       <li><strong>Laporan</strong> berisi tab Semua Laporan, Per Tanggal (satu lembar
         ringkas A4 semua villa tanggal itu), dan Semua Villa.</li>
@@ -1622,6 +1748,7 @@ function arahkan() {
   else if (b[0] === "masuk") halamanMasuk();
   else if (b[0] === "admin") {
     if (peran !== "admin") halamanMasukAdmin();
+    else if (b[1] === "villa" && b[2] === "baru") halamanAdminVillaBaru();
     else if (b[1] === "villa" && b[2]) halamanAdminEditVilla(b[2]);
     else if (b[1] === "villa") halamanAdminVilla();
     else halamanAdmin();
