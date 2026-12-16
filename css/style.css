@@ -495,3 +495,14 @@ a.baris-villa-owner:hover { box-shadow: 0 10px 24px rgba(6,42,74,.10); }
 /* Laporan singkat per tanggal (owner banyak villa): baris klik ke detail */
 .baris-singkat-owner { border-left: 5px solid var(--teal); }
 .baris-singkat-owner.belum-dicek { border-left-color: var(--kuning); }
+
+/* Tanda anti-dobel laporan admin: status per villa pada tanggal terpilih */
+.status-laporan-tanggal { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tanda-laporan {
+  min-height: 44px; padding: 9px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--garis); background: #fff; font-weight: 700;
+  font-size: 14px; color: var(--teks-lembut); font-family: inherit;
+}
+.tanda-laporan.sudah { background: var(--kuning-muda); border-color: #f3d193; color: #b45309; }
+.tanda-laporan.belum { background: var(--teal-muda); border-color: #b7e6db; color: #067a68; }
+.tanda-dobel { margin: 14px 0; }

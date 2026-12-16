@@ -1039,6 +1039,7 @@ function mulaiAdmin() {
   admin = {
     tanggalISO: jadwalTerdekat()[0], villaId: villas[0]?.id || "",
     item: {}, // kunci item -> {status, catatan}
+    modeLaporan: "baru", // "baru" | "edit" (sudah ada laporan villa+tanggal)
     jam: "", teknisi: "Diyan Santoso", simpanHari: "", persen: "",
     rekomendasi: "", fokus: "", pesan: "",
   };
@@ -1051,10 +1052,16 @@ function daftarItemAdmin() {
     petunjukCatatan: "Catatan temuan, mis. gambar tidak tampil, buram saat malam, arah kamera berubah" }));
   return [...kameraItems, ...ITEM_SISTEM.map((i) => ({ kunci: i.kunci, nama: i.nama, petunjukCatatan: i.petunjukCatatan }))];
 }
+function laporanSudahAdaAdmin(villa, tanggalISO) {
+  return villa?.laporan.find((l) => l.tanggalISO === tanggalISO) || null;
+}
 function muatItemAdmin() {
-  // Bila laporan villa+tanggal sudah ada, muat untuk diedit; selain itu semua OK.
+  // Tanda anti-dobel: bila laporan villa+tanggal yang sama sudah ada,
+  // form masuk mode EDIT laporan itu (tidak bisa buat laporan dobel
+  // hari yang sama); selain itu mode laporan baru, semua item OK.
   const v = villaAdmin();
-  const lama = v?.laporan.find((l) => l.tanggalISO === admin.tanggalISO);
+  const lama = laporanSudahAdaAdmin(v, admin.tanggalISO);
+  admin.modeLaporan = lama ? "edit" : "baru";
   admin.item = {};
   for (const it of daftarItemAdmin()) {
     let status = "normal", catatan = "";
@@ -1088,6 +1095,9 @@ function halamanAdmin() {
   if (!admin) mulaiAdmin();
   const villas = semuaVilla();
   const r = ringkasanAdmin();
+  const villaDipilih = villaAdmin();
+  const laporanAda = laporanSudahAdaAdmin(villaDipilih, admin.tanggalISO);
+  const modeEdit = admin.modeLaporan === "edit" && !!laporanAda;
   const barisItem = daftarItemAdmin().map((it) => {
     const s = admin.item[it.kunci] || { status: "normal", catatan: "" };
     const tombol = ["normal", "perhatian", "offline"].map((st) =>
@@ -1118,17 +1128,30 @@ function halamanAdmin() {
       <h2>1. Tanggal Pengecekan di Villa (jadwal 16 dan 30/1)</h2>
       <div class="riwayat">${jadwalTerdekat().map((iso) =>
         `<button type="button" class="${admin.tanggalISO === iso ? "aktif" : ""}"
-          onclick="admin.tanggalISO='${iso}';muatItemAdmin();halamanAdmin()">${labelTanggal(iso)}</button>`).join("")}</div>
+          onclick="admin.tanggalISO='${iso}';muatItemAdmin();halamanAdmin()">${labelTanggal(iso)}${laporanSudahAdaAdmin(villaDipilih, iso) ? " &#10003; sudah ada laporan" : ""}</button>`).join("")}</div>
       <label>Tanggal pengecekan lain <input type="date" value="${admin.tanggalISO}"
         onchange="admin.tanggalISO=this.value;muatItemAdmin();halamanAdmin()"></label>
 
       <h2>2. Villa yang Dicek</h2>
       <label>Nama villa yang dipantau <select onchange="admin.villaId=this.value;muatItemAdmin();halamanAdmin()">
-        ${villas.map((v) => `<option value="${v.id}" ${v.id === admin.villaId ? "selected" : ""}>${esc(v.nama)} — ${esc(v.area)}</option>`).join("")}
+        ${villas.map((v) => `<option value="${v.id}" ${v.id === admin.villaId ? "selected" : ""}>${esc(v.nama)} — ${esc(v.area)}${laporanSudahAdaAdmin(v, admin.tanggalISO) ? " — \u2713 sudah ada laporan tanggal ini (edit)" : ""}</option>`).join("")}
       </select></label>
+      <p class="status-laporan-tanggal"><strong>Status laporan ${labelTanggal(admin.tanggalISO)}:</strong>
+        ${villas.map((v) => laporanSudahAdaAdmin(v, admin.tanggalISO)
+          ? `<button type="button" class="tanda-laporan sudah" onclick="admin.villaId='${v.id}';muatItemAdmin();halamanAdmin()">&#10003; ${esc(v.nama)} — sudah ada, edit</button>`
+          : `<button type="button" class="tanda-laporan belum" onclick="admin.villaId='${v.id}';muatItemAdmin();halamanAdmin()">${esc(v.nama)} — belum ada</button>`).join(" ")}</p>
+      ${modeEdit ? `<div class="peringatan perhatian tanda-dobel"><div class="ikon">!</div><div>
+        <h3>Sudah ada laporan — ${esc(villaDipilih.nama)}, ${labelTanggal(admin.tanggalISO)}</h3>
+        <p>Villa ini sudah dibuatkan laporan pada tanggal yang sama, jadi
+        <strong>laporan dobel hari yang sama tidak bisa dibuat</strong>.
+        Form di bawah ini <strong>mengedit laporan yang sudah ada</strong>;
+        simpan untuk memperbaruinya.</p></div></div>`
+      : `<div class="peringatan normal tanda-dobel"><div class="ikon">&#10003;</div><div>
+        <p>Belum ada laporan <strong>${esc(villaDipilih?.nama || "")}</strong> tanggal
+        <strong>${labelTanggal(admin.tanggalISO)}</strong> — form ini membuat laporan baru.</p></div></div>`}
       <p><a class="tombol" href="#/admin/villa/baru">+ Tambah Data Villa Baru (dibuat sekali)</a></p>
 
-      <h2>3. Hasil Pengecekan di Lokasi — pilih kondisi tiap item</h2>
+      <h2>3. Hasil Pengecekan di Lokasi${modeEdit ? " — Edit Laporan yang Sudah Ada" : ""} — pilih kondisi tiap item</h2>
       <p class="pengantar"><strong>OK — Normal</strong> berarti berfungsi baik.
         <strong>Perlu Perhatian</strong> berarti masih berfungsi, perlu dipantau atau
         ditindaklanjuti. <strong>Tidak OK — Bermasalah</strong> berarti tidak berfungsi
@@ -1157,10 +1180,11 @@ function halamanAdmin() {
         value="${esc(admin.fokus)}" oninput="admin.fokus=this.value"></label>
 
       <p class="aksi-baris">
-        <button class="tombol utama besar" type="button" onclick="simpanLaporanAdmin(this)">Simpan Hasil Pengecekan</button>
+        <button class="tombol utama besar" type="button" onclick="simpanLaporanAdmin(this)">${modeEdit ? "Simpan Perubahan Laporan" : "Simpan Hasil Pengecekan (Laporan Baru)"}</button>
       </p>
-      <p class="catatan-kecil">Sesudah tersimpan, lanjutkan villa berikutnya yang dicek
-        pada tanggal yang sama. Laporan ringkas semua villa tanggal itu tersusun otomatis.</p>
+      <p class="catatan-kecil">${modeEdit
+        ? "Satu villa satu tanggal hanya satu laporan: menyimpan di sini memperbarui laporan yang sudah ada, bukan membuat laporan dobel."
+        : "Sesudah tersimpan, lanjutkan villa berikutnya yang dicek pada tanggal yang sama. Laporan ringkas semua villa tanggal itu tersusun otomatis."}</p>
       <h2>5. Foto Bukti Pengecekan (villa asli, sesudah hasil cek tersimpan)</h2>
       <div class="grid-form">
         <label>Jenis foto bukti <select id="fotoKet">
@@ -1237,23 +1261,39 @@ async function simpanLaporanAdmin(tombol) {
   if (v.asli) {
     // Villa asli -> database lewat API server.
     try {
-      await api("simpan-laporan", { laporan: {
-        ...lap, kunjunganBerikutnyaISO: kunjunganBerikutnyaISO(lap.tanggalISO) } });
+      const hasilSimpan = await api("simpan-laporan", { laporan: {
+        ...lap, mode: admin.modeLaporan,
+        kunjunganBerikutnyaISO: kunjunganBerikutnyaISO(lap.tanggalISO) } });
       await muatServer();
-      admin.pesan = `Hasil pengecekan ${esc(v.nama)} tanggal ${esc(lap.tanggal)} tersimpan di database. ` +
+      admin.modeLaporan = "edit"; // laporan tanggal ini sekarang sudah ada
+      admin.pesan = `${hasilSimpan.mode === "edit" ? "Perubahan laporan" : "Hasil pengecekan"} ${esc(v.nama)} tanggal ${esc(lap.tanggal)} tersimpan di database. ` +
         `<a href="#/tanggal/${lap.tanggalISO}">Lihat laporan ringkas semua villa tanggal ini</a>, ` +
         `<a href="#/lihat-owner/${v.id}">pratinjau tampilan owner</a>, atau lanjutkan villa berikutnya di atas.`;
     } catch (e) {
       admin.pesan = "Gagal menyimpan hasil pengecekan ke database: " + esc(e.message);
+      if (/sudah ada laporan/i.test(e.message)) {
+        // Server menolak laporan dobel: muat laporan yang ada untuk diedit.
+        await muatServer().catch(() => {});
+        muatItemAdmin();
+      }
     }
   } else {
     const data = bacaAdmin();
     const i = data.laporan.findIndex((l) => l.villaId === v.id && l.tanggalISO === lap.tanggalISO);
-    if (i >= 0) data.laporan[i] = lap; else data.laporan.push(lap);
-    simpanAdmin(data);
-    admin.pesan = `Hasil pengecekan contoh ${esc(v.nama)} tanggal ${esc(lap.tanggal)} tersimpan di browser ini. ` +
+    const contohAda = i >= 0 || !!laporanSudahAdaAdmin(v, lap.tanggalISO);
+    if (admin.modeLaporan !== "edit" && contohAda) {
+      // Anti-dobel data contoh: jangan buat laporan kedua hari yang sama.
+      admin.pesan = `Sudah ada laporan ${esc(v.nama)} tanggal ${esc(lap.tanggal)}. ` +
+        "Laporan dobel hari yang sama tidak bisa dibuat; form ini sekarang mengedit laporan yang sudah ada.";
+      muatItemAdmin();
+    } else {
+      if (i >= 0) data.laporan[i] = lap; else data.laporan.push(lap);
+      simpanAdmin(data);
+      admin.modeLaporan = "edit";
+      admin.pesan = `${contohAda ? "Perubahan laporan contoh" : "Hasil pengecekan contoh"} ${esc(v.nama)} tanggal ${esc(lap.tanggal)} tersimpan di browser ini. ` +
       `<a href="#/tanggal/${lap.tanggalISO}">Lihat laporan ringkas semua villa tanggal ini</a>, ` +
-      `<a href="#/lihat-owner/${v.id}">pratinjau tampilan owner</a>, atau lanjutkan villa berikutnya di atas.`;
+        `<a href="#/lihat-owner/${v.id}">pratinjau tampilan owner</a>, atau lanjutkan villa berikutnya di atas.`;
+    }
   }
   halamanAdmin();
   window.scrollTo(0, 0);

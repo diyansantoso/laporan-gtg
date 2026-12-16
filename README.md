@@ -19,6 +19,10 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
    rekaman, lama rekaman tersimpan, pantau CCTV dari HP owner, kondisi alat
    perekam) pilih **OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah**
    + catatan temuan → **Simpan Hasil Pengecekan**. Ulangi untuk villa berikutnya tanggal yang sama.
+   **Anti-dobel:** satu villa satu tanggal hanya satu laporan. Villa yang
+   sudah ada laporan pada tanggal terpilih diberi tanda ✓ di form dan
+   formnya langsung mode **edit laporan yang sudah ada** (tombol Simpan
+   Perubahan Laporan); server menolak membuat laporan dobel hari yang sama.
 3. **Laporan ringkas per tanggal** tersusun otomatis: satu lembar A4 berisi
    semua villa yang dicek tanggal itu, temuan penting, rekomendasi perbaikan,
    keputusan owner, kesimpulan, tanda tangan. Print A4 / Unduh PDF hanya

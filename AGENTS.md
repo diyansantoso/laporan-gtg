@@ -42,6 +42,11 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
   ditandai di laporan yang sama), klik villa untuk detailnya,
   sesudahnya daftar semua villa owner lalu riwayat pengecekan;
   pratinjau admin memakai tampilan yang sama persis.
+  Anti-dobel laporan: satu villa satu tanggal hanya satu laporan.
+  Form Input Laporan memberi tanda villa yang sudah ada laporan
+  pada tanggal terpilih dan langsung mode edit laporan itu;
+  server menolak membuat laporan baru villa+tanggal yang sama
+  (mode edit wajib untuk memperbarui laporan yang ada).
   Halaman Data Villa admin menampilkan daftar villa dulu (cari +
   tampilan kartu/daftar/tabel bisa diganti, pilihan tersimpan);
   form tambah villa dibuka lewat tombol + Tambah Villa

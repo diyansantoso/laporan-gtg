@@ -646,6 +646,25 @@ module.exports = async (req, res) => {
       const kunjungan = /^\d{4}-\d{2}-\d{2}$/.test(lap.kunjunganBerikutnyaISO || "")
         ? lap.kunjunganBerikutnyaISO : null;
 
+      // Anti-dobel satu villa satu tanggal: laporan yang sudah ada
+      // hanya boleh DIEDIT (mode "edit" dari form yang memuat laporan
+      // itu). Membuat laporan baru pada tanggal yang sama ditolak,
+      // jadi tidak pernah ada dua laporan villa yang sama hari yang sama.
+      const [cekAda] = await rest(
+        `laporan_cek?select=id&villa_id=eq.${encodeURIComponent(lap.villaId)}` +
+        `&tanggal=eq.${encodeURIComponent(lap.tanggalISO)}`);
+      if (cekAda && lap.mode !== "edit") {
+        return kirim(res, 409, { ok: false,
+          pesan: `Sudah ada laporan villa ini tanggal ${labelTanggal(lap.tanggalISO)}. ` +
+            "Laporan dobel hari yang sama tidak bisa dibuat; " +
+            "muat ulang form Input Laporan lalu edit laporan yang sudah ada." });
+      }
+      if (!cekAda && lap.mode === "edit") {
+        return kirim(res, 409, { ok: false,
+          pesan: `Laporan villa ini tanggal ${labelTanggal(lap.tanggalISO)} ` +
+            "yang mau diedit tidak ditemukan. Muat ulang form Input Laporan." });
+      }
+
       const [cek] = await rest("laporan_cek?on_conflict=villa_id,tanggal", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=representation" },
@@ -705,7 +724,7 @@ module.exports = async (req, res) => {
           }))),
         });
       }
-      return kirim(res, 200, { ok: true, cekId: cek.id });
+      return kirim(res, 200, { ok: true, cekId: cek.id, mode: cekAda ? "edit" : "baru" });
     }
 
     /* --- Admin: unggah foto bukti ke bucket privat --- */
