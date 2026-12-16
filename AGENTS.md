@@ -31,6 +31,10 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
   masukkan kode owner, tanpa laporan sama sekali. Satu kode owner
   membuka semua villa dengan nama owner yang sama (tulis nama owner
   yang sama pada tiap villanya), dan hanya villa milik owner itu.
+  Menu admin cukup 5: Dashboard, Input Laporan, Data Villa, Laporan
+  (tab Semua Laporan / Per Tanggal / Semua Villa), Keluar. Pratinjau
+  tampilan owner bukan menu utama, hanya tombol kecil sesudah laporan
+  tersimpan dan di Data Villa. Menu tamu hanya Chat WhatsApp.
   localStorage hanya untuk mencoba alur data contoh.
 - Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,

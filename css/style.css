@@ -133,6 +133,16 @@ a { color: var(--navy-2); }
   background: #fff; font-weight: 700; color: var(--teks-lembut); cursor: pointer; font-size: 14px;
 }
 .riwayat button.aktif { background: var(--navy); color: #fff; border-color: var(--navy); }
+/* Tab menu Laporan admin: Semua Laporan / Per Tanggal / Semua Villa */
+.tab-laporan { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.tab-laporan a {
+  min-height: 48px; padding: 11px 18px; border-radius: 999px; border: 1px solid var(--garis);
+  background: #fff; font-weight: 700; color: var(--teks-lembut); text-decoration: none;
+  display: inline-flex; align-items: center;
+}
+.tab-laporan a.aktif { background: var(--navy); color: #fff; border-color: var(--navy); }
+/* Tombol pratinjau owner: kecil, kontekstual, bukan menu utama */
+.tombol.kecil { min-height: 44px; padding: 8px 14px; font-size: 14px; }
 .lembar {
   background: #fff; border: 1px solid var(--garis); border-radius: 20px; overflow: hidden;
   box-shadow: 0 14px 36px rgba(6, 42, 74, .10);

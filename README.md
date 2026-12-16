@@ -38,10 +38,14 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
      Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →
      foto bukti asli (tanpa foto, bagian ini disembunyikan) → kesimpulan.
      Istilah teknis kabel/DVR tidak tampil ke owner.
-   - Admin: Dashboard Kerja (jadwal terdekat, sudah/belum dicek, villa
-     bermasalah, keputusan owner masuk), Input Laporan, Data Villa,
-     Laporan per Tanggal, Lihat sebagai Owner (pratinjau tampilan owner),
-     Keluar. Tombol keputusan hanya untuk owner; admin melihat hasilnya.
+   - Admin cukup 5 menu: Dashboard (jadwal terdekat, sudah/belum dicek,
+     villa bermasalah, keputusan owner masuk), Input Laporan, Data Villa,
+     Laporan (tab Semua Laporan / Per Tanggal / Semua Villa), Keluar.
+     Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
+     laporan tersimpan dan di Data Villa. Tombol keputusan hanya untuk
+     owner; admin melihat hasilnya.
+   - Tamu: menu hanya Chat WhatsApp; halaman awal sudah form kode owner,
+     tanpa tautan /admin.
 
 ## Keadaan data (jujur)
 - Tanpa login halaman awal hanya menampilkan layar kode owner; tidak ada
