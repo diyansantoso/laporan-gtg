@@ -2,18 +2,32 @@
    CETAK A4 — hanya lembar laporan yang dicetak.
    Tombol Print dan Unduh PDF memakai tampilan ini;
    Unduh PDF = pilih "Save as PDF" di jendela cetak.
+
+   Header/footer bawaan browser (tanggal, jam, judul halaman,
+   alamat situs, nomor halaman) TIDAK ikut tercetak:
+   margin @page dibuat 0 sehingga browser tidak punya ruang
+   untuk menulisnya di tepi kertas. Jarak aman isi laporan
+   dipindah menjadi padding lembar (10mm atas-bawah,
+   13mm kiri-kanan) dan diulang di tiap halaman dengan
+   box-decoration-break: clone.
+   Bila browser tertentu masih menampilkannya, matikan opsi
+   "Header dan footer" / "Headers and footers" di jendela cetak.
    ============================================================ */
 @page {
   size: A4;
-  margin: 10mm 13mm;
+  margin: 0;
 }
-body { background: #fff; }
+html, body { margin: 0; padding: 0; background: #fff; }
 .no-print, .kepala, .kaki, .aksi-atas, .riwayat, .drawer, .drawer-latar {
   display: none !important;
 }
-.isi { max-width: none; padding: 0; }
+.isi { max-width: none; margin: 0; padding: 0; }
 .lembar {
   border: 0; border-radius: 0; box-shadow: none; overflow: visible;
+  box-sizing: border-box; width: 100%;
+  padding: 10mm 13mm;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .lembar-kepala {
   -webkit-print-color-adjust: exact; print-color-adjust: exact;

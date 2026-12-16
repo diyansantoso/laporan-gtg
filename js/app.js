@@ -72,10 +72,19 @@ function mulaiProses(kunci, tombol, teksProses) {
   };
 }
 // Print A4 / Unduh PDF: satu klik saja, tombol mati sebentar.
+// Judul dokumen dibersihkan dari judul lembar laporan (tanpa alamat
+// situs/tanggal jam) supaya nama file PDF rapi; header/footer tepi
+// kertas dimatikan lewat @page margin: 0 di css/print.css.
 function cetakLaporan(tombol) {
   const selesai = mulaiProses("cetak", tombol, "Membuka cetak…");
   if (!selesai) return;
-  try { window.print(); } finally { setTimeout(selesai, 800); }
+  const judulAsli = document.title;
+  const judulLembar = document.querySelector(".lembar h1")?.textContent.trim();
+  if (judulLembar) document.title = judulLembar + " — GTG COMPUTER";
+  try { window.print(); }
+  finally {
+    setTimeout(() => { document.title = judulAsli; selesai(); }, 800);
+  }
 }
 async function muatServer() {
   try {
@@ -331,6 +340,10 @@ function halamanTanggal(iso) {
       <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
       <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
     </div>
+        <p class="catatan-kecil no-print">Hasil cetak/PDF hanya lembar laporan di bawah ini,
+      tanpa tanggal, jam, judul, dan alamat situs dari browser. Bila browser masih
+      menampilkannya di tepi kertas, matikan opsi &ldquo;Header dan footer&rdquo;
+      (&ldquo;Headers and footers&rdquo;) di jendela cetak.</p>
     <article class="lembar">
       <div class="lembar-kepala">
         <div class="usaha">${KONTAK.namaUsaha}</div>
@@ -396,6 +409,10 @@ function halamanDetail(idVilla, kunci) {
       <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
     </div>
     <div class="riwayat no-print"><span>Riwayat pengecekan villa ini:</span>${tombolRiwayat}</div>
+        <p class="catatan-kecil no-print">Hasil cetak/PDF hanya lembar laporan di bawah ini,
+      tanpa tanggal, jam, judul, dan alamat situs dari browser. Bila browser masih
+      menampilkannya di tepi kertas, matikan opsi &ldquo;Header dan footer&rdquo;
+      (&ldquo;Headers and footers&rdquo;) di jendela cetak.</p>
     <article class="lembar">
       <div class="lembar-kepala">
         <div class="usaha">${KONTAK.namaUsaha}</div>
@@ -1157,7 +1174,11 @@ function halamanCara() {
       <li><strong>Arti kondisi:</strong> Normal = berfungsi baik. Perlu Perhatian = masih
         berfungsi, perlu dipantau atau ditindaklanjuti. Ada Masalah = tidak berfungsi dan perlu perbaikan.</li>
       <li><strong>Riwayat pengecekan</strong> di atas detail untuk membuka hasil kunjungan tanggal sebelumnya.</li>
-      <li><strong>Print A4 / Unduh PDF</strong> untuk mencetak atau menyimpan laporan (pilih &ldquo;Save as PDF&rdquo;).</li>
+      <li><strong>Print A4 / Unduh PDF</strong> untuk mencetak atau menyimpan laporan
+        (pilih &ldquo;Save as PDF&rdquo;). Hasilnya hanya lembar laporan, tanpa tanggal,
+        jam, judul, dan alamat situs dari browser. Bila browser masih menampilkannya
+        di tepi kertas, matikan opsi &ldquo;Header dan footer&rdquo;
+        (&ldquo;Headers and footers&rdquo;) di jendela cetak.</li>
     </ol>
     <p>Ada pertanyaan soal hasil pengecekan? Chat WhatsApp <a href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">${KONTAK.whatsappTampil}</a>.</p>
     <p><a class="tombol utama" href="#/">&larr; Beranda</a></p></section>`;

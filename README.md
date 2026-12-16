@@ -21,7 +21,10 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
    + catatan temuan → **Simpan Hasil Pengecekan**. Ulangi untuk villa berikutnya tanggal yang sama.
 3. **Laporan ringkas per tanggal** tersusun otomatis: satu lembar A4 berisi
    semua villa yang dicek tanggal itu, temuan penting, rekomendasi perbaikan,
-   keputusan owner, kesimpulan, tanda tangan. Print A4 / Unduh PDF.
+   keputusan owner, kesimpulan, tanda tangan. Print A4 / Unduh PDF hanya
+   lembar laporan: header/footer browser (tanggal, jam, judul, alamat situs)
+   dimatikan lewat `@page { margin: 0 }` + padding lembar; bila browser masih
+   menampilkannya, matikan opsi "Header dan footer" di jendela cetak.
 4. **Owner** membuka beranda: laporan terbaru terakhir paling atas,
    section villa bermasalah/sedang dibahas, lalu semua villa.
    Klik villa = detail persis mockup laporan CCTV villa

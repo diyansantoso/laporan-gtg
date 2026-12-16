@@ -33,7 +33,8 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,
   input 16px, safe-area, hormati prefers-reduced-motion.
 - Detail laporan harus tetap bisa Print A4 dan Unduh PDF (css/print.css);
-  yang tercetak hanya lembar laporan.
+  yang tercetak hanya lembar laporan, tanpa header/footer browser
+  (tanggal, jam, judul, alamat situs): @page margin 0 + padding lembar.
 - Mockup acuan detail: navy gelap, teal, kuning perhatian; jangan ubah
   layout detail tanpa mockup baru yang disetujui Diyan.
 - Secret tidak masuk kode/repo. Laporan owner asli bersifat pribadi:
@@ -42,5 +43,6 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
 ## Verifikasi sebelum selesai
 - Buka halaman Semua Villa, klik tiap villa, ganti riwayat tanggal.
 - Cek tampilan HP 375/390/430px dan desktop; drawer tidak bocor.
-- Print preview A4: hanya lembar laporan, warna status terbaca.
+- Print preview A4: hanya lembar laporan tanpa header/footer browser,
+  warna status terbaca, jarak tepi kertas tetap aman.
 - Jangan klaim live sebelum domain benar-benar menjawab.
