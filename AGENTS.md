@@ -70,7 +70,18 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   cakupan lokasi (owner hanya lokasi miliknya; yang belum dicek
   tanggal itu ditandai di tabel yang sama). Tombol "Laporan Ringkas
   A4 — Unduh PDF" di beranda owner; owner Print A4/Unduh PDF
-  sendiri, hanya lembar itu yang tercetak bersih.
+  sendiri, hanya lembar itu yang tercetak bersih. Tautan laporan
+  yang dibuka tamu (#/a4/<iso>, #/tanggal/<iso>, detail, bermasalah)
+  diingat dan sesudah kode owner benar owner langsung dibawa ke
+  tautan itu, bukan beranda. Rekomendasi tampil selalu sesuai
+  status lewat rekomendasiTampil() (termasuk laporan lama):
+  bermasalah/perlu perhatian + rekomendasi kosong/"ok" = tindak
+  lanjut otomatis dari temuan kamera, tidak pernah "Tidak ada
+  perbaikan"; normal + "ok/oke/normal/aman"/kosong = kalimat
+  standar Dipantau saja. Cetak ringkas css/print.css: 4 kartu
+  angka sejajar, kop/tabel rapat, badge utuh, target 5-6 lokasi
+  1 halaman A4; kalimat "klik" di lembar hanya tampil di layar,
+  di PDF diganti ajakan membuka tautan laporan.
   Anti-dobel laporan: satu lokasi satu tanggal hanya satu laporan.
   Form Input Laporan memberi tanda lokasi yang sudah ada laporan
   pada tanggal terpilih dan langsung mode edit laporan itu;

@@ -38,6 +38,13 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
    lembar laporan: header/footer browser (tanggal, jam, judul, alamat situs)
    dimatikan lewat `@page { margin: 0 }` + padding lembar; bila browser masih
    menampilkannya, matikan opsi "Header dan footer" di jendela cetak.
+   Cetak ringkas: 4 kartu angka sejajar, kop/tabel/rekomendasi rapat,
+   badge status tidak terpotong; sampai 5-6 lokasi targetnya 1 halaman A4.
+   Rekomendasi selalu sesuai status (termasuk laporan lama): lokasi
+   bermasalah/perlu perhatian yang rekomendasinya kosong atau hanya "ok"
+   otomatis ditulis tindak lanjutnya dari temuan kamera; lokasi normal
+   "ok/oke/normal/aman" otomatis jadi "Tidak ada perbaikan. Lanjutkan
+   pengecekan rutin pada jadwal berikutnya." label Dipantau saja.
 4. **Tampilan terpisah per peran:**
    - Halaman awal (`laporan.gtg.my.id`) sebelum masuk: **hanya layar
      masukkan kode owner**, tanpa laporan sama sekali. Satu kode owner
@@ -59,7 +66,10 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      **Laporan Ringkas A4 — Unduh PDF** membuka lembar ukuran kertas
      A4 yang sama persis dengan laporan ringkas admin per tanggal,
      hanya berisi semua lokasi owner itu dalam satu tanggal; owner bisa
-     Print A4 / Unduh PDF sendiri dengan bersih.
+     Print A4 / Unduh PDF sendiri dengan bersih. Owner yang membuka
+     tautan laporan (mis. `#/a4/<tanggal>` dari WhatsApp) sebelum masuk
+     berhenti di layar kode owner, lalu sesudah kode benar langsung
+     dibawa ke laporan tautan itu, bukan ke beranda.
    - Admin cukup 5 menu: Dashboard (jadwal terdekat, sudah/belum dicek,
      lokasi bermasalah, keputusan owner masuk), Input Laporan, Data Lokasi,
      Laporan (tab Semua Laporan / Per Tanggal / Semua Lokasi / Kamera Bermasalah), Keluar.

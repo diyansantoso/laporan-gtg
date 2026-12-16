@@ -16,6 +16,9 @@ const KUNCI_ADMIN = "laporanGtgAdminV1";
 
 /* ---------- Sesi login + data server ---------- */
 let sesi = null;          // {peran: "admin"|"owner", nama, villaId, ownerKey}
+let tautanSesudahMasuk = ""; // tautan laporan yang dibuka tamu (mis. #/a4/<iso>):
+                             // sesudah kode owner benar, owner langsung
+                             // dibawa ke tautan itu, bukan ke beranda.
 let villaServer = [];     // lokasi asli dari database (setelah login)
 let statusServer = null;  // {database, adminSiap}
 async function api(aksi, body) {
@@ -277,6 +280,61 @@ function temuan(lap) {
   }
   return t;
 }
+/* Rekomendasi yang tampil ke owner selalu disesuaikan dengan status
+   lokasi, termasuk laporan lama yang sudah tersimpan:
+   - Lokasi bermasalah/perlu perhatian TIDAK PERNAH tampil
+     "Tidak ada perbaikan" atau "ok"; bila rekomendasi kosong/generik,
+     tindak lanjutnya dibuat otomatis dari temuan kameranya.
+   - Lokasi normal dengan isian "ok / oke / normal / aman" (atau
+     kosong) tampil kalimat standar "Tidak ada perbaikan..." dengan
+     label "Dipantau saja", bukan kata "ok" mentah.
+   Rekomendasi khusus yang ditulis teknisi tetap dipakai apa adanya. */
+const REKOMENDASI_STANDAR_NORMAL =
+  "Tidak ada perbaikan. Lanjutkan pengecekan rutin pada jadwal berikutnya.";
+function rekomendasiGenerik(teks) {
+  const t = String(teks || "").trim().toLowerCase()
+    .replace(/[.!]+$/g, "").replace(/\s+/g, " ");
+  return !t || ["ok", "oke", "normal", "aman", "baik", "tidak ada",
+    "tidak ada perbaikan", "tidak ada masalah", "nihil", "-"].includes(t) ||
+    t.startsWith("tidak ada perbaikan") ||
+    t.startsWith("tidak ada rekomendasi perbaikan");
+}
+function gabungNama(nama) {
+  if (nama.length <= 1) return nama[0] || "";
+  return nama.slice(0, -1).join(", ") + " dan " + nama[nama.length - 1];
+}
+function rekomendasiOtomatis(lap) {
+  const kameraMasalah = lap.kamera.filter((k) => k.status !== "normal");
+  const sistemMasalah = ITEM_SISTEM.filter((i) => lap[i.kunci]?.status !== "normal" && lap[i.kunci]);
+  const bagian = [];
+  const offline = kameraMasalah.filter((k) => k.status === "offline");
+  const perhatian = kameraMasalah.filter((k) => k.status === "perhatian");
+  if (offline.length)
+    bagian.push(`Tindak lanjuti ${gabungNama(offline.map((k) => k.lokasi))} yang tidak tampil/bermasalah: periksa kamera, kabel, dan konektornya agar gambar tampil lagi, lalu cek ulang gambar dan rekamannya.`);
+  if (perhatian.length)
+    bagian.push(`Tindak lanjuti ${gabungNama(perhatian.map((k) => k.lokasi))} yang perlu perhatian, lalu cek ulang gambar dan rekamannya.`);
+  if (sistemMasalah.length)
+    bagian.push(`Tindak lanjuti ${gabungNama(sistemMasalah.map((i) => i.nama.toLowerCase()))} yang perlu perhatian, lalu cek ulang hasilnya.`);
+  return bagian.join(" ") ||
+    "Tindak lanjuti temuan pada laporan ini, lalu cek ulang hasilnya.";
+}
+function rekomendasiTampil(lap) {
+  const st = statusKeseluruhan(lap);
+  const khusus = (lap.rekomendasi || [])
+    .filter((r) => r && !rekomendasiGenerik(r.teks));
+  if (st === "normal") {
+    if (!khusus.length)
+      return [{ teks: REKOMENDASI_STANDAR_NORMAL, kapan: "Dipantau saja", kelas: "normal" }];
+    return khusus.map((r) => ({ ...r, kelas: r.kelas || "normal" }));
+  }
+  if (!khusus.length)
+    return [{ teks: rekomendasiOtomatis(lap), kapan: "Kunjungan berikutnya", kelas: st }];
+  return khusus.map((r) => ({
+    ...r,
+    kapan: labelKapan(r.kapan) === "Dipantau saja" ? "Kunjungan berikutnya" : r.kapan,
+    kelas: r.kelas && r.kelas !== "normal" ? r.kelas : st,
+  }));
+}
 
 /* ---------- Filter Kamera Bermasalah (owner + admin) ----------
    Daftar khusus kamera yang perlu ditindaklanjuti pada satu tanggal:
@@ -293,10 +351,11 @@ function daftarKameraBermasalah(villas, iso) {
       || a.kamera.lokasi.localeCompare(b.kamera.lokasi, "id"));
 }
 function tindakLanjutKamera(lap, kamera) {
-  const cocok = (lap.rekomendasi || []).filter((r) =>
+  const semua = rekomendasiTampil(lap);
+  const cocok = semua.filter((r) =>
     kamera.lokasi.toLowerCase().split(/\s+/).some((kata) =>
       kata.length > 3 && r.teks.toLowerCase().includes(kata)));
-  const daftar = cocok.length ? cocok : (lap.rekomendasi || []);
+  const daftar = cocok.length ? cocok : semua;
   if (daftar.length)
     return daftar.map((r) => `${r.teks} (${labelKapan(r.kapan)})`).join(" ");
   return kamera.status === "offline"
@@ -364,7 +423,7 @@ function lembarKameraBermasalah(villas, iso, opsi = {}) {
           Semua kamera yang diperiksa normal.</p>`}
         <h2>Kesimpulan Tindak Lanjut</h2>
         <p>${rows.length
-          ? `${rows.length} kamera di ${lokasiBermasalah.length} lokasi (${lokasiBermasalah.map(esc).join(", ")}) perlu ditindaklanjuti. Kamera yang tidak tampil didahulukan, lalu kamera yang perlu perhatian dicek/dipantau pada kunjungan berikutnya. Detail tiap lokasi bisa dibuka dari kolom Detail.`
+          ? `${rows.length} kamera di ${lokasiBermasalah.length} lokasi (${lokasiBermasalah.map(esc).join(", ")}) perlu ditindaklanjuti. Kamera yang tidak tampil didahulukan, lalu kamera yang perlu perhatian dicek/dipantau pada kunjungan berikutnya.`
           : `Tidak ada kamera yang perlu ditindaklanjuti pada tanggal ini. Lanjutkan pengecekan rutin berikutnya.`}</p>
         <div class="ttd">
           <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div><div class="nilai">Diyan Santoso</div></div>
@@ -384,6 +443,8 @@ function halamanTamu() {
     <p class="pengantar">Masukkan kode owner dari GTG COMPUTER.
       <strong>Satu kode membuka semua lokasi CCTV milik Anda</strong> (villa, rumah, toko, kantor, atau lokasi lain):
       kondisi kamera, hasil rekaman, pantauan dari HP, dan tindak lanjutnya.</p>
+    ${tautanSesudahMasuk ? `<p class="pengantar"><strong>Anda membuka tautan laporan.</strong>
+      Sesudah kode owner benar, Anda langsung dibawa ke laporan itu.</p>` : ""}
     <label>Kode owner
       <input id="kodeMasuk" type="password" autocomplete="current-password"
         placeholder="Kode owner dari GTG COMPUTER"
@@ -532,18 +593,19 @@ function lembarRingkasTanggal(villas, iso, opsi = {}) {
   }).join("");
 
   const rekomendasi = isiT.flatMap(({ villa, lap }) =>
-    lap.rekomendasi.map((r) => `<li><span class="titik">&bull;</span>
+    rekomendasiTampil(lap).map((r) => `<li><span class="titik">&bull;</span>
       <span class="teks"><strong>${esc(villa.nama)}:</strong> ${esc(r.teks)}</span>
       <span class="pil ${r.kelas}">${esc(labelKapan(r.kapan))}</span></li>`)).join("");
 
-  return `<article class="lembar">
+  return `<article class="lembar lembar-ringkas">
       <div class="lembar-kepala">
         <div class="usaha">${KONTAK.namaUsaha}</div>
         <div class="kontak">${KONTAK.tagline} &nbsp;&bull;&nbsp; WA: ${KONTAK.whatsappTampil}</div>
         <h1>Laporan Ringkas Pengecekan CCTV — ${labelTanggal(iso)}</h1>
         <p class="sub">Ringkasan hasil pengecekan ${mode === "admin"
           ? "semua lokasi"
-          : `semua lokasi Anda${namaOwner ? ` (${esc(namaOwner)})` : ""}`} pada tanggal ini. Klik nama lokasi untuk melihat detailnya.</p>
+          : `semua lokasi Anda${namaOwner ? ` (${esc(namaOwner)})` : ""}`} pada tanggal ini.
+          <span class="no-print">Klik nama lokasi untuk melihat detailnya.</span><span class="hanya-cetak">Detail tiap lokasi dan foto bukti bisa dilihat melalui tautan laporan dari GTG COMPUTER.</span></p>
         ${labelContoh()}
       </div>
       <div class="lembar-isi">
@@ -562,7 +624,7 @@ function lembarRingkasTanggal(villas, iso, opsi = {}) {
         <p>Keputusan owner atas rekomendasi: &#9744; Setuju ditindaklanjuti &nbsp; &#9744; Ditunda</p>
         <h2>3. Kesimpulan Hasil Pengecekan</h2>
         <p>${masalah.length
-          ? `${masalah.length} dari ${isiT.length} lokasi perlu ditindaklanjuti: ${masalah.map((x) => esc(x.villa.nama)).join(", ")}. Lokasi lainnya normal, kamera tampil dan rekaman berjalan. Detail tiap lokasi bisa diklik pada tabel di atas.`
+          ? `${masalah.length} dari ${isiT.length} lokasi perlu ditindaklanjuti: ${masalah.map((x) => esc(x.villa.nama)).join(", ")}. Lokasi lainnya normal, kamera tampil dan rekaman berjalan.`
           : `Semua ${isiT.length} lokasi normal: kamera tampil, rekaman berjalan, dan pantauan dari HP tidak ada masalah.`}${belumDicek.length
           ? ` ${belumDicek.length} lokasi belum dicek tanggal ini: ${belumDicek.map((v) => esc(v.nama)).join(", ")}.` : ""}</p>
         <div class="ttd">
@@ -1164,7 +1226,7 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
   const barisKamera = lap.kamera.map((k, i) => `<tr><td class="no">${i + 1}</td>
     <td class="lokasi">${esc(k.lokasi)}</td><td>${pilStatus(k.status)}</td>
     <td class="ket">${esc(k.keterangan)}</td></tr>`).join("");
-  const rekomendasi = lap.rekomendasi.map((r) => `<li><span class="titik">&bull;</span>
+  const rekomendasi = rekomendasiTampil(lap).map((r) => `<li><span class="titik">&bull;</span>
     <span class="teks">${esc(r.teks)}</span><span class="pil ${r.kelas}">${esc(labelKapan(r.kapan))}</span></li>`).join("");
   const kotakSistem = (judul, kunci, s, extra = "") => `<div class="kotak"><div class="label">${judul}</div>
     <div class="nilai">${esc(nilaiSistemTampil(kunci, s))}</div>
@@ -1475,7 +1537,8 @@ function halamanAdmin() {
       </div>
       <label>Rekomendasi perbaikan / tindak lanjut (satu baris satu rekomendasi)
         <textarea rows="3" placeholder="Contoh: Ganti kabel/konektor kamera gudang agar gambar tampil lagi. Perkiraan biaya ditulis setelah survey."
-          oninput="admin.rekomendasi=this.value">${esc(admin.rekomendasi)}</textarea></label>
+          oninput="admin.rekomendasi=this.value">${esc(admin.rekomendasi)}</textarea>
+        <small>Boleh dikosongkan: lokasi bermasalah otomatis ditulis tindak lanjutnya dari temuan kamera, lokasi normal otomatis "Tidak ada perbaikan — Dipantau saja". Jangan isi hanya "ok".</small></label>
       <label>Fokus pengecekan berikutnya <input type="text"
         placeholder="Contoh: kamera gudang + kolam. Barang dibawa: konektor dan kabel cadangan."
         value="${esc(admin.fokus)}" oninput="admin.fokus=this.value"></label>
@@ -1551,8 +1614,10 @@ async function simpanLaporanAdmin(tombol) {
     fokusBerikutnya: admin.fokus || "Pengecekan rutin semua kamera, rekaman, dan pantauan dari HP.",
     kesimpulan: "",
   };
-  if (!lap.rekomendasi.length)
-    lap.rekomendasi = [{ teks: "Tidak ada perbaikan. Lanjutkan pengecekan rutin pada jadwal berikutnya.", kapan: "Dipantau saja", kelas: "normal" }];
+  // Simpan rekomendasi yang sudah disesuaikan status: kosong/"ok" di
+  // lokasi bermasalah jadi tindak lanjut otomatis dari temuan, di
+  // lokasi normal jadi kalimat standar "Dipantau saja".
+  lap.rekomendasi = rekomendasiTampil(lap);
   const st = statusKeseluruhan(lap), t = temuan(lap), h = hitung(lap);
   lap.ringkasan = st === "normal"
     ? "Semua kamera tampil jelas dan ikut terekam. Rekaman bisa diputar ulang dan CCTV bisa dipantau dari HP owner."
@@ -2267,7 +2332,12 @@ async function masuk(tombol, modeAdmin) {
       await api(modeAdmin ? "masuk-admin" : "masuk", { kode });
       await muatServer();
       if (modeAdmin) { location.href = "/admin"; return; }
-      location.hash = "#/";
+      // Kembali ke tautan laporan yang tadi dibuka (mis. #/a4/<iso>
+      // dari WhatsApp); hash-nya memang masih itu, jadi cukup arahkan
+      // ulang sesudah sesi owner ada. Tanpa tautan khusus: beranda.
+      const tujuan = tautanSesudahMasuk;
+      tautanSesudahMasuk = "";
+      location.hash = tujuan || "#/";
       arahkan();
     } catch (e) { pesan.textContent = e.message; }
   } finally { selesai(); }
@@ -2298,7 +2368,14 @@ function arahkan() {
     // dan detail tidak ditampilkan sama sekali sebelum masuk.
     if (b[0] === "admin" || b[0] === "dashboard" || b[0] === "lihat-owner")
       halamanMasukAdmin();
-    else halamanTamu();
+    else {
+      // Ingat tautan laporan owner yang dibuka (A4/tanggal/detail/
+      // bermasalah/riwayat) supaya sesudah login owner langsung
+      // sampai ke laporan itu, tidak terlempar ke beranda.
+      if (["a4", "tanggal", "bermasalah", "villa", "riwayat", "cara"].includes(b[0]))
+        tautanSesudahMasuk = location.hash;
+      halamanTamu();
+    }
     tutupMenu();
     return;
   }
