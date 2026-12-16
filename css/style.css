@@ -359,3 +359,29 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
   .owner-hero { padding: 26px 20px; }
   .owner-hero .aksi-baris .tombol { flex: 1; justify-content: center; }
 }
+
+/* ---------- Beranda semua laporan + /admin ---------- */
+.hero-aksi { margin-top: 18px; }
+.hero-aksi .tombol:not(.teal) { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.35); }
+.ringkas-atas { grid-template-columns: repeat(5, 1fr); }
+.daftar-tanggal { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 26px; }
+.kartu-tanggal {
+  background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px;
+  padding: 16px 18px; text-decoration: none; color: var(--teks); display: grid; gap: 3px;
+  min-height: 48px;
+}
+.kartu-tanggal:hover { box-shadow: 0 10px 24px rgba(6,42,74,.10); }
+.kartu-tanggal strong { color: var(--navy); font-size: 18px; }
+.kartu-tanggal span { color: var(--teks-lembut); font-size: 14px; }
+.kartu-tanggal .buka { color: var(--teal); font-weight: 800; margin-top: 6px; }
+.filter-status { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.filter-status .pilih.aktif[data-filter=""] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.bungkus-kartu[hidden] { display: none; }
+.bungkus-kartu .kartu-villa { height: 100%; }
+.label-admin { background: var(--navy); color: #fff; }
+.layar-admin { border-top: 6px solid var(--navy); }
+@media (max-width: 760px) {
+  .ringkas-atas { grid-template-columns: repeat(2, 1fr); }
+  .hero-aksi .tombol { flex: 1; justify-content: center; }
+  .filter-status .pilih { flex: 1 1 42%; }
+}

@@ -305,8 +305,10 @@ module.exports = async (req, res) => {
     }
     const body = await bacaBody(req);
 
-    /* --- Login admin (kode env) / owner (kode per villa) --- */
-    if (aksi === "masuk") {
+    /* --- Login admin (kode env) / owner (kode per villa) ---
+       aksi "masuk-admin" khusus halaman /admin: hanya kode admin yang
+       diterima, kode owner ditolak supaya /admin hanya untuk Diyan. */
+    if (aksi === "masuk" || aksi === "masuk-admin") {
       const kode = String(body.kode || "").trim();
       if (!kode) return kirim(res, 400, { ok: false, pesan: "Kode akses laporan wajib diisi." });
       if (!bolehLogin(ip)) {
@@ -323,6 +325,11 @@ module.exports = async (req, res) => {
         pastikanBucketFoto().catch(() => {}); // siapkan bucket privat
         return kirim(res, 200, { ok: true, peran: "admin" },
           { "Set-Cookie": buatCookieSesi({ peran: "admin", nama: "Admin GTG" }) });
+      }
+      if (aksi === "masuk-admin") {
+        catatGagalLogin(ip);
+        return kirim(res, 403, { ok: false,
+          pesan: "Halaman /admin hanya untuk admin GTG. Kode owner tidak bisa masuk dari sini." });
       }
       // Kode owner: cocokkan dengan tiap villa aktif.
       const villas = await rest("laporan_villa?select=id,nama&aktif=eq.true");
