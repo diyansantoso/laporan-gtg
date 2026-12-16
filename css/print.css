@@ -1,0 +1,29 @@
+/* ============================================================
+   CETAK A4 — hanya lembar laporan yang dicetak.
+   Tombol Print dan Unduh PDF memakai tampilan ini;
+   Unduh PDF = pilih "Save as PDF" di jendela cetak.
+   ============================================================ */
+@page {
+  size: A4;
+  margin: 10mm 13mm;
+}
+body { background: #fff; }
+.no-print, .kepala, .kaki, .aksi-atas, .riwayat, .drawer, .drawer-latar {
+  display: none !important;
+}
+.isi { max-width: none; padding: 0; }
+.lembar {
+  border: 0; border-radius: 0; box-shadow: none; overflow: visible;
+}
+.lembar-kepala {
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  border-radius: 10px; padding: 18px 22px 16px;
+}
+.lembar-isi { padding: 16px 2px 0; }
+.lembar-isi h2 { font-size: 16px; margin: 18px 0 9px; break-after: avoid; }
+.kotak, .angka-kartu, .peringatan, .foto { break-inside: avoid; }
+.tabel-kamera tr { break-inside: avoid; }
+.pil, .label-contoh, .peringatan .ikon, .bar i {
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+a { color: inherit; text-decoration: none; }

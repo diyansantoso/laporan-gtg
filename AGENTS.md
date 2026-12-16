@@ -1,0 +1,35 @@
+# AGENTS.md — Laporan CCTV Villa (laporan.gtg.my.id)
+
+Aturan kerja proyek ini untuk agen coding (Hermes/Muse/dll).
+
+## Tujuan
+Website report pengecekan CCTV villa untuk owner GTG COMPUTER.
+Pengecekan tiap dua minggu; owner membuka laporan terbaru dan riwayat sebelumnya.
+
+## Aturan isi
+- Bahasa sehari-hari untuk owner, tanpa singkatan teknis.
+- Status hanya: Normal / Perlu Perhatian / Offline.
+- Detail teknis (IP, password, model alat) TIDAK tampil di laporan owner.
+- Jangan mengarang data villa, harga, atau temuan. Data contoh wajib berlabel
+  "CONTOH DATA — BUKAN PELANGGAN ASLI" sampai diganti data asli.
+- Perkiraan biaya hanya ditulis setelah survey.
+- Kontak tampil: WA 085738127969. Jangan ubah tanpa persetujuan Diyan.
+
+## Aturan kode
+- Kode terstruktur dan terbaca manusia; Diyan harus bisa update sendiri.
+- Isi laporan hanya di `js/data.js`. Tampilan di `css/`, logika di `js/app.js`.
+- Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
+- Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,
+  input 16px, safe-area, hormati prefers-reduced-motion.
+- Detail laporan harus tetap bisa Print A4 dan Unduh PDF (css/print.css);
+  yang tercetak hanya lembar laporan.
+- Mockup acuan detail: navy gelap, teal, kuning perhatian; jangan ubah
+  layout detail tanpa mockup baru yang disetujui Diyan.
+- Secret tidak masuk kode/repo. Laporan owner asli bersifat pribadi:
+  sebelum data asli tayang, pasang akses terbatas dan tetap noindex.
+
+## Verifikasi sebelum selesai
+- Buka halaman Semua Villa, klik tiap villa, ganti riwayat tanggal.
+- Cek tampilan HP 375/390/430px dan desktop; drawer tidak bocor.
+- Print preview A4: hanya lembar laporan, warna status terbaca.
+- Jangan klaim live sebelum domain benar-benar menjawab.
