@@ -8,7 +8,11 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
 1. **Data villa dibuat sekali** (Admin → Data Villa Baru): nama, area, owner,
    kategori kamera (CCTV Analog/DVR, IP Camera Pro PoE/NVR, Smart IP Camera
    Wi-Fi MicroSD/Cloud), jumlah kamera, nama kamera otomatis Cam 1, Cam 2,
-   dst. (bisa diganti nama lokasi).
+   dst. (bisa diganti nama lokasi). Admin bisa **Edit Villa** kapan saja
+   (nama, area, owner, kategori, jumlah, nama kamera) — kode owner dan
+   riwayat laporan tidak berubah — dan **Hapus Villa** permanen dengan
+   konfirmasi ketik `DELETE` atau nama villa persis (riwayat + foto villa
+   itu ikut terhapus, villa lain aman).
 2. **Admin Input** tiap tanggal 16 dan 30/1: pilih tanggal → pilih villa →
    tiap item template (kamera, rekaman, penyimpanan, lihat dari HP,
    alat perekam) pilih **OK / Perlu Perhatian / Tidak OK** + catatan →
@@ -47,7 +51,7 @@ js/data.js                  data contoh + template item cek
 js/app.js                   logika: beranda, per tanggal, detail,
                             semua villa, admin input, data villa, masuk
 api/laporan.js              API server Vercel: login admin/owner,
-                            simpan villa/laporan/foto, keputusan owner
+                            tambah/edit/hapus villa, simpan laporan/foto, keputusan owner
 supabase/laporan-cctv.sql   SQL tabel laporan_* (dijalankan Diyan)
 supabase/laporan-kategori-kamera.sql  SQL aditif kategori+jumlah kamera
 docs/DATABASE.md            panduan database + akses terbatas

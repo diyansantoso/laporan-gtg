@@ -286,3 +286,14 @@ figure.foto { margin: 0; }
 .kategori-pilih:has(input:checked) { border-color: var(--teal); background: var(--teal-muda); }
 .sistem-cctv { margin-top: 12px; }
 @media (max-width: 760px) { .kategori-grid { grid-template-columns: 1fr; } }
+
+/* ---------- Edit / hapus villa (admin) ---------- */
+.tombol.bahaya { background: var(--merah); color: #fff; border-color: var(--merah); }
+.zona-bahaya { border-color: #f3c2c2; margin-top: 18px; }
+.zona-bahaya h2 { color: var(--merah); }
+.peringatan.offline label { display: grid; gap: 6px; font-weight: 700; color: var(--navy); margin-top: 12px; }
+.peringatan.offline input {
+  min-height: 52px; font-size: 16px; padding: 11px 14px; width: 100%;
+  border: 1px solid var(--garis); border-radius: 12px; background: #fff; color: var(--teks);
+  font-family: inherit;
+}

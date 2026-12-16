@@ -42,13 +42,20 @@ seperti tabel `bot_*`. Tidak mengganggu tabel GTG COMPUTER yang ada.
    tersimpan dan form memberi peringatan untuk menjalankan SQL itu. Kode login owner villa itu langsung tampil;
    kirim ke owner lewat WhatsApp. Kode bisa ditampilkan lagi kapan saja
    dari daftar villa ("Kode Owner Villa Ini"). Jangan bagikan ke orang lain.
-3. **Laporan**: Admin Input → tanggal 16 / 30-1 → villa asli → OK /
+3. **Edit/hapus villa**: daftar Villa Terdaftar → **Edit Villa** untuk
+   mengubah nama, area, owner, kategori, jumlah, dan nama kamera (kode
+   owner tetap, riwayat laporan tidak hilang; kamera yang dihilangkan
+   dinonaktifkan, bukan dihapus dari riwayat lama). **Hapus Villa**
+   permanen wajib konfirmasi ketik `DELETE` atau nama villa persis;
+   sesudah konfirmasi data villa, seluruh riwayat, dan foto buktinya
+   terhapus, villa lain + kode owner-nya tidak terpengaruh.
+4. **Laporan**: Admin Input → tanggal 16 / 30-1 → villa asli → OK /
    Perlu Perhatian / Tidak OK per item → Simpan Laporan (masuk database).
    Foto bukti diunggah dari form yang sama sesudah laporan tersimpan;
    bucket privat `laporan-foto` dibuat otomatis server.
-4. **Owner**: buka laporan.gtg.my.id → Masuk → isi kode owner villanya.
+5. **Owner**: buka laporan.gtg.my.id → Masuk → isi kode owner villanya.
    Owner hanya melihat villa miliknya, bisa Print A4 / Unduh PDF dan
    memilih keputusan Setuju / Ditunda di detail laporan.
-5. Catatan keamanan: kode owner diturunkan dari rahasia server. Bila
+6. Catatan keamanan: kode owner diturunkan dari rahasia server. Bila
    service_role Supabase diganti, semua kode owner + sesi lama tidak
    berlaku dan kode baru harus dikirim ulang ke owner.

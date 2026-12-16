@@ -365,6 +365,128 @@ module.exports = async (req, res) => {
         ...(peringatan ? { peringatan } : {}) });
     }
 
+    /* --- Admin: edit/update data villa (kode owner + riwayat tetap) --- */
+    if (aksi === "edit-villa") {
+      if (!wajibAdmin()) return;
+      const villaId = String(body.villaId || "");
+      const nama = String(body.nama || "").trim();
+      const KATEGORI_SAH = ["analog", "ip-poe", "smart-wifi"];
+      const kategoriKamera = String(body.kategoriKamera || "").trim();
+      const jumlahKamera = Math.floor(Number(body.jumlahKamera) || 0);
+      const daftarKamera = (body.daftarKamera || [])
+        .map((s, i) => String(s).trim() || `Cam ${i + 1}`);
+      if (!villaId || !nama || !KATEGORI_SAH.includes(kategoriKamera)
+          || jumlahKamera < 1 || jumlahKamera > 64
+          || daftarKamera.length !== jumlahKamera) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Nama villa, kategori kamera, dan jumlah kamera (1-64) wajib benar." });
+      }
+      if (new Set(daftarKamera.map((n) => n.toLowerCase())).size !== daftarKamera.length) {
+        return kirim(res, 400, { ok: false, pesan: "Nama kamera tidak boleh sama." });
+      }
+      const [ada] = await rest(
+        `laporan_villa?select=id&id=eq.${encodeURIComponent(villaId)}`);
+      if (!ada) return kirim(res, 404, { ok: false, pesan: "Villa tidak ditemukan." });
+
+      const barisVilla = {
+        nama, area: String(body.area || "Bali").trim(),
+        owner_nama: String(body.owner || "").trim(), aktif: true,
+      };
+      let peringatan = "";
+      try {
+        await rest(`laporan_villa?id=eq.${encodeURIComponent(villaId)}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ ...barisVilla,
+            kategori_kamera: kategoriKamera, jumlah_kamera: jumlahKamera }),
+        });
+      } catch (e) {
+        if (!/kategori_kamera|jumlah_kamera|column|schema cache/i.test(e.message)) throw e;
+        await rest(`laporan_villa?id=eq.${encodeURIComponent(villaId)}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify(barisVilla),
+        });
+        peringatan = "Data villa terupdate, tetapi kategori/jumlah kamera belum " +
+          "masuk database. Jalankan SQL supabase/laporan-kategori-kamera.sql " +
+          "di Supabase GTG, lalu edit villa ini sekali lagi.";
+      }
+
+      // Daftar kamera diselaraskan tanpa menghapus baris lama:
+      // kamera yang dihilangkan dinonaktifkan (aktif=false), yang
+      // ditambah lagi diaktifkan kembali. Riwayat laporan lama tidak
+      // tersentuh karena nama kamera tersimpan di laporan_item.
+      const kameraLama = await rest(
+        `laporan_kamera?select=*&villa_id=eq.${encodeURIComponent(villaId)}`);
+      const petaLama = new Map(kameraLama.map((k) => [k.lokasi.toLowerCase(), k]));
+      const diinginkan = new Set(daftarKamera.map((n) => n.toLowerCase()));
+      for (let i = 0; i < daftarKamera.length; i++) {
+        const lama = petaLama.get(daftarKamera[i].toLowerCase());
+        if (lama) {
+          await rest(`laporan_kamera?id=eq.${lama.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ lokasi: daftarKamera[i], urutan: i, aktif: true }),
+          });
+        } else {
+          await rest("laporan_kamera", {
+            method: "POST",
+            body: JSON.stringify({ villa_id: villaId, lokasi: daftarKamera[i],
+              urutan: i, aktif: true }),
+          });
+        }
+      }
+      for (const lama of kameraLama) {
+        if (!diinginkan.has(lama.lokasi.toLowerCase()) && lama.aktif) {
+          await rest(`laporan_kamera?id=eq.${lama.id}`, {
+            method: "PATCH", body: JSON.stringify({ aktif: false }),
+          });
+        }
+      }
+      // Kode owner diturunkan dari id villa, jadi tidak berubah.
+      return kirim(res, 200, { ok: true, villaId,
+        kodeOwner: kodeOwnerUntuk(villaId),
+        ...(peringatan ? { peringatan } : {}) });
+    }
+
+    /* --- Admin: hapus/delete villa permanen (wajib konfirmasi) --- */
+    if (aksi === "hapus-villa") {
+      if (!wajibAdmin()) return;
+      const villaId = String(body.villaId || "");
+      const konfirmasi = String(body.konfirmasi || "").trim();
+      const [villa] = await rest(
+        `laporan_villa?select=id,nama&id=eq.${encodeURIComponent(villaId)}`);
+      if (!villa) return kirim(res, 404, { ok: false, pesan: "Villa tidak ditemukan." });
+      // Konfirmasi wajib: ketik DELETE atau nama villa persis.
+      if (konfirmasi !== "DELETE" && konfirmasi !== villa.nama) {
+        return kirim(res, 400, { ok: false,
+          pesan: `Konfirmasi tidak cocok. Ketik DELETE atau nama villa persis: ${villa.nama}` });
+      }
+      // Hapus foto bukti villa ini dari bucket privat dulu.
+      const cek = await rest(
+        `laporan_cek?select=id&villa_id=eq.${encodeURIComponent(villaId)}`);
+      if (cek.length) {
+        const foto = await rest(
+          `laporan_foto?select=storage_path&cek_id=in.(${cek.map((c) => c.id).join(",")})`);
+        if (foto.length) {
+          await supabase(`/storage/v1/object/${BUCKET_FOTO}`, {
+            method: "DELETE",
+            body: JSON.stringify({ prefixes: foto.map((f) => f.storage_path) }),
+          }).catch(() => {}); // baris database tetap dihapus walau storage gagal
+        }
+      }
+      // Hapus villa ini saja (filter id); kamera, laporan/riwayat,
+      // item, rekomendasi, dan baris foto ikut terhapus cascade.
+      // Villa lain + kode owner-nya tidak tersentuh.
+      const terhapus = await rest(
+        `laporan_villa?id=eq.${encodeURIComponent(villaId)}`, {
+          method: "DELETE", headers: { Prefer: "return=representation" },
+        });
+      if (!terhapus.length) {
+        return kirim(res, 404, { ok: false, pesan: "Villa tidak ditemukan." });
+      }
+      return kirim(res, 200, { ok: true, villaId, nama: villa.nama });
+    }
+
     /* --- Admin: tampilkan kode owner satu villa --- */
     if (aksi === "kode-owner") {
       if (!wajibAdmin()) return;
