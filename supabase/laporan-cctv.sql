@@ -24,6 +24,16 @@ create table if not exists public.laporan_villa (
   dibuat_pada timestamptz not null default now()
 );
 
+-- Kategori + jumlah kamera (aditif, aman dijalankan ulang).
+-- analog = CCTV Analog/DVR, ip-poe = IP Camera Pro PoE/NVR,
+-- smart-wifi = Smart IP Camera Wi-Fi MicroSD/Cloud.
+alter table public.laporan_villa
+  add column if not exists kategori_kamera text
+    check (kategori_kamera in ('analog','ip-poe','smart-wifi'));
+alter table public.laporan_villa
+  add column if not exists jumlah_kamera int
+    check (jumlah_kamera between 1 and 64);
+
 -- Daftar kamera tiap villa: dibuat sekali, dipakai tiap laporan.
 create table if not exists public.laporan_kamera (
   id         uuid primary key default gen_random_uuid(),

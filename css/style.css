@@ -272,3 +272,17 @@ a { color: var(--navy-2); }
 figure.foto { margin: 0; }
 .hanya-cetak { display: none; }
 @media print { .hanya-cetak { display: block; } }
+
+/* ---------- Kategori kamera + sistem CCTV ---------- */
+.kategori-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+.kategori-pilih {
+  display: flex !important; gap: 10px; align-items: flex-start; cursor: pointer;
+  border: 2px solid var(--garis); border-radius: 14px; padding: 14px; margin-bottom: 0 !important;
+  background: #fbfdff;
+}
+.kategori-pilih input { width: 22px !important; min-height: 22px !important; flex: 0 0 auto; margin-top: 2px; }
+.kategori-pilih strong { color: var(--navy); }
+.kategori-pilih small { display: block; color: var(--teks-lembut); font-weight: 400; margin-top: 4px; line-height: 1.45; }
+.kategori-pilih:has(input:checked) { border-color: var(--teal); background: var(--teal-muda); }
+.sistem-cctv { margin-top: 12px; }
+@media (max-width: 760px) { .kategori-grid { grid-template-columns: 1fr; } }

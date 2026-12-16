@@ -181,6 +181,9 @@ async function ambilData(sesi) {
 
   return villas.map((v) => ({
     id: v.id, nama: v.nama, area: v.area, owner: v.owner_nama, asli: true,
+    kategoriKamera: v.kategori_kamera || "",
+    jumlahKamera: v.jumlah_kamera ||
+      kamera.filter((k) => k.villa_id === v.id).length,
     daftarKamera: kamera.filter((k) => k.villa_id === v.id).map((k) => k.lokasi),
     laporan: cek.filter((c) => c.villa_id === v.id).map((c) => {
       const items = item.filter((i) => i.cek_id === c.id);
@@ -311,20 +314,46 @@ module.exports = async (req, res) => {
     if (aksi === "simpan-villa") {
       if (!wajibAdmin()) return;
       const nama = String(body.nama || "").trim();
+      const KATEGORI_SAH = ["analog", "ip-poe", "smart-wifi"];
+      const kategoriKamera = String(body.kategoriKamera || "").trim();
+      const jumlahKamera = Math.floor(Number(body.jumlahKamera) || 0);
       const daftarKamera = (body.daftarKamera || [])
-        .map((s) => String(s).trim()).filter(Boolean);
-      if (!nama || !daftarKamera.length) {
+        .map((s, i) => String(s).trim() || `Cam ${i + 1}`);
+      if (!nama || !KATEGORI_SAH.includes(kategoriKamera)
+          || jumlahKamera < 1 || jumlahKamera > 64
+          || daftarKamera.length !== jumlahKamera) {
         return kirim(res, 400, { ok: false,
-          pesan: "Nama villa dan minimal satu kamera wajib diisi." });
+          pesan: "Nama villa, kategori kamera, dan jumlah kamera (1-64) wajib benar." });
       }
-      const [villa] = await rest("laporan_villa", {
-        method: "POST",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify({
-          nama, area: String(body.area || "Bali").trim(),
-          owner_nama: String(body.owner || "").trim(), aktif: true,
-        }),
-      });
+      if (new Set(daftarKamera.map((n) => n.toLowerCase())).size !== daftarKamera.length) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Nama kamera tidak boleh sama." });
+      }
+      const barisVilla = {
+        nama, area: String(body.area || "Bali").trim(),
+        owner_nama: String(body.owner || "").trim(), aktif: true,
+      };
+      let villa, peringatan = "";
+      try {
+        [villa] = await rest("laporan_villa", {
+          method: "POST",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ ...barisVilla,
+            kategori_kamera: kategoriKamera, jumlah_kamera: jumlahKamera }),
+        });
+      } catch (e) {
+        // SQL aditif kategori/jumlah belum dijalankan: villa tetap
+        // tersimpan, kategori menyusul setelah SQL dijalankan.
+        if (!/kategori_kamera|jumlah_kamera|column|schema cache/i.test(e.message)) throw e;
+        [villa] = await rest("laporan_villa", {
+          method: "POST",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify(barisVilla),
+        });
+        peringatan = "Villa tersimpan, tetapi kategori/jumlah kamera belum " +
+          "masuk database. Jalankan SQL supabase/laporan-kategori-kamera.sql " +
+          "di Supabase GTG, lalu buat ulang/edit data villa ini.";
+      }
       await rest("laporan_kamera", {
         method: "POST",
         body: JSON.stringify(daftarKamera.map((lokasi, i) => ({
@@ -332,7 +361,8 @@ module.exports = async (req, res) => {
         }))),
       });
       return kirim(res, 200, { ok: true, villaId: villa.id,
-        kodeOwner: kodeOwnerUntuk(villa.id) });
+        kodeOwner: kodeOwnerUntuk(villa.id),
+        ...(peringatan ? { peringatan } : {}) });
     }
 
     /* --- Admin: tampilkan kode owner satu villa --- */

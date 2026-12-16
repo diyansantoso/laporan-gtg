@@ -6,7 +6,9 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
 
 ## Alur sistem
 1. **Data villa dibuat sekali** (Admin → Data Villa Baru): nama, area, owner,
-   daftar kamera.
+   kategori kamera (CCTV Analog/DVR, IP Camera Pro PoE/NVR, Smart IP Camera
+   Wi-Fi MicroSD/Cloud), jumlah kamera, nama kamera otomatis Cam 1, Cam 2,
+   dst. (bisa diganti nama lokasi).
 2. **Admin Input** tiap tanggal 16 dan 30/1: pilih tanggal → pilih villa →
    tiap item template (kamera, rekaman, penyimpanan, lihat dari HP,
    alat perekam) pilih **OK / Perlu Perhatian / Tidak OK** + catatan →
@@ -47,6 +49,7 @@ js/app.js                   logika: beranda, per tanggal, detail,
 api/laporan.js              API server Vercel: login admin/owner,
                             simpan villa/laporan/foto, keputusan owner
 supabase/laporan-cctv.sql   SQL tabel laporan_* (dijalankan Diyan)
+supabase/laporan-kategori-kamera.sql  SQL aditif kategori+jumlah kamera
 docs/DATABASE.md            panduan database + akses terbatas
 docs/DEPLOY.md              langkah deploy + domain laporan.gtg.my.id
 AGENTS.md                   aturan kerja proyek ini

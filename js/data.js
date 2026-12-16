@@ -20,6 +20,25 @@ const LABEL_STATUS = {
 };
 const LABEL_OK = { normal: "OK", perhatian: "Perlu Perhatian", offline: "Tidak OK" };
 
+// Pilihan kategori kamera saat data villa dibuat (sekali).
+// kabel/perekam/target ditampilkan sebagai keterangan pilihan di form admin;
+// ringkas yang tampil ringkas ke owner.
+const KATEGORI_KAMERA = [
+  { nilai: "analog", nama: "CCTV Analog",
+    kabel: "Kabel Koaksial + Kabel Power", perekam: "DVR (wajib)",
+    target: "Ruko, rumah, sistem lama", ringkas: "CCTV Analog \u00b7 DVR" },
+  { nilai: "ip-poe", nama: "IP Camera Pro (PoE)",
+    kabel: "1 Kabel LAN (data + listrik)", perekam: "NVR (wajib)",
+    target: "Kantor, gudang, pabrik, skala besar", ringkas: "IP Camera Pro (PoE) \u00b7 NVR" },
+  { nilai: "smart-wifi", nama: "Smart IP Camera",
+    kabel: "Tanpa kabel data (Wi-Fi) + kabel adaptor / baterai",
+    perekam: "MicroSD / Cloud (opsional ke NVR)",
+    target: "Rumah tangga, kos-kosan, toko kecil", ringkas: "Smart IP Camera \u00b7 MicroSD / Cloud" },
+];
+function kategoriKamera(nilai) {
+  return KATEGORI_KAMERA.find((k) => k.nilai === nilai) || null;
+}
+
 // Item template selain kamera, dicek di setiap villa.
 const ITEM_SISTEM = [
   { kunci: "rekaman", nama: "Rekaman bisa diputar ulang" },
@@ -34,7 +53,7 @@ function sistem(status, nilai, keterangan) { return { status, nilai, keterangan 
 // laporan: tanggalISO dipakai pengelompokan per tanggal.
 const VILLA_CONTOH = [
   {
-    id: "villa-contoh-a", nama: "Villa Contoh A", area: "Canggu, Bali (contoh)", owner: "Owner contoh",
+    id: "villa-contoh-a", nama: "Villa Contoh A", area: "Canggu, Bali (contoh)", owner: "Owner contoh", kategoriKamera: "analog", jumlahKamera: 8,
     laporan: [
       {
         tanggalISO: "2026-12-16", tanggal: "16 Des 2026", jam: "10.00–11.00 WITA",
@@ -100,7 +119,7 @@ const VILLA_CONTOH = [
     ],
   },
   {
-    id: "villa-contoh-b", nama: "Villa Contoh B", area: "Denpasar, Bali (contoh)", owner: "Owner contoh",
+    id: "villa-contoh-b", nama: "Villa Contoh B", area: "Denpasar, Bali (contoh)", owner: "Owner contoh", kategoriKamera: "smart-wifi", jumlahKamera: 6,
     laporan: [
       {
         tanggalISO: "2026-12-16", tanggal: "16 Des 2026", jam: "13.00–13.40 WITA",
@@ -133,7 +152,7 @@ const VILLA_CONTOH = [
     ],
   },
   {
-    id: "villa-contoh-c", nama: "Villa Contoh C", area: "Badung, Bali (contoh)", owner: "Owner contoh",
+    id: "villa-contoh-c", nama: "Villa Contoh C", area: "Badung, Bali (contoh)", owner: "Owner contoh", kategoriKamera: "ip-poe", jumlahKamera: 8,
     laporan: [
       {
         tanggalISO: "2026-12-16", tanggal: "16 Des 2026", jam: "09.00–10.00 WITA",

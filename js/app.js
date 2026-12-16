@@ -101,7 +101,7 @@ function semuaVilla() {
   for (const v of VILLA_CONTOH) peta.set(v.id, JSON.parse(JSON.stringify(v)));
   for (const v of admin.villa) {
     if (!peta.has(v.id)) peta.set(v.id, { ...v, laporan: [] });
-    else Object.assign(peta.get(v.id), { nama: v.nama, area: v.area, owner: v.owner, daftarKamera: v.daftarKamera });
+    else Object.assign(peta.get(v.id), { nama: v.nama, area: v.area, owner: v.owner, daftarKamera: v.daftarKamera, kategoriKamera: v.kategoriKamera, jumlahKamera: v.jumlahKamera });
   }
   for (const lap of admin.laporan) {
     const v = peta.get(lap.villaId);
@@ -150,6 +150,10 @@ function temuan(lap) {
 }
 
 /* ---------- Beranda owner ---------- */
+function labelSistem(villa) {
+  const k = kategoriKamera(villa.kategoriKamera);
+  return k ? k.ringkas : "";
+}
 function kartuVilla(villa, lap) {
   const h = hitung(lap), st = statusKeseluruhan(lap);
   return `<a class="kartu-villa" href="#/villa/${villa.id}/${lap.tanggalISO}">
@@ -158,7 +162,8 @@ function kartuVilla(villa, lap) {
     <div class="baris-status"><span class="pil normal">${h.normal} Normal</span>
       ${h.perhatian ? `<span class="pil perhatian">${h.perhatian} Perlu Perhatian</span>` : ""}
       ${h.offline ? `<span class="pil offline">${h.offline} Offline</span>` : ""}</div>
-    <div class="meta"><span>Total kamera: <strong>${h.total}</strong></span>
+    <div class="meta">${labelSistem(villa) ? `<span>Sistem: <strong>${esc(labelSistem(villa))}</strong></span>` : ""}
+      <span>Total kamera: <strong>${h.total}</strong></span>
       <span>Cek terakhir: <strong>${esc(lap.tanggal)}</strong></span>
       <span>Kunjungan berikutnya: <strong>${esc(lap.kunjunganBerikutnya)}</strong></span></div>
     <div class="buka">Lihat detail laporan &rarr;</div></a>`;
@@ -239,7 +244,7 @@ function halamanTanggal(iso) {
   const baris = isiT.map(({ villa, lap }) => {
     const h = hitung(lap), t = temuan(lap);
     return `<tr class="baris-klik" onclick="location.hash='#/villa/${villa.id}/${iso}'">
-      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}</div></td>
+      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div></td>
       <td>${pilStatus(statusKeseluruhan(lap))}</td>
       <td>${h.normal}/${h.total} normal${h.perhatian ? `, ${h.perhatian} perhatian` : ""}${h.offline ? `, ${h.offline} offline` : ""}</td>
       <td class="ket">${t.length ? esc(t.join(" · ")) : "Tidak ada temuan."}</td>
@@ -337,6 +342,11 @@ function halamanDetail(idVilla, kunci) {
           <div class="kotak"><div class="label">Teknisi</div><div class="nilai">${esc(lap.teknisi)}</div><div class="keterangan">${KONTAK.namaUsaha}</div></div>
           <div class="kotak"><div class="label">Berikutnya</div><div class="nilai">${esc(lap.kunjunganBerikutnya)}</div><div class="keterangan">Jadwal 16 / 30-1</div></div>
         </div>
+        ${kategoriKamera(villa.kategoriKamera) ? `<div class="kotak sistem-cctv">
+          <div class="label">Sistem CCTV</div>
+          <div class="nilai">${esc(kategoriKamera(villa.kategoriKamera).nama)} &mdash; ${villa.jumlahKamera || h.total} kamera</div>
+          <div class="keterangan">${esc(kategoriKamera(villa.kategoriKamera).kabel)} &bull; Alat perekam: ${esc(kategoriKamera(villa.kategoriKamera).perekam)}</div>
+        </div>` : ""}
         <div class="peringatan ${st}"><div class="ikon">${ikonStatus(st)}</div>
           <div><h3>${LABEL_STATUS[st]}</h3><p>${esc(lap.ringkasan)}</p></div></div>
         <div class="grid-4">
@@ -695,8 +705,20 @@ function halamanAdminVilla() {
       <label>Nama villa <input id="vNama" type="text" placeholder="Villa Contoh D"></label>
       <label>Area <input id="vArea" type="text" placeholder="Canggu, Bali"></label>
       <label>Owner / perwakilan <input id="vOwner" type="text" placeholder="Nama owner"></label>
-      <label>Daftar kamera (satu baris satu lokasi)
-        <textarea id="vKamera" rows="8" placeholder="Gerbang depan&#10;Parkir&#10;Kolam renang&#10;Dapur"></textarea></label>
+      <h2>Kategori Kamera</h2>
+      <div class="kategori-grid" role="radiogroup" aria-label="Kategori kamera">
+        ${KATEGORI_KAMERA.map((k, i) => `<label class="kategori-pilih">
+          <input type="radio" name="vKategori" value="${k.nilai}" ${i === 0 ? "checked" : ""}>
+          <span><strong>${esc(k.nama)}</strong>
+          <small>Kabel: ${esc(k.kabel)}<br>Alat perekam: ${esc(k.perekam)}<br>Cocok untuk: ${esc(k.target)}</small></span>
+        </label>`).join("")}
+      </div>
+      <label>Jumlah kamera
+        <input id="vJumlah" type="number" min="1" max="64" step="1" value="8"
+          oninput="gambarNamaKamera()"></label>
+      <p class="pengantar">Nama kamera terisi otomatis <strong>Cam 1, Cam 2, dan seterusnya</strong>.
+        Ganti dengan nama lokasi bila tahu, misalnya Gerbang depan atau Kolam renang.</p>
+      <div id="vNamaKamera" class="grid-form"></div>
       <p class="aksi-baris"><button class="tombol utama besar" type="button" onclick="simpanVillaBaru()">Simpan Data Villa</button>
       <a class="tombol" href="#/admin">&larr; Admin Input</a></p>
       <p id="vPesan" class="catatan-kecil"></p>
@@ -704,13 +726,31 @@ function halamanAdminVilla() {
     <h2 class="judul-bagian">Villa Terdaftar</h2>
     <section class="daftar-villa">${semuaVilla().map((v) => `<div class="kartu-villa">
       <h3>${esc(v.nama)}${v.asli ? "" : " (contoh)"}</h3><div class="area">${esc(v.area)}</div>
-      <div class="meta"><span>${(v.daftarKamera || []).length} kamera: ${esc((v.daftarKamera || []).join(", "))}</span>
+      <div class="meta">${labelSistem(v) ? `<span>Sistem: ${esc(labelSistem(v))}</span>` : ""}
+      <span>${v.jumlahKamera || (v.daftarKamera || []).length} kamera: ${esc((v.daftarKamera || []).join(", "))}</span>
       <span>${v.laporan.length} laporan</span></div>
       ${v.asli ? `<p class="aksi-baris"><button class="tombol" type="button"
         onclick="tampilKodeOwner('${v.id}')">Kode Owner Villa Ini</button></p>
         <p class="catatan-kecil" id="kode-${v.id}"></p>` : ""}
       </div>`).join("")}</section>`;
+  gambarNamaKamera();
   document.title = "Data Villa — GTG COMPUTER";
+}
+// Gambar kolom nama kamera Cam 1..N sesuai jumlah; nama yang sudah
+// diganti (bukan pola Cam N) dipertahankan saat jumlah diubah.
+function gambarNamaKamera() {
+  const wadah = document.getElementById("vNamaKamera");
+  const jumlahEl = document.getElementById("vJumlah");
+  if (!wadah || !jumlahEl) return;
+  const lama = [...wadah.querySelectorAll(".vNamaCam")].map((el) => el.value);
+  let jumlah = Math.floor(Number(jumlahEl.value) || 0);
+  jumlah = Math.min(64, Math.max(0, jumlah));
+  wadah.innerHTML = Array.from({ length: jumlah }, (_, i) => {
+    const nilai = lama[i] && lama[i].trim() ? lama[i] : `Cam ${i + 1}`;
+    return `<label>Kamera ${i + 1}
+      <input class="vNamaCam" type="text" value="${esc(nilai)}"
+        placeholder="Cam ${i + 1}"></label>`;
+  }).join("");
 }
 async function tampilKodeOwner(villaId) {
   const el = document.getElementById("kode-" + villaId);
@@ -724,11 +764,18 @@ async function tampilKodeOwner(villaId) {
 }
 async function simpanVillaBaru() {
   const nama = document.getElementById("vNama").value.trim();
-  const daftarKamera = document.getElementById("vKamera").value
-    .split("\n").map((s) => s.trim()).filter(Boolean);
+  const kategori = document.querySelector('input[name="vKategori"]:checked')?.value || "";
+  const jumlahKamera = Math.floor(Number(document.getElementById("vJumlah").value) || 0);
+  const daftarKamera = [...document.querySelectorAll(".vNamaCam")]
+    .map((el, i) => el.value.trim() || `Cam ${i + 1}`);
   const pesan = document.getElementById("vPesan");
-  if (!nama || !daftarKamera.length) {
-    pesan.textContent = "Nama villa dan minimal satu kamera wajib diisi.";
+  if (!nama || !kategoriKamera(kategori) || jumlahKamera < 1 || jumlahKamera > 64
+      || daftarKamera.length !== jumlahKamera) {
+    pesan.textContent = "Nama villa, kategori kamera, dan jumlah kamera (1-64) wajib benar.";
+    return;
+  }
+  if (new Set(daftarKamera.map((n) => n.toLowerCase())).size !== daftarKamera.length) {
+    pesan.textContent = "Nama kamera tidak boleh sama. Ganti nama yang dobel, misalnya Cam 1 dan Cam 2.";
     return;
   }
   // Villa asli masuk database lewat API server.
@@ -737,6 +784,8 @@ async function simpanVillaBaru() {
       nama,
       area: document.getElementById("vArea").value.trim() || "Bali",
       owner: document.getElementById("vOwner").value.trim(),
+      kategoriKamera: kategori,
+      jumlahKamera,
       daftarKamera,
     });
     await muatServer();
@@ -744,7 +793,8 @@ async function simpanVillaBaru() {
     pesan.innerHTML = `Data villa <strong>${esc(nama)}</strong> tersimpan di database.<br>` +
       `Kode login owner: <strong>${esc(hasil.kodeOwner)}</strong> — kirim ke owner ` +
       `lewat WhatsApp, jangan bagikan ke orang lain.<br>` +
-      `<a href="#/admin">Lanjut isi laporan pertama &rarr;</a>`;
+      (hasil.peringatan ? `<br><strong>${esc(hasil.peringatan)}</strong>` : "") +
+      `<br><a href="#/admin">Lanjut isi laporan pertama &rarr;</a>`;
     halamanAdminVillaDaftarSaja();
   } catch (e) {
     pesan.textContent = "Gagal simpan ke database: " + e.message;

@@ -35,7 +35,11 @@ seperti tabel `bot_*`. Tidak mengganggu tabel GTG COMPUTER yang ada.
 1. **Admin**: buka laporan.gtg.my.id → menu **Masuk** → isi kode
    `LAPORAN_KODE_ADMIN`. Sesi berlaku 30 hari di browser itu.
 2. **Data villa asli**: Admin → Data Villa Baru → isi nama, area, owner,
-   daftar kamera → Simpan. Kode login owner villa itu langsung tampil;
+   pilih kategori kamera (Analog/DVR, IP PoE/NVR, Smart Wi-Fi), isi jumlah
+   kamera, nama terisi Cam 1, Cam 2, dst. (ganti nama lokasi bila tahu) → Simpan.
+   Kategori+jumlah masuk kolom `kategori_kamera`/`jumlah_kamera`; bila SQL
+   aditif `supabase/laporan-kategori-kamera.sql` belum dijalankan, villa tetap
+   tersimpan dan form memberi peringatan untuk menjalankan SQL itu. Kode login owner villa itu langsung tampil;
    kirim ke owner lewat WhatsApp. Kode bisa ditampilkan lagi kapan saja
    dari daftar villa ("Kode Owner Villa Ini"). Jangan bagikan ke orang lain.
 3. **Laporan**: Admin Input → tanggal 16 / 30-1 → villa asli → OK /
