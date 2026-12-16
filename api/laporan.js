@@ -11,9 +11,10 @@
 //   LAPORAN_KODE_ADMIN          kode login admin pilihan Diyan
 //                               (minimal 8 karakter)
 //
-// Login owner: kode per villa dibuat admin dari menu Admin
-// (tombol "Kode Owner"), owner memasukkan kode itu di #/masuk.
-// Owner hanya bisa membaca villa miliknya.
+// Login owner: satu kode per owner dibuat admin dari menu Admin.
+// Owner memasukkan kode itu di halaman awal; kode tersebut membuka
+// semua villa CCTV dengan nama owner yang sama, dan hanya villa itu.
+// Admin GTG masuk terpisah lewat /admin.
 // ============================================================
 
 const crypto = require("crypto");
@@ -91,17 +92,46 @@ function bacaSesi(req) {
   } catch { return null; }
 }
 
-/* ---------- Kode owner per villa ---------- */
-// Kode diturunkan dari rahasia server + id villa: admin bisa
-// menampilkannya kapan saja, server bisa memeriksanya tanpa
-// menyimpan kode di database. Ganti kode = ganti service_role.
-function kodeOwnerUntuk(villaId) {
+/* ---------- Kode owner: satu kode untuk semua villanya ---------- */
+// Owner dikenali dari nama owner pada data villa. Semua villa dengan
+// nama owner yang sama memakai satu kode dan terbuka bersama. Kode
+// diturunkan dari rahasia server + nama owner ternormalisasi, jadi
+// admin bisa menampilkannya kapan saja tanpa menyimpan kode di
+// database. Bila nama owner kosong, kode lama per villa dipakai.
+function kunciOwner(namaOwner) {
+  return String(namaOwner || "")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+    .replace(/\s+/g, " ");
+}
+function buatKodeOwner(bahan) {
   const h = crypto.createHmac("sha256", rahasiaSesi())
-    .update("owner:" + villaId).digest();
+    .update(bahan).digest();
   const abjad = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   let kode = "";
   for (let i = 0; i < 12; i++) kode += abjad[h[i] % abjad.length];
   return `GTG-${kode.slice(0, 4)}-${kode.slice(4, 8)}-${kode.slice(8, 12)}`;
+}
+function kodeOwnerUntuk(villa) {
+  const kunci = kunciOwner(villa?.owner_nama || villa?.owner);
+  return kunci
+    ? buatKodeOwner("owner-group:" + kunci)
+    : buatKodeOwner("owner:" + (villa?.id || villa));
+}
+// Kode lama per villa tetap diterima saat login, lalu sesi langsung
+// diperluas ke semua villa milik owner yang sama.
+function kodeOwnerLama(villaId) {
+  return buatKodeOwner("owner:" + villaId);
+}
+function villaMilikOwner(villas, sesi) {
+  if (sesi.ownerKey) {
+    return villas.filter((v) => kunciOwner(v.owner_nama) === sesi.ownerKey);
+  }
+  const awal = villas.find((v) => v.id === sesi.villaId);
+  const kunci = kunciOwner(awal?.owner_nama);
+  return kunci
+    ? villas.filter((v) => kunciOwner(v.owner_nama) === kunci)
+    : villas.filter((v) => v.id === sesi.villaId);
 }
 
 /* ---------- Panggilan Supabase (service_role, server saja) ---------- */
@@ -157,9 +187,12 @@ function labelTanggal(iso) {
 const KELAS_KAPAN = { Segera: "offline", Berikutnya: "perhatian", Pantau: "normal" };
 
 async function ambilData(sesi) {
-  const filterVilla = sesi.peran === "owner" ? `&id=eq.${sesi.villaId}` : "";
-  const villas = await rest(
-    `laporan_villa?select=*&aktif=eq.true${filterVilla}&order=dibuat_pada.asc`);
+  const semuaVillaAktif = await rest(
+    "laporan_villa?select=*&aktif=eq.true&order=dibuat_pada.asc");
+  // Owner hanya menerima villa-villa miliknya (satu kode, banyak villa).
+  const villas = sesi.peran === "owner"
+    ? villaMilikOwner(semuaVillaAktif, sesi)
+    : semuaVillaAktif;
   if (!villas.length) return [];
   const ids = villas.map((v) => v.id).join(",");
   const [kamera, cek] = await Promise.all([
@@ -290,7 +323,8 @@ module.exports = async (req, res) => {
       return kirim(res, 200, {
         ok: true, database,
         adminSiap: KODE_ADMIN.length >= 8,
-        sesi: sesi ? { peran: sesi.peran, nama: sesi.nama || "", villaId: sesi.villaId || "" } : null,
+        sesi: sesi ? { peran: sesi.peran, nama: sesi.nama || "",
+          villaId: sesi.villaId || "", ownerKey: sesi.ownerKey || "" } : null,
       });
     }
 
@@ -305,7 +339,7 @@ module.exports = async (req, res) => {
     }
     const body = await bacaBody(req);
 
-    /* --- Login admin (kode env) / owner (kode per villa) ---
+    /* --- Login admin (kode env) / owner (satu kode semua villanya) ---
        aksi "masuk-admin" khusus halaman /admin: hanya kode admin yang
        diterima, kode owner ditolak supaya /admin hanya untuk Diyan. */
     if (aksi === "masuk" || aksi === "masuk-admin") {
@@ -331,13 +365,24 @@ module.exports = async (req, res) => {
         return kirim(res, 403, { ok: false,
           pesan: "Halaman /admin hanya untuk admin GTG. Kode owner tidak bisa masuk dari sini." });
       }
-      // Kode owner: cocokkan dengan tiap villa aktif.
-      const villas = await rest("laporan_villa?select=id,nama&aktif=eq.true");
-      const villa = villas.find((v) => samaAman(kode.toUpperCase(), kodeOwnerUntuk(v.id)));
+      // Kode owner: cocokkan dengan kelompok owner tiap villa aktif.
+      // Kode lama per villa juga diterima dan membuka semua villa
+      // milik owner yang sama.
+      const villas = await rest(
+        "laporan_villa?select=id,nama,owner_nama&aktif=eq.true");
+      const kodeBersih = kode.toUpperCase();
+      const villa = villas.find((v) =>
+        samaAman(kodeBersih, kodeOwnerUntuk(v)) ||
+        samaAman(kodeBersih, kodeOwnerLama(v.id)));
       if (villa) {
-        return kirim(res, 200, { ok: true, peran: "owner", villa: villa.nama },
+        const ownerKey = kunciOwner(villa.owner_nama);
+        const milikOwner = villaMilikOwner(villas,
+          { ownerKey, villaId: villa.id });
+        const namaOwner = String(villa.owner_nama || "").trim() || villa.nama;
+        return kirim(res, 200, { ok: true, peran: "owner",
+            owner: namaOwner, jumlahVilla: milikOwner.length },
           { "Set-Cookie": buatCookieSesi(
-            { peran: "owner", nama: villa.nama, villaId: villa.id }) });
+            { peran: "owner", nama: namaOwner, ownerKey, villaId: villa.id }) });
       }
       catatGagalLogin(ip);
       return kirim(res, 401, { ok: false, pesan: "Kode akses tidak dikenal. Periksa lagi kode dari GTG COMPUTER." });
@@ -428,7 +473,7 @@ module.exports = async (req, res) => {
         }))),
       });
       const hasilVilla = { ok: true, villaId: villa.id,
-        kodeOwner: kodeOwnerUntuk(villa.id),
+        kodeOwner: kodeOwnerUntuk({ ...villa, owner_nama: barisVilla.owner_nama }),
         ...(peringatan ? { peringatan } : {}) };
       if (kunciIdempoten) ingatHasilSimpanVilla(kunciIdempoten, hashIsi, hasilVilla);
       return kirim(res, 200, hasilVilla);
@@ -515,9 +560,10 @@ module.exports = async (req, res) => {
           });
         }
       }
-      // Kode owner diturunkan dari id villa, jadi tidak berubah.
+      // Kode owner mengikuti nama owner: semua villa owner yang sama
+      // memakai kode ini. Mengganti nama owner mengganti kodenya.
       return kirim(res, 200, { ok: true, villaId,
-        kodeOwner: kodeOwnerUntuk(villaId),
+        kodeOwner: kodeOwnerUntuk({ id: villaId, owner_nama: barisVilla.owner_nama }),
         ...(peringatan ? { peringatan } : {}) });
     }
 
@@ -563,15 +609,21 @@ module.exports = async (req, res) => {
       return kirim(res, 200, { ok: true, villaId, nama: villa.nama });
     }
 
-    /* --- Admin: tampilkan kode owner satu villa --- */
+    /* --- Admin: tampilkan satu kode owner untuk semua villanya --- */
     if (aksi === "kode-owner") {
       if (!wajibAdmin()) return;
       const villaId = String(body.villaId || "");
-      const [villa] = await rest(
-        `laporan_villa?select=id,nama&id=eq.${encodeURIComponent(villaId)}`);
+      const villas = await rest(
+        "laporan_villa?select=id,nama,owner_nama&aktif=eq.true");
+      const villa = villas.find((v) => v.id === villaId);
       if (!villa) return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
+      const milikOwner = villaMilikOwner(villas,
+        { ownerKey: kunciOwner(villa.owner_nama), villaId: villa.id });
       return kirim(res, 200, { ok: true, villa: villa.nama,
-        kodeOwner: kodeOwnerUntuk(villa.id) });
+        owner: String(villa.owner_nama || "").trim(),
+        jumlahVilla: milikOwner.length,
+        daftarVilla: milikOwner.map((v) => v.nama),
+        kodeOwner: kodeOwnerUntuk(villa) });
     }
 
     /* --- Admin: simpan laporan satu villa satu tanggal --- */
@@ -717,8 +769,20 @@ module.exports = async (req, res) => {
       if (!ambilKunciProses(res, "keputusan:" + cekId)) {
         return tolakSedangProses(res);
       }
-      let query = `laporan_cek?id=eq.${encodeURIComponent(cekId)}`;
-      if (sesi.peran === "owner") query += `&villa_id=eq.${sesi.villaId}`;
+      if (sesi.peran === "owner") {
+        // Owner boleh memutuskan laporan villa mana pun miliknya.
+        const [cekAwal] = await rest(
+          `laporan_cek?select=id,villa_id&id=eq.${encodeURIComponent(cekId)}`);
+        const villas = await rest(
+          "laporan_villa?select=id,owner_nama&aktif=eq.true");
+        const boleh = cekAwal && villaMilikOwner(villas, sesi)
+          .some((v) => v.id === cekAwal.villa_id);
+        if (!boleh) {
+          return kirim(res, 404, { ok: false,
+            pesan: "Laporan pengecekan tidak ditemukan." });
+        }
+      }
+      const query = `laporan_cek?id=eq.${encodeURIComponent(cekId)}`;
       const hasil = await rest(query, {
         method: "PATCH",
         headers: { Prefer: "return=representation" },

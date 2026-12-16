@@ -11,7 +11,7 @@ seperti tabel `bot_*`. Tidak mengganggu tabel GTG COMPUTER yang ada.
 - Tinggal satu env lagi: `LAPORAN_KODE_ADMIN` (kode login admin pilihan
   Diyan, minimal 8 karakter) di Vercel → Redeploy. Tanpa itu login admin
   belum bisa; halaman Masuk akan memberi tahu.
-- Tanpa login website menampilkan data contoh berlabel saja.
+- Tanpa login halaman awal hanya layar kode owner, tanpa laporan sama sekali.
 
 ## Langkah Diyan menjalankan SQL
 1. Buka Supabase → project **gtg** (yang dipakai it.gtg.my.id).
@@ -32,19 +32,22 @@ seperti tabel `bot_*`. Tidak mengganggu tabel GTG COMPUTER yang ada.
 - Laporan owner tidak menampilkan IP/password/model alat.
 
 ## Cara login & data villa asli (sudah dibangun)
-1. **Admin**: buka laporan.gtg.my.id → menu **Masuk** → isi kode
+1. **Admin**: buka laporan.gtg.my.id/admin → isi kode
    `LAPORAN_KODE_ADMIN`. Sesi berlaku 30 hari di browser itu.
 2. **Data villa asli**: Admin → Data Villa Baru → isi nama, area, owner,
    pilih kategori kamera (Analog/DVR, IP PoE/NVR, Smart Wi-Fi), isi jumlah
    kamera, nama terisi Cam 1, Cam 2, dst. (ganti nama lokasi bila tahu) → Simpan.
    Kategori+jumlah masuk kolom `kategori_kamera`/`jumlah_kamera`; bila SQL
    aditif `supabase/laporan-kategori-kamera.sql` belum dijalankan, villa tetap
-   tersimpan dan form memberi peringatan untuk menjalankan SQL itu. Kode login owner villa itu langsung tampil;
-   kirim ke owner lewat WhatsApp. Kode bisa ditampilkan lagi kapan saja
-   dari daftar villa ("Kode Owner Villa Ini"). Jangan bagikan ke orang lain.
+   tersimpan dan form memberi peringatan untuk menjalankan SQL itu. Satu kode
+   owner langsung tampil; kirim ke owner lewat WhatsApp. Satu owner bisa punya
+   beberapa villa: tulis nama owner yang sama pada tiap villanya, satu kode
+   itu membuka semua villa owner tersebut. Kode bisa ditampilkan lagi kapan
+   saja dari daftar villa ("Kode Owner (Semua Villanya)"). Jangan bagikan ke
+   orang lain.
 3. **Edit/hapus villa**: daftar Villa Terdaftar → **Edit Villa** untuk
    mengubah nama, area, owner, kategori, jumlah, dan nama kamera (kode
-   owner tetap, riwayat laporan tidak hilang; kamera yang dihilangkan
+   owner mengikuti nama owner, riwayat laporan tidak hilang; kamera yang dihilangkan
    dinonaktifkan, bukan dihapus dari riwayat lama). **Hapus Villa**
    permanen wajib konfirmasi ketik `DELETE` atau nama villa persis;
    sesudah konfirmasi data villa, seluruh riwayat, dan foto buktinya
@@ -53,8 +56,9 @@ seperti tabel `bot_*`. Tidak mengganggu tabel GTG COMPUTER yang ada.
    Perlu Perhatian / Tidak OK per item → Simpan Laporan (masuk database).
    Foto bukti diunggah dari form yang sama sesudah laporan tersimpan;
    bucket privat `laporan-foto` dibuat otomatis server.
-5. **Owner**: buka laporan.gtg.my.id → Masuk → isi kode owner villanya.
-   Owner hanya melihat villa miliknya, bisa Print A4 / Unduh PDF dan
+5. **Owner**: buka laporan.gtg.my.id → isi kode owner di halaman awal.
+   Satu kode membuka semua villa milik owner itu (dan hanya villa itu),
+   bisa Print A4 / Unduh PDF dan
    memilih keputusan Setuju / Ditunda di detail laporan.
 6. Catatan keamanan: kode owner diturunkan dari rahasia server. Bila
    service_role Supabase diganti, semua kode owner + sesi lama tidak

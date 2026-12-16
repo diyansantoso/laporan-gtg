@@ -27,9 +27,10 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
 - Data asli lewat API server `api/laporan.js` (Vercel) ke tabel `laporan_*`
   Supabase GTG terkunci; service_role hanya di env Vercel server.
   Login admin = env `LAPORAN_KODE_ADMIN` lewat `/admin` (hanya admin,
-  kode owner ditolak server); login owner = kode per villa dari menu Admin.
-  Halaman utama menampilkan semua laporan; tanpa login hanya contoh
-  berlabel yang tampil, owner tetap hanya villanya sendiri.
+  kode owner ditolak server). Halaman awal sebelum masuk hanya layar
+  masukkan kode owner, tanpa laporan sama sekali. Satu kode owner
+  membuka semua villa dengan nama owner yang sama (tulis nama owner
+  yang sama pada tiap villanya), dan hanya villa milik owner itu.
   localStorage hanya untuk mencoba alur data contoh.
 - Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,

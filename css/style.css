@@ -380,6 +380,8 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
 .bungkus-kartu .kartu-villa { height: 100%; }
 .label-admin { background: var(--navy); color: #fff; }
 .layar-admin { border-top: 6px solid var(--navy); }
+.masuk-admin-kecil { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--garis); }
+.kartu-form label small { font-weight: 400; color: var(--teks-lembut); line-height: 1.45; }
 @media (max-width: 760px) {
   .ringkas-atas { grid-template-columns: repeat(2, 1fr); }
   .hero-aksi .tombol { flex: 1; justify-content: center; }

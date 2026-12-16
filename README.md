@@ -26,14 +26,14 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
    dimatikan lewat `@page { margin: 0 }` + padding lembar; bila browser masih
    menampilkannya, matikan opsi "Header dan footer" di jendela cetak.
 4. **Tampilan terpisah per peran:**
-   - Halaman utama (`laporan.gtg.my.id`): **semua laporan** — laporan
-     terbaru, perlu ditindaklanjuti, semua tanggal, semua villa dengan
-     cari + filter kondisi. Belum masuk yang tampil hanya contoh berlabel
-     (data asli tidak bocor); admin melihat data asli di halaman yang sama.
+   - Halaman awal (`laporan.gtg.my.id`) sebelum masuk: **hanya layar
+     masukkan kode owner**, tanpa laporan sama sekali. Satu kode owner
+     membuka semua villa CCTV milik owner itu.
    - `/admin`: hanya admin GTG (Diyan) yang bisa masuk (kode admin env,
      kode owner ditolak server). Menu admin tidak tampil untuk tamu/owner.
-   - Owner: Villa Saya (hasil cek terakhir, status besar, ringkasan satu
-     kalimat, pengecekan berikutnya), Riwayat, Cara Membaca, WhatsApp,
+   - Owner: Villa Saya (semua villa miliknya; satu villa langsung hasil
+     cek terakhir status besar, banyak villa berupa daftar villa), Riwayat
+     semua villanya, Cara Membaca, WhatsApp,
      Keluar. Detail rapi: ringkasan → rekomendasi + keputusan
      Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →
      foto bukti asli (tanpa foto, bagian ini disembunyikan) → kesimpulan.
@@ -44,24 +44,28 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
      Keluar. Tombol keputusan hanya untuk owner; admin melihat hasilnya.
 
 ## Keadaan data (jujur)
-- Tanpa login halaman utama menampilkan contoh laporan berlabel; data asli hanya sesudah login.
+- Tanpa login halaman awal hanya menampilkan layar kode owner; tidak ada
+  laporan (termasuk contoh) yang ditampilkan sebelum masuk.
 - SQL `supabase/laporan-cctv.sql` sudah dijalankan di project Supabase GTG;
   tabel `laporan_*` terpisah terkunci (RLS, hanya service_role server).
 - API server `api/laporan.js` di Vercel memakai env `SUPABASE_URL` +
   `SUPABASE_SERVICE_ROLE_KEY` (diisi Diyan di Vercel, tidak di repo).
 - **Login admin**: buka `/admin`, kode dari env `LAPORAN_KODE_ADMIN`
   (diisi Diyan sendiri di Vercel, minimal 8 karakter, lalu Redeploy).
-- **Login owner**: kode akses per villa (`GTG-XXXX-XXXX-XXXX`) dibuat admin dari
-  menu Admin → Data Villa → "Kode Akses Owner Villa Ini", dikirim ke owner lewat
-  WhatsApp. Owner hanya bisa membaca villa miliknya.
+- **Login owner**: satu kode owner (`GTG-XXXX-XXXX-XXXX`) dibuat admin dari
+  menu Admin → Data Villa → "Kode Owner (Semua Villanya)", dikirim ke owner
+  lewat WhatsApp. Owner dikenali dari nama owner pada data villa: tulis nama
+  owner yang sama pada tiap villanya, satu kode membuka semua villa owner itu
+  dan hanya villa itu. Kode lama per villa tetap diterima dan langsung
+  membuka semua villa owner yang sama.
 - Foto bukti masuk bucket Storage privat `laporan-foto` (dibuat otomatis
   server), tampil ke owner lewat tautan bertanda tangan 1 jam. Sebelum
   unggah, foto dikompres di browser (lebar maks 1600px, JPEG kualitas
   0,8 turun bertahap, target di bawah 500 KB) supaya hemat kuota
   Storage gratis 1 GB; ukuran sebelum → sesudah ditampilkan sesudah
   unggah. Foto JPEG yang sudah di bawah 500 KB tidak dikompres ulang.
-- Data villa asli dimasukkan admin sesudah login; sesudah ada data asli,
-  data contoh tidak tampil lagi untuk yang sudah login.
+- Data villa asli dimasukkan admin sesudah login. Data contoh hanya tampil
+  di mode admin bila belum ada data asli; tamu/owner tidak melihat contoh.
 - **Anti double klik/simpan**: semua tombol simpan (villa, edit, laporan,
   foto, keputusan owner, login, hapus) mati (disabled) dan bertuliskan
   "Menyimpan…" selama proses, klik kedua diabaikan. Server juga menolak
