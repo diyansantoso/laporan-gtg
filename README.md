@@ -31,8 +31,10 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
      membuka semua villa CCTV milik owner itu.
    - `/admin`: hanya admin GTG (Diyan) yang bisa masuk (kode admin env,
      kode owner ditolak server). Menu admin tidak tampil untuk tamu/owner.
-   - Owner: Villa Saya (semua villa miliknya; satu villa langsung hasil
-     cek terakhir status besar, banyak villa berupa daftar villa), Riwayat
+   - Owner: Villa Saya dengan hasil cek tanggal terbaru paling atas
+     (status besar + hasil per villa tanggal itu; tanggal laporan bisa
+     dipilih di paling atas, tanggal terbaru urutan pertama), sesudahnya
+     daftar semua villa miliknya lalu riwayat pengecekan, Riwayat
      semua villanya, Cara Membaca, WhatsApp,
      Keluar. Detail rapi: ringkasan → rekomendasi + keputusan
      Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →

@@ -457,3 +457,37 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
   .baris-villa-aksi { max-width: none; }
   .baris-villa-aksi .aksi-villa { justify-content: flex-start; }
 }
+
+/* ---------- Beranda owner: hasil terbaru paling atas + pilih tanggal ---------- */
+.pilih-tanggal-owner {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 16px;
+}
+.label-pilih-tanggal { font-weight: 800; color: var(--navy); margin-right: 2px; }
+.pil-tanggal {
+  min-height: 48px; padding: 11px 18px; border-radius: 999px;
+  border: 1px solid var(--garis); background: #fff; color: var(--teks-lembut);
+  font-weight: 700; font-size: 15px; text-decoration: none;
+  display: inline-flex; align-items: center;
+}
+.pil-tanggal:hover { box-shadow: 0 8px 20px rgba(6,42,74,.10); }
+.pil-tanggal.aktif { background: var(--navy); border-color: var(--navy); color: #fff; }
+.owner-hero .tautan-terbaru { color: #5eead4; font-weight: 800; }
+.catatan-belum-dicek { margin-top: 16px; }
+.judul-daftar-owner { margin-top: 30px; }
+.daftar-ringkas-owner { display: grid; gap: 10px; margin-bottom: 8px; }
+.baris-villa-owner {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px;
+  padding: 16px 18px; text-decoration: none; color: var(--teks); min-height: 48px;
+}
+a.baris-villa-owner:hover { box-shadow: 0 10px 24px rgba(6,42,74,.10); }
+.baris-villa-utama { display: grid; gap: 2px; min-width: 180px; flex: 1 1 200px; }
+.baris-villa-utama strong { color: var(--navy); font-size: 18px; }
+.baris-villa-utama span { color: var(--teks-lembut); font-size: 14px; }
+.baris-villa-meta { color: var(--teks-lembut); font-size: 14px; flex: 2 1 220px; }
+.baris-villa-owner .buka { font-weight: 800; color: var(--teal); margin-left: auto; }
+@media (max-width: 760px) {
+  .pil-tanggal { flex: 1 1 42%; justify-content: center; padding: 11px 10px; }
+  .baris-villa-owner { padding: 14px 16px; }
+  .baris-villa-meta { flex-basis: 100%; }
+}
