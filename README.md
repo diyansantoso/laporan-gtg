@@ -32,8 +32,9 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
    - `/admin`: hanya admin GTG (Diyan) yang bisa masuk (kode admin env,
      kode owner ditolak server). Menu admin tidak tampil untuk tamu/owner.
    - Owner: Villa Saya dengan hasil cek tanggal terbaru paling atas
-     (status besar + laporan singkat per tanggal: satu baris ringkas
-     per villa, klik villa untuk detailnya; tanggal laporan bisa
+     (status besar + satu tanggal satu laporan singkat semua villa
+     owner: satu baris ringkas per villa, klik villa untuk detailnya;
+     tanggal laporan bisa
      dipilih di paling atas, tanggal terbaru urutan pertama), sesudahnya
      daftar semua villa miliknya lalu riwayat pengecekan, Riwayat
      semua villanya, Cara Membaca, WhatsApp,

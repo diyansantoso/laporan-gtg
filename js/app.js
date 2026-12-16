@@ -343,9 +343,12 @@ function kartuVillaOwner(villa, pratinjau, lapPilihan) {
     </div>
     <div class="buka">Lihat detail hasil pengecekan &rarr;</div></a>`;
 }
-/* Laporan singkat per tanggal untuk owner banyak villa: satu baris
+/* Laporan singkat owner banyak villa: SATU tanggal = SATU laporan
+   singkat berisi SEMUA villa owner pada tanggal yang sama. Satu baris
    ringkas per villa (kondisi, kamera normal, temuan utama), klik
-   barisnya untuk membuka detail villa pada tanggal itu. */
+   barisnya untuk membuka detail villa pada tanggal itu. Villa yang
+   belum dicek tanggal itu tetap masuk laporan yang sama, ditandai
+   jelas beserta tanggal cek terakhirnya. */
 function barisLaporanSingkatOwner({ villa, lap }, pratinjau) {
   const h = hitung(lap), t = temuan(lap);
   return `<a class="baris-villa-owner baris-singkat-owner" href="${tautanDetailOwner(villa, lap, pratinjau)}">
@@ -354,6 +357,20 @@ function barisLaporanSingkatOwner({ villa, lap }, pratinjau) {
     ${pilStatus(statusKeseluruhan(lap))}
     <span class="baris-villa-meta">${t.length ? esc(t[0]) : "Tidak ada temuan masalah. Rekaman dan pantauan HP normal."}</span>
     <span class="buka">Detail &rarr;</span></a>`;
+}
+function barisSingkatBelumDicekOwner(villa, tanggalISO, pratinjau) {
+  const terakhir = villa.laporan[0];
+  const isiBaris = `
+    <span class="baris-villa-utama"><strong>${esc(villa.nama)}</strong>
+    <span>${esc(villa.area)} &bull; belum dicek ${labelTanggal(tanggalISO)}</span></span>
+    <span class="pil perhatian">Belum Dicek Tanggal Ini</span>
+    <span class="baris-villa-meta">${terakhir
+      ? `Cek terakhir ${esc(terakhir.tanggal)}: ${esc(ringkasanSatuKalimat(terakhir))}`
+      : "Belum pernah ada hasil pengecekan untuk villa ini."}</span>
+    ${terakhir ? `<span class="buka">Detail cek terakhir &rarr;</span>` : ""}`;
+  return terakhir
+    ? `<a class="baris-villa-owner baris-singkat-owner belum-dicek" href="${tautanDetailOwner(villa, terakhir, pratinjau)}">${isiBaris}</a>`
+    : `<div class="baris-villa-owner baris-singkat-owner belum-dicek">${isiBaris}</div>`;
 }
 /* Beranda owner: hasil cek tanggal terbaru paling atas (bisa dipilih
    per tanggal laporan, tanggal terbaru urutan pertama), sesudahnya
@@ -412,7 +429,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
     const totalKamera = dicek.reduce((a, x) => a + hitung(x.lap).total, 0);
     const kameraNormal = dicek.reduce((a, x) => a + hitung(x.lap).normal, 0);
     const berikutnya = [...new Set(dicek.map((x) => x.lap.kunjunganBerikutnya).filter(Boolean))];
-    const satu = dicek.length === 1 ? dicek[0] : null;
+    const satu = villas.length === 1 ? dicek[0] : null;
     const ringkas = satu
       ? ringkasanSatuKalimat(satu.lap)
       : `${jumlahVillaStatus("normal")} villa normal` +
@@ -439,12 +456,13 @@ function renderOwnerBeranda(villas, opsi = {}) {
       </p>
     </section>
     ${satu ? "" : `<h2 class="judul-bagian">Laporan Singkat — ${labelTanggal(tanggalDipilih)}</h2>
-    <p class="pengantar">Ringkasan hasil cek ${dicek.length} villa pada tanggal ini.
+    <p class="pengantar">Satu laporan singkat untuk semua <strong>${villas.length} villa Anda</strong>
+      pada tanggal yang sama: ${dicek.length} villa sudah dicek${belumDicek.length
+        ? `, ${belumDicek.length} villa belum dicek tanggal ini` : ""}.
       Klik villa untuk melihat detail hasil pengecekannya.</p>
-    <section class="daftar-ringkas-owner">${dicek.map((x) => barisLaporanSingkatOwner(x, pratinjau)).join("")}</section>`}
-    ${belumDicek.length ? `<p class="kartu-cara catatan-belum-dicek">Belum ada laporan
-      ${labelTanggal(tanggalDipilih)} untuk: <strong>${belumDicek.map((v) =>
-        `${esc(v.nama)}${v.laporan[0] ? ` (cek terakhir ${esc(v.laporan[0].tanggal)})` : " (belum pernah dicek)"}`).join(", ")}</strong>.</p>` : ""}`;
+    <section class="daftar-ringkas-owner">${dicek.map((x) => barisLaporanSingkatOwner(x, pratinjau)).join("")}${[...belumDicek]
+      .sort((a, b) => a.nama.localeCompare(b.nama, "id"))
+      .map((v) => barisSingkatBelumDicekOwner(v, tanggalDipilih, pratinjau)).join("")}</section>`}`;
   } else {
     bagianTerbaru = `<section class="kartu-cara">
       <h1>Hasil Cek Terbaru</h1>
