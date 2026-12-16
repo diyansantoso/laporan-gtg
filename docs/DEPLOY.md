@@ -30,8 +30,9 @@ it.gtg.my.id) atau Cloudflare Pages. DNS tidak diubah sebelum Diyan setuju.
 ## Catatan penting
 - `vercel.json` dan `_headers` sudah disiapkan: halaman noindex
   (laporan owner tidak untuk Google) dan header keamanan dasar.
-- Data sekarang contoh berlabel. Sebelum data villa asli tayang:
-  ganti isi `js/data.js`, lalu pasang akses terbatas
-  (mis. password di Vercel/Cloudflare Access) karena laporan bersifat pribadi.
-- Setiap update laporan dua mingguan: edit `js/data.js`, commit, push;
-  Vercel/Cloudflare deploy otomatis.
+- Data sekarang contoh berlabel; input Admin masih localStorage browser.
+  Sebelum data villa asli tayang: jalankan SQL `supabase/laporan-cctv.sql`
+  di project Supabase GTG, bangun API server, dan pasang akses terbatas
+  (login admin + tautan/login owner, atau Cloudflare Access).
+  Panduan: `docs/DATABASE.md`.
+- Update kode: commit + push repo ini; Vercel/Cloudflare deploy otomatis.

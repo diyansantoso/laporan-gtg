@@ -219,3 +219,49 @@ a { color: var(--navy-2); }
   .grid-4 { grid-template-columns: 1fr 1fr; }
   .kotak .nilai { font-size: 17px; }
 }
+
+/* ---------- Beranda, tanggal, admin ---------- */
+.judul-halaman { color: var(--navy); font-size: clamp(26px,4vw,36px); margin: 4px 0 8px; }
+.pengantar { color: var(--teks-lembut); max-width: 720px; }
+.kartu-terbaru { margin-bottom: 8px; }
+.aksi-baris { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.tombol.besar { min-height: 54px; padding: 13px 24px; font-size: 16px; }
+.tabel-bungkus { overflow-x: auto; }
+.tabel-kamera th { text-align: left; padding: 10px 8px; color: var(--navy); border-bottom: 2px solid var(--garis); }
+.baris-klik { cursor: pointer; }
+.baris-klik:hover { background: #f4f9fc; }
+.alat-cari input[type="search"] {
+  width: 100%; min-height: 52px; font-size: 16px; padding: 12px 16px; margin-bottom: 12px;
+  border: 1px solid var(--garis); border-radius: 12px; background: #fff; color: var(--teks);
+}
+.kartu-form {
+  background: #fff; border: 1px solid var(--garis); border-radius: 18px; padding: 24px 26px;
+}
+.kartu-form h2 { color: var(--navy); margin: 26px 0 12px; font-size: 20px; }
+.kartu-form h2:first-child { margin-top: 0; }
+.kartu-form label { display: grid; gap: 6px; font-weight: 700; color: var(--navy); margin-bottom: 14px; }
+.kartu-form input, .kartu-form select, .kartu-form textarea {
+  min-height: 52px; font-size: 16px; padding: 11px 14px; width: 100%;
+  border: 1px solid var(--garis); border-radius: 12px; background: #fff; color: var(--teks);
+  font-family: inherit; font-weight: 400;
+}
+.grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.item-cek {
+  border: 1px solid var(--garis); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
+  background: #fbfdff;
+}
+.item-nama { font-weight: 800; color: var(--navy); margin-bottom: 10px; }
+.item-pilih { display: flex; flex-wrap: wrap; gap: 8px; }
+.pilih {
+  min-height: 48px; padding: 10px 18px; border-radius: 999px; cursor: pointer;
+  border: 2px solid var(--garis); background: #fff; font-weight: 800; font-size: 15px; color: var(--teks-lembut);
+}
+.pilih.normal.aktif { background: var(--teal); border-color: var(--teal); color: #fff; }
+.pilih.perhatian.aktif { background: var(--kuning); border-color: var(--kuning); color: #3a2703; }
+.pilih.offline.aktif { background: var(--merah); border-color: var(--merah); color: #fff; }
+.item-catatan { margin-top: 10px; }
+@media (max-width: 760px) {
+  .grid-form { grid-template-columns: 1fr; }
+  .kartu-form { padding: 20px 18px; }
+  .pilih { flex: 1; padding: 10px 8px; }
+}

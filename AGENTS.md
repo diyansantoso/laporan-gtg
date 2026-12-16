@@ -4,7 +4,10 @@ Aturan kerja proyek ini untuk agen coding (Hermes/Muse/dll).
 
 ## Tujuan
 Website report pengecekan CCTV villa untuk owner GTG COMPUTER.
-Pengecekan tiap dua minggu; owner membuka laporan terbaru dan riwayat sebelumnya.
+Pengecekan tiap tanggal 16 dan 30/1; owner membuka laporan terbaru,
+villa bermasalah, laporan ringkas per tanggal A4, dan riwayat sebelumnya.
+Admin: data villa dibuat sekali, lalu pilih tanggal → villa →
+OK / Tidak OK / Perlu Perhatian per item template → simpan.
 
 ## Aturan isi
 - Bahasa sehari-hari untuk owner, tanpa singkatan teknis.
@@ -17,7 +20,10 @@ Pengecekan tiap dua minggu; owner membuka laporan terbaru dan riwayat sebelumnya
 
 ## Aturan kode
 - Kode terstruktur dan terbaca manusia; Diyan harus bisa update sendiri.
-- Isi laporan hanya di `js/data.js`. Tampilan di `css/`, logika di `js/app.js`.
+- Data contoh + template item di `js/data.js`. Tampilan di `css/`, logika di `js/app.js`.
+- Input Admin saat ini localStorage browser; database Supabase GTG tabel
+  `laporan_*` terpisah terkunci (SQL di `supabase/`, panduan `docs/DATABASE.md`).
+  Jangan klaim database aktif sebelum SQL + API + akses terbatas terbukti.
 - Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,
   input 16px, safe-area, hormati prefers-reduced-motion.
