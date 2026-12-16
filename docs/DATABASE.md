@@ -31,33 +31,33 @@ seperti tabel `bot_*`. Tidak mengganggu tabel GTG COMPUTER yang ada.
   disimpan di env Vercel oleh Diyan sendiri, jangan di chat/kode/repo.
 - Laporan owner tidak menampilkan IP/password/model alat.
 
-## Cara login & data villa asli (sudah dibangun)
+## Cara login & data lokasi asli (sudah dibangun)
 1. **Admin**: buka laporan.gtg.my.id/admin → isi kode
    `LAPORAN_KODE_ADMIN`. Sesi berlaku 30 hari di browser itu.
-2. **Data villa asli**: Admin → Data Villa Baru → isi nama, area, owner,
+2. **Data lokasi asli**: Admin → Data Lokasi Baru → isi nama, area, owner,
    pilih kategori kamera (Analog/DVR, IP PoE/NVR, Smart Wi-Fi), isi jumlah
    kamera, nama terisi Cam 1, Cam 2, dst. (ganti nama lokasi bila tahu) → Simpan.
    Kategori+jumlah masuk kolom `kategori_kamera`/`jumlah_kamera`; bila SQL
-   aditif `supabase/laporan-kategori-kamera.sql` belum dijalankan, villa tetap
+   aditif `supabase/laporan-kategori-kamera.sql` belum dijalankan, lokasi tetap
    tersimpan dan form memberi peringatan untuk menjalankan SQL itu. Satu kode
    owner langsung tampil; kirim ke owner lewat WhatsApp. Satu owner bisa punya
-   beberapa villa: tulis nama owner yang sama pada tiap villanya, satu kode
-   itu membuka semua villa owner tersebut. Kode bisa ditampilkan lagi kapan
-   saja dari daftar villa ("Kode Owner (Semua Villanya)"). Jangan bagikan ke
+   beberapa lokasi: tulis nama owner yang sama pada tiap lokasinya, satu kode
+   itu membuka semua lokasi owner tersebut. Kode bisa ditampilkan lagi kapan
+   saja dari daftar lokasi ("Kode Owner (Semua Lokasinya)"). Jangan bagikan ke
    orang lain.
-3. **Edit/hapus villa**: daftar Villa Terdaftar → **Edit Villa** untuk
+3. **Edit/hapus lokasi**: daftar lokasi terdaftar → **Edit Lokasi** untuk
    mengubah nama, area, owner, kategori, jumlah, dan nama kamera (kode
    owner mengikuti nama owner, riwayat laporan tidak hilang; kamera yang dihilangkan
-   dinonaktifkan, bukan dihapus dari riwayat lama). **Hapus Villa**
-   permanen wajib konfirmasi ketik `DELETE` atau nama villa persis;
-   sesudah konfirmasi data villa, seluruh riwayat, dan foto buktinya
-   terhapus, villa lain + kode owner-nya tidak terpengaruh.
-4. **Laporan**: Admin Input → tanggal 16 / 30-1 → villa asli → OK /
+   dinonaktifkan, bukan dihapus dari riwayat lama). **Hapus Lokasi**
+   permanen wajib konfirmasi ketik `DELETE` atau nama lokasi persis;
+   sesudah konfirmasi data lokasi, seluruh riwayat, dan foto buktinya
+   terhapus, lokasi lain + kode owner-nya tidak terpengaruh.
+4. **Laporan**: Admin Input → tanggal 16 / 30-1 → lokasi asli → OK /
    Perlu Perhatian / Tidak OK per item → Simpan Laporan (masuk database).
    Foto bukti diunggah dari form yang sama sesudah laporan tersimpan;
    bucket privat `laporan-foto` dibuat otomatis server.
 5. **Owner**: buka laporan.gtg.my.id → isi kode owner di halaman awal.
-   Satu kode membuka semua villa milik owner itu (dan hanya villa itu),
+   Satu kode membuka semua lokasi milik owner itu (dan hanya lokasi itu),
    bisa Print A4 / Unduh PDF dan
    memilih keputusan Setuju / Ditunda di detail laporan.
 6. Catatan keamanan: kode owner diturunkan dari rahasia server. Bila

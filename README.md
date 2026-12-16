@@ -1,30 +1,39 @@
-# Laporan CCTV Villa — GTG COMPUTER
+# Laporan CCTV — GTG COMPUTER
 
-Website report pengecekan CCTV villa untuk owner, domain **laporan.gtg.my.id**.
+Website report pengecekan CCTV untuk owner lokasi (villa, rumah, toko, kantor, dan lokasi lain; kebanyakan villa), domain **laporan.gtg.my.id**.
 Pengecekan tiap tanggal **16 dan 30/1**; owner membuka laporan terbaru,
-villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
+lokasi bermasalah, laporan per tanggal, dan riwayat sebelumnya.
+
+## Istilah global
+Tampilan memakai kata **lokasi** (bukan hanya villa) supaya cocok untuk
+villa, rumah, toko, kantor, gudang, dan lokasi lain; kebanyakan lokasi
+yang dipantau memang villa. Contoh: menu **Lokasi Saya** dan **Data
+Lokasi**, kolom A4 **Lokasi yang Dicek**, form **Nama lokasi yang
+dipantau**. Nama internal lama (`laporan_villa`, `villa_id`, rute
+`#/admin/villa`) sengaja dipertahankan agar database dan tautan lama
+tidak rusak; yang berubah hanya bahasa yang tampil.
 
 ## Alur sistem
-1. **Data villa dibuat sekali** (Admin → Data Villa → tombol + Tambah Villa; daftar villa tampil dulu dan tampilannya bisa diganti kartu/daftar/tabel): nama, area, owner,
+1. **Data lokasi dibuat sekali** (Admin → Data Lokasi → tombol + Tambah Lokasi; daftar lokasi tampil dulu dan tampilannya bisa diganti kartu/daftar/tabel): nama, area, owner,
    jenis sistem CCTV terpasang (CCTV Analog/DVR, IP Camera Pro PoE/NVR,
    Smart IP Camera Wi-Fi MicroSD/Cloud), jumlah kamera terpasang,
    nama/lokasi kamera otomatis Cam 1, Cam 2,
-   dst. (bisa diganti nama lokasi). Admin bisa **Edit Villa** kapan saja
+   dst. (bisa diganti nama lokasi). Admin bisa **Edit Lokasi** kapan saja
    (nama, area, owner, kategori, jumlah, nama kamera) — kode owner dan
-   riwayat laporan tidak berubah — dan **Hapus Villa** permanen dengan
-   konfirmasi ketik `DELETE` atau nama villa persis (riwayat + foto villa
-   itu ikut terhapus, villa lain aman).
+   riwayat laporan tidak berubah — dan **Hapus Lokasi** permanen dengan
+   konfirmasi ketik `DELETE` atau nama lokasi persis (riwayat + foto lokasi
+   itu ikut terhapus, lokasi lain aman).
 2. **Input Laporan (Admin)** tiap tanggal 16 dan 30/1: pilih tanggal
-   pengecekan → pilih villa yang dicek → tiap item (tiap kamera, putar ulang
+   pengecekan → pilih lokasi yang dicek → tiap item (tiap kamera, putar ulang
    rekaman, lama rekaman tersimpan, pantau CCTV dari HP owner, kondisi alat
    perekam) pilih **OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah**
-   + catatan temuan → **Simpan Hasil Pengecekan**. Ulangi untuk villa berikutnya tanggal yang sama.
-   **Anti-dobel:** satu villa satu tanggal hanya satu laporan. Villa yang
+   + catatan temuan → **Simpan Hasil Pengecekan**. Ulangi untuk lokasi berikutnya tanggal yang sama.
+   **Anti-dobel:** satu lokasi satu tanggal hanya satu laporan. Lokasi yang
    sudah ada laporan pada tanggal terpilih diberi tanda ✓ di form dan
    formnya langsung mode **edit laporan yang sudah ada** (tombol Simpan
    Perubahan Laporan); server menolak membuat laporan dobel hari yang sama.
 3. **Laporan ringkas per tanggal** tersusun otomatis: satu lembar A4 berisi
-   semua villa yang dicek tanggal itu, temuan penting, rekomendasi perbaikan,
+   semua lokasi yang dicek tanggal itu, temuan penting, rekomendasi perbaikan,
    keputusan owner, kesimpulan, tanda tangan. Print A4 / Unduh PDF hanya
    lembar laporan: header/footer browser (tanggal, jam, judul, alamat situs)
    dimatikan lewat `@page { margin: 0 }` + padding lembar; bila browser masih
@@ -32,30 +41,30 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
 4. **Tampilan terpisah per peran:**
    - Halaman awal (`laporan.gtg.my.id`) sebelum masuk: **hanya layar
      masukkan kode owner**, tanpa laporan sama sekali. Satu kode owner
-     membuka semua villa CCTV milik owner itu.
+     membuka semua lokasi CCTV milik owner itu.
    - `/admin`: hanya admin GTG (Diyan) yang bisa masuk (kode admin env,
      kode owner ditolak server). Menu admin tidak tampil untuk tamu/owner.
-   - Owner: halaman utama Villa Saya menampilkan LAPORAN SINGKAT dulu
+   - Owner: halaman utama Lokasi Saya menampilkan LAPORAN SINGKAT dulu
      untuk dicek (status besar + satu tanggal satu laporan singkat
-     semua villa owner: satu baris ringkas per villa; tanggal laporan
+     semua lokasi owner: satu baris ringkas per lokasi; tanggal laporan
      bisa dipilih di paling atas, tanggal terbaru urutan pertama).
-     Detail villa baru dibuka setelah owner mengklik baris villa itu.
+     Detail lokasi baru dibuka setelah owner mengklik baris lokasi itu.
      Sesudahnya
-     daftar semua villa miliknya lalu riwayat pengecekan, Riwayat
-     semua villanya, Cara Membaca, WhatsApp,
+     daftar semua lokasi miliknya lalu riwayat pengecekan, Riwayat
+     semua lokasinya, Cara Membaca, WhatsApp,
      Keluar. Detail rapi: ringkasan → rekomendasi + keputusan
      Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →
      foto bukti asli (tanpa foto, bagian ini disembunyikan) → kesimpulan.
      Istilah teknis kabel/DVR tidak tampil ke owner. Tombol
      **Laporan Ringkas A4 — Unduh PDF** membuka lembar ukuran kertas
      A4 yang sama persis dengan laporan ringkas admin per tanggal,
-     hanya berisi semua villa owner itu dalam satu tanggal; owner bisa
+     hanya berisi semua lokasi owner itu dalam satu tanggal; owner bisa
      Print A4 / Unduh PDF sendiri dengan bersih.
    - Admin cukup 5 menu: Dashboard (jadwal terdekat, sudah/belum dicek,
-     villa bermasalah, keputusan owner masuk), Input Laporan, Data Villa,
-     Laporan (tab Semua Laporan / Per Tanggal / Semua Villa), Keluar.
+     lokasi bermasalah, keputusan owner masuk), Input Laporan, Data Lokasi,
+     Laporan (tab Semua Laporan / Per Tanggal / Semua Lokasi), Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
-     laporan tersimpan dan di Data Villa. Tombol keputusan hanya untuk
+     laporan tersimpan dan di Data Lokasi. Tombol keputusan hanya untuk
      owner; admin melihat hasilnya.
    - Tamu: menu hanya Chat WhatsApp; halaman awal sudah form kode owner,
      tanpa tautan /admin.
@@ -69,8 +78,8 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
   `SUPABASE_SERVICE_ROLE_KEY` (diisi Diyan di Vercel, tidak di repo).
 - **Login admin**: buka `/admin`, kode dari env `LAPORAN_KODE_ADMIN`
   (diisi Diyan sendiri di Vercel, minimal 8 karakter, lalu Redeploy).
-- **Login owner**: satu kode owner per owner dari menu Admin → Data Villa →
-  tombol "Kode Owner" pada villa itu, dikirim ke owner lewat WhatsApp.
+- **Login owner**: satu kode owner per owner dari menu Admin → Data Lokasi →
+  tombol "Kode Owner" pada lokasi itu, dikirim ke owner lewat WhatsApp.
   Admin bisa **membuat kode sendiri yang mudah diingat owner** (8-40
   karakter, ada huruf dan angka, huruf besar/kecil tidak dibedakan),
   menggantinya kapan saja, atau kembali ke kode otomatis
@@ -78,22 +87,22 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
   sama dengan kode admin/owner lain, dan hanya hash-nya yang disimpan
   server (`app_settings` kunci `laporan_owner_kode`, tanpa SQL baru);
   begitu aktif, kode otomatis/lama owner itu tidak berlaku lagi.
-  Owner dikenali dari nama owner pada data villa: tulis nama
-  owner yang sama pada tiap villanya, satu kode membuka semua villa owner itu
-  dan hanya villa itu.
+  Owner dikenali dari nama owner pada data lokasi: tulis nama
+  owner yang sama pada tiap lokasinya, satu kode membuka semua lokasi owner itu
+  dan hanya lokasi itu.
 - Foto bukti masuk bucket Storage privat `laporan-foto` (dibuat otomatis
   server), tampil ke owner lewat tautan bertanda tangan 1 jam. Sebelum
   unggah, foto dikompres di browser (lebar maks 1600px, JPEG kualitas
   0,8 turun bertahap, target di bawah 500 KB) supaya hemat kuota
   Storage gratis 1 GB; ukuran sebelum → sesudah ditampilkan sesudah
   unggah. Foto JPEG yang sudah di bawah 500 KB tidak dikompres ulang.
-- Data villa asli dimasukkan admin sesudah login. Data contoh hanya tampil
+- Data lokasi asli dimasukkan admin sesudah login. Data contoh hanya tampil
   di mode admin bila belum ada data asli; tamu/owner tidak melihat contoh.
-- **Anti double klik/simpan**: semua tombol simpan (villa, edit, laporan,
+- **Anti double klik/simpan**: semua tombol simpan (lokasi, edit, laporan,
   foto, keputusan owner, login, hapus) mati (disabled) dan bertuliskan
   "Menyimpan…" selama proses, klik kedua diabaikan. Server juga menolak
   permintaan sama yang datang bersamaan (409) dan simpan ulang bersifat
-  idempoten: villa/laporan/foto yang sama tidak menjadi dobel.
+  idempoten: lokasi/laporan/foto yang sama tidak menjadi dobel.
 
 ## Struktur kode (terbaca manusia)
 ```
@@ -102,9 +111,9 @@ css/style.css               tampilan layar
 css/print.css               tampilan cetak A4 (hanya lembar laporan)
 js/data.js                  data contoh + template item cek
 js/app.js                   logika: beranda, per tanggal, detail,
-                            semua villa, admin input, data villa, masuk
+                            semua lokasi, admin input, data lokasi, masuk
 api/laporan.js              API server Vercel: login admin/owner,
-                            tambah/edit/hapus villa, simpan laporan/foto, keputusan owner
+                            tambah/edit/hapus lokasi, simpan laporan/foto, keputusan owner
 supabase/laporan-cctv.sql   SQL tabel laporan_* (dijalankan Diyan)
 supabase/laporan-kategori-kamera.sql  SQL aditif kategori+jumlah kamera
 docs/DATABASE.md            panduan database + akses terbatas
@@ -119,4 +128,4 @@ Buka `index.html` langsung, atau `npx serve .`
 Situs statis + satu API server Vercel (`api/laporan.js`), tanpa build.
 Env wajib di Vercel: lihat `.env.example`. Langkah domain di `docs/DEPLOY.md`.
 
-- Admin UX (2026-12-17): menu besar berikon + keterangan + tanda aktif, dashboard progres jadwal + kartu aksi besar + klik villa belum dicek langsung input, input laporan navigasi 5 langkah + tombol simpan melayang.
+- Admin UX (2026-12-17): menu besar berikon + keterangan + tanda aktif, dashboard progres jadwal + kartu aksi besar + klik lokasi belum dicek langsung input, input laporan navigasi 5 langkah + tombol simpan melayang.

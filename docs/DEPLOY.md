@@ -6,8 +6,8 @@ it.gtg.my.id) atau Cloudflare Pages. DNS tidak diubah sebelum Diyan setuju.
 ## Jalur A — Vercel (disarankan)
 1. Buka vercel.com → Add New → Project → Import repo `diyansantoso/laporan-gtg`.
 2. Framework Preset: Other. Build Command kosong, Output Directory kosong (root).
-3. Deploy. Cek alamat `*.vercel.app` yang diberikan: halaman Semua Villa tampil,
-   klik villa, riwayat, Print A4.
+3. Deploy. Cek alamat `*.vercel.app` yang diberikan: halaman Semua Lokasi tampil,
+   klik lokasi, riwayat, Print A4.
 4. Project → Settings → Domains → Add `laporan.gtg.my.id`.
    Vercel menampilkan record DNS yang harus dibuat (biasanya CNAME
    `laporan` → `cname.vercel-dns.com`; ikuti persis yang tampil di layar).
@@ -31,7 +31,7 @@ it.gtg.my.id) atau Cloudflare Pages. DNS tidak diubah sebelum Diyan setuju.
 - `vercel.json` dan `_headers` sudah disiapkan: halaman noindex
   (laporan owner tidak untuk Google) dan header keamanan dasar.
 - Data sekarang contoh berlabel; input Admin masih localStorage browser.
-  Sebelum data villa asli tayang: jalankan SQL `supabase/laporan-cctv.sql`
+  Sebelum data lokasi asli tayang: jalankan SQL `supabase/laporan-cctv.sql`
   di project Supabase GTG, bangun API server, dan pasang akses terbatas
   (login admin + tautan/login owner, atau Cloudflare Access).
   Panduan: `docs/DATABASE.md`.

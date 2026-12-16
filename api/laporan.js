@@ -12,10 +12,10 @@
 //                               (minimal 8 karakter)
 //
 // Login owner: satu kode per owner. Admin bisa membuat kode owner
-// sendiri yang mudah diingat owner (Data Villa -> Kode Owner), atau
+// sendiri yang mudah diingat owner (Data Lokasi -> Kode Owner), atau
 // memakai kode otomatis GTG-XXXX-XXXX-XXXX. Owner memasukkan kode
-// itu di halaman awal; kode tersebut membuka semua villa CCTV
-// dengan nama owner yang sama, dan hanya villa itu.
+// itu di halaman awal; kode tersebut membuka semua lokasi CCTV
+// dengan nama owner yang sama, dan hanya lokasi itu.
 // Admin GTG masuk terpisah lewat /admin.
 // ============================================================
 
@@ -94,12 +94,12 @@ function bacaSesi(req) {
   } catch { return null; }
 }
 
-/* ---------- Kode owner: satu kode untuk semua villanya ---------- */
-// Owner dikenali dari nama owner pada data villa. Semua villa dengan
+/* ---------- Kode owner: satu kode untuk semua lokasinya ---------- */
+// Owner dikenali dari nama owner pada data lokasi. Semua lokasi dengan
 // nama owner yang sama memakai satu kode dan terbuka bersama. Kode
 // diturunkan dari rahasia server + nama owner ternormalisasi, jadi
 // admin bisa menampilkannya kapan saja tanpa menyimpan kode di
-// database. Bila nama owner kosong, kode lama per villa dipakai.
+// database. Bila nama owner kosong, kode lama per lokasi dipakai.
 function kunciOwner(namaOwner) {
   return String(namaOwner || "")
     .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
@@ -120,8 +120,8 @@ function kodeOwnerUntuk(villa) {
     ? buatKodeOwner("owner-group:" + kunci)
     : buatKodeOwner("owner:" + (villa?.id || villa));
 }
-// Kode lama per villa tetap diterima saat login, lalu sesi langsung
-// diperluas ke semua villa milik owner yang sama.
+// Kode lama per lokasi tetap diterima saat login, lalu sesi langsung
+// diperluas ke semua lokasi milik owner yang sama.
 function kodeOwnerLama(villaId) {
   return buatKodeOwner("owner:" + villaId);
 }
@@ -162,7 +162,7 @@ function pesanKodeCustomTidakSah(kode) {
   if (!/^[A-Z0-9][A-Z0-9 ._-]*$/.test(k))
     return "Kode owner hanya boleh huruf, angka, spasi, titik, garis bawah, dan tanda hubung.";
   if (!/[A-Z]/.test(k) || !/[0-9]/.test(k))
-    return "Kode owner harus ada huruf dan angkanya, misalnya VillaBudi2026, supaya tidak mudah ditebak.";
+    return "Kode owner harus ada huruf dan angkanya, misalnya LokasiBudi2026, supaya tidak mudah ditebak.";
   const lemah = ["12345678", "123456789", "PASSWORD1", "QWERTY123",
     "ABCDEFG1", "OWNER123", "VILLA123", "GTG12345"];
   if (lemah.includes(k.replace(/[^A-Z0-9]/g, "")) || /^(.)\1+$/.test(k))
@@ -196,7 +196,7 @@ async function simpanKodeCustom(peta) {
       value: JSON.stringify(peta) }),
   });
 }
-// Info kode yang sedang berlaku untuk satu villa/owner.
+// Info kode yang sedang berlaku untuk satu lokasi/owner.
 async function infoKodeOwner(villa) {
   const ownerKey = kunciOwner(villa?.owner_nama || villa?.owner);
   const peta = ownerKey ? await bacaKodeCustom() : {};
@@ -260,7 +260,7 @@ const KELAS_KAPAN = { Segera: "offline", Berikutnya: "perhatian", Pantau: "norma
 async function ambilData(sesi) {
   const semuaVillaAktif = await rest(
     "laporan_villa?select=*&aktif=eq.true&order=dibuat_pada.asc");
-  // Owner hanya menerima villa-villa miliknya (satu kode, banyak villa).
+  // Owner hanya menerima lokasi-lokasi miliknya (satu kode, banyak lokasi).
   const villas = sesi.peran === "owner"
     ? villaMilikOwner(semuaVillaAktif, sesi)
     : semuaVillaAktif;
@@ -362,9 +362,9 @@ function tolakSedangProses(res) {
   return kirim(res, 409, { ok: false,
     pesan: "Sedang diproses, jangan klik lagi. Tunggu sampai selesai." });
 }
-// Hasil simpan villa baru diingat sebentar menurut kunci idempoten
-// dari form: kirim ulang form yang sama mengembalikan villa yang
-// sama, bukan membuat villa dobel.
+// Hasil simpan lokasi baru diingat sebentar menurut kunci idempoten
+// dari form: kirim ulang form yang sama mengembalikan lokasi yang
+// sama, bukan membuat lokasi dobel.
 const hasilSimpanVilla = new Map(); // kunci -> {hash, hasil, waktu}
 function ingatHasilSimpanVilla(kunci, hash, hasil) {
   const kini = Date.now();
@@ -410,7 +410,7 @@ module.exports = async (req, res) => {
     }
     const body = await bacaBody(req);
 
-    /* --- Login admin (kode env) / owner (satu kode semua villanya) ---
+    /* --- Login admin (kode env) / owner (satu kode semua lokasinya) ---
        aksi "masuk-admin" khusus halaman /admin: hanya kode admin yang
        diterima, kode owner ditolak supaya /admin hanya untuk Diyan. */
     if (aksi === "masuk" || aksi === "masuk-admin") {
@@ -437,7 +437,7 @@ module.exports = async (req, res) => {
           pesan: "Halaman /admin hanya untuk admin GTG. Kode owner tidak bisa masuk dari sini." });
       }
       // Kode owner buatan admin dicek dulu: satu kode membuka semua
-      // villa owner itu. Owner yang sudah punya kode buatan sendiri
+      // lokasi owner itu. Owner yang sudah punya kode buatan sendiri
       // TIDAK bisa lagi masuk dengan kode otomatis/lama, jadi kode
       // yang diganti benar-benar tercabut.
       const villas = await rest(
@@ -450,8 +450,8 @@ module.exports = async (req, res) => {
         ? villas.find((v) => kunciOwner(v.owner_nama) === ownerKeyCustom)
         : null;
       if (!villa && !ownerKeyCustom) {
-        // Kode otomatis: cocokkan kelompok owner tiap villa aktif.
-        // Kode lama per villa juga diterima dan membuka semua villa
+        // Kode otomatis: cocokkan kelompok owner tiap lokasi aktif.
+        // Kode lama per lokasi juga diterima dan membuka semua lokasi
         // milik owner yang sama, kecuali owner itu sudah memakai
         // kode buatan sendiri.
         const kodeBersih = kode.toUpperCase();
@@ -490,7 +490,7 @@ module.exports = async (req, res) => {
       return true;
     };
 
-    /* --- Admin: data villa baru (dibuat sekali) --- */
+    /* --- Admin: data lokasi baru (dibuat sekali) --- */
     if (aksi === "simpan-villa") {
       if (!wajibAdmin()) return;
       const nama = String(body.nama || "").trim();
@@ -503,7 +503,7 @@ module.exports = async (req, res) => {
           || jumlahKamera < 1 || jumlahKamera > 64
           || daftarKamera.length !== jumlahKamera) {
         return kirim(res, 400, { ok: false,
-          pesan: "Nama villa, jenis sistem CCTV, dan jumlah kamera terpasang (1-64) wajib benar." });
+          pesan: "Nama lokasi, jenis sistem CCTV, dan jumlah kamera terpasang (1-64) wajib benar." });
       }
       if (new Set(daftarKamera.map((n) => n.toLowerCase())).size !== daftarKamera.length) {
         return kirim(res, 400, { ok: false,
@@ -514,7 +514,7 @@ module.exports = async (req, res) => {
         owner_nama: String(body.owner || "").trim(), aktif: true,
       };
       // Idempoten: form yang sama dikirim ulang (klik dua kali /
-      // respon hilang) mengembalikan villa yang sama, bukan dobel.
+      // respon hilang) mengembalikan lokasi yang sama, bukan dobel.
       const hashIsi = sha256(JSON.stringify([nama, barisVilla.area,
         barisVilla.owner_nama, kategoriKamera, jumlahKamera, daftarKamera]))
         .toString("hex");
@@ -539,7 +539,7 @@ module.exports = async (req, res) => {
             kategori_kamera: kategoriKamera, jumlah_kamera: jumlahKamera }),
         });
       } catch (e) {
-        // SQL aditif kategori/jumlah belum dijalankan: villa tetap
+        // SQL aditif kategori/jumlah belum dijalankan: lokasi tetap
         // tersimpan, kategori menyusul setelah SQL dijalankan.
         if (!/kategori_kamera|jumlah_kamera|column|schema cache/i.test(e.message)) throw e;
         [villa] = await rest("laporan_villa", {
@@ -547,9 +547,9 @@ module.exports = async (req, res) => {
           headers: { Prefer: "return=representation" },
           body: JSON.stringify(barisVilla),
         });
-        peringatan = "Villa tersimpan, tetapi kategori/jumlah kamera belum " +
+        peringatan = "Lokasi tersimpan, tetapi kategori/jumlah kamera belum " +
           "masuk database. Jalankan SQL supabase/laporan-kategori-kamera.sql " +
-          "di Supabase GTG, lalu buat ulang/edit data villa ini.";
+          "di Supabase GTG, lalu buat ulang/edit data lokasi ini.";
       }
       await rest("laporan_kamera", {
         method: "POST",
@@ -567,7 +567,7 @@ module.exports = async (req, res) => {
       return kirim(res, 200, hasilVilla);
     }
 
-    /* --- Admin: edit/update data villa (kode owner + riwayat tetap) --- */
+    /* --- Admin: edit/update data lokasi (kode owner + riwayat tetap) --- */
     if (aksi === "edit-villa") {
       if (!wajibAdmin()) return;
       const villaId = String(body.villaId || "");
@@ -581,7 +581,7 @@ module.exports = async (req, res) => {
           || jumlahKamera < 1 || jumlahKamera > 64
           || daftarKamera.length !== jumlahKamera) {
         return kirim(res, 400, { ok: false,
-          pesan: "Nama villa, jenis sistem CCTV, dan jumlah kamera terpasang (1-64) wajib benar." });
+          pesan: "Nama lokasi, jenis sistem CCTV, dan jumlah kamera terpasang (1-64) wajib benar." });
       }
       if (new Set(daftarKamera.map((n) => n.toLowerCase())).size !== daftarKamera.length) {
         return kirim(res, 400, { ok: false, pesan: "Nama/lokasi kamera tidak boleh sama." });
@@ -591,7 +591,7 @@ module.exports = async (req, res) => {
       }
       const [ada] = await rest(
         `laporan_villa?select=id,owner_nama&id=eq.${encodeURIComponent(villaId)}`);
-      if (!ada) return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
+      if (!ada) return kirim(res, 404, { ok: false, pesan: "Data lokasi tidak ditemukan." });
 
       const barisVilla = {
         nama, area: String(body.area || "Bali").trim(),
@@ -612,9 +612,9 @@ module.exports = async (req, res) => {
           headers: { Prefer: "return=representation" },
           body: JSON.stringify(barisVilla),
         });
-        peringatan = "Data villa terupdate, tetapi kategori/jumlah kamera belum " +
+        peringatan = "Data lokasi terupdate, tetapi kategori/jumlah kamera belum " +
           "masuk database. Jalankan SQL supabase/laporan-kategori-kamera.sql " +
-          "di Supabase GTG, lalu edit villa ini sekali lagi.";
+          "di Supabase GTG, lalu edit lokasi ini sekali lagi.";
       }
 
       // Daftar kamera diselaraskan tanpa menghapus baris lama:
@@ -649,7 +649,7 @@ module.exports = async (req, res) => {
         }
       }
       // Nama owner diganti (mis. ejaan diperbaiki): kode buatan
-      // sendiri ikut pindah ke nama baru bila tidak ada villa lain
+      // sendiri ikut pindah ke nama baru bila tidak ada lokasi lain
       // yang masih memakai nama lama dan nama baru belum punya kode
       // sendiri, jadi owner tidak kehilangan kodenya.
       const kunciLama = kunciOwner(ada.owner_nama);
@@ -675,7 +675,7 @@ module.exports = async (req, res) => {
         ...(peringatan ? { peringatan } : {}) });
     }
 
-    /* --- Admin: hapus/delete villa permanen (wajib konfirmasi) --- */
+    /* --- Admin: hapus/delete lokasi permanen (wajib konfirmasi) --- */
     if (aksi === "hapus-villa") {
       if (!wajibAdmin()) return;
       const villaId = String(body.villaId || "");
@@ -685,13 +685,13 @@ module.exports = async (req, res) => {
       }
       const [villa] = await rest(
         `laporan_villa?select=id,nama&id=eq.${encodeURIComponent(villaId)}`);
-      if (!villa) return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
-      // Konfirmasi wajib: ketik DELETE atau nama villa persis.
+      if (!villa) return kirim(res, 404, { ok: false, pesan: "Data lokasi tidak ditemukan." });
+      // Konfirmasi wajib: ketik DELETE atau nama lokasi persis.
       if (konfirmasi !== "DELETE" && konfirmasi !== villa.nama) {
         return kirim(res, 400, { ok: false,
-          pesan: `Konfirmasi tidak cocok. Ketik DELETE atau nama villa persis: ${villa.nama}` });
+          pesan: `Konfirmasi tidak cocok. Ketik DELETE atau nama lokasi persis: ${villa.nama}` });
       }
-      // Hapus foto bukti villa ini dari bucket privat dulu.
+      // Hapus foto bukti lokasi ini dari bucket privat dulu.
       const cek = await rest(
         `laporan_cek?select=id&villa_id=eq.${encodeURIComponent(villaId)}`);
       if (cek.length) {
@@ -704,15 +704,15 @@ module.exports = async (req, res) => {
           }).catch(() => {}); // baris database tetap dihapus walau storage gagal
         }
       }
-      // Hapus villa ini saja (filter id); kamera, laporan/riwayat,
+      // Hapus lokasi ini saja (filter id); kamera, laporan/riwayat,
       // item, rekomendasi, dan baris foto ikut terhapus cascade.
-      // Villa lain + kode owner-nya tidak tersentuh.
+      // Lokasi lain + kode owner-nya tidak tersentuh.
       const terhapus = await rest(
         `laporan_villa?id=eq.${encodeURIComponent(villaId)}`, {
           method: "DELETE", headers: { Prefer: "return=representation" },
         });
       if (!terhapus.length) {
-        return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
+        return kirim(res, 404, { ok: false, pesan: "Data lokasi tidak ditemukan." });
       }
       return kirim(res, 200, { ok: true, villaId, nama: villa.nama });
     }
@@ -720,7 +720,7 @@ module.exports = async (req, res) => {
     /* --- Admin: kode owner (otomatis / buatan sendiri) ---
        "kode-owner" menampilkan kode yang sedang berlaku,
        "simpan-kode-owner" membuat/mengganti kode buatan admin per
-       owner (semua villanya), "hapus-kode-owner" kembali ke kode
+       owner (semua lokasinya), "hapus-kode-owner" kembali ke kode
        otomatis. Kode buatan sendiri hanya disimpan hash-nya. */
     if (aksi === "kode-owner" || aksi === "simpan-kode-owner"
         || aksi === "hapus-kode-owner") {
@@ -729,7 +729,7 @@ module.exports = async (req, res) => {
       const villas = await rest(
         "laporan_villa?select=id,nama,owner_nama&aktif=eq.true");
       const villa = villas.find((v) => v.id === villaId);
-      if (!villa) return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
+      if (!villa) return kirim(res, 404, { ok: false, pesan: "Data lokasi tidak ditemukan." });
       const ownerKey = kunciOwner(villa.owner_nama);
       const milikOwner = villaMilikOwner(villas, { ownerKey, villaId: villa.id });
       const dasar = { ok: true, villa: villa.nama,
@@ -744,7 +744,7 @@ module.exports = async (req, res) => {
       }
       if (!ownerKey) {
         return kirim(res, 400, { ok: false,
-          pesan: "Isi nama owner pada data villa dulu, baru kode owner buatan sendiri bisa dibuat untuk semua villanya." });
+          pesan: "Isi nama owner pada data lokasi dulu, baru kode owner buatan sendiri bisa dibuat untuk semua lokasinya." });
       }
       if (!ambilKunciProses(res, "kode-owner:" + ownerKey)) {
         return tolakSedangProses(res);
@@ -765,7 +765,7 @@ module.exports = async (req, res) => {
       const tidakSah = pesanKodeCustomTidakSah(kodeBaru);
       if (tidakSah) return kirim(res, 400, { ok: false, pesan: tidakSah });
       // Tidak boleh bentrok: kode admin, kode owner lain, dan kode
-      // otomatis villa mana pun.
+      // otomatis lokasi mana pun.
       if (KODE_ADMIN && samaAman(normalisasiKodeCustom(kodeBaru),
           normalisasiKodeCustom(KODE_ADMIN))) {
         return kirim(res, 400, { ok: false,
@@ -790,17 +790,17 @@ module.exports = async (req, res) => {
       return kirim(res, 200, { ...dasar, kodeCustomAktif: true,
         kodeOwner: "",
         pesan: `Kode owner buatan sendiri tersimpan untuk ${dasar.owner || "owner ini"} ` +
-          `dan membuka ${milikOwner.length} villanya. Kode otomatis/lama owner ini tidak berlaku lagi. ` +
+          `dan membuka ${milikOwner.length} lokasinya. Kode otomatis/lama owner ini tidak berlaku lagi. ` +
           "Kirim kode barunya ke owner lewat WhatsApp." });
     }
 
-    /* --- Admin: simpan laporan satu villa satu tanggal --- */
+    /* --- Admin: simpan laporan satu lokasi satu tanggal --- */
     if (aksi === "simpan-laporan") {
       if (!wajibAdmin()) return;
       const lap = body.laporan || {};
       const statusSah = ["normal", "perhatian", "offline"];
       if (!lap.villaId || !/^\d{4}-\d{2}-\d{2}$/.test(lap.tanggalISO || "")) {
-        return kirim(res, 400, { ok: false, pesan: "Villa yang dicek dan tanggal pengecekan wajib benar." });
+        return kirim(res, 400, { ok: false, pesan: "Lokasi yang dicek dan tanggal pengecekan wajib benar." });
       }
       if (!ambilKunciProses(res,
           `laporan:${lap.villaId}:${lap.tanggalISO}`)) {
@@ -814,22 +814,22 @@ module.exports = async (req, res) => {
       const kunjungan = /^\d{4}-\d{2}-\d{2}$/.test(lap.kunjunganBerikutnyaISO || "")
         ? lap.kunjunganBerikutnyaISO : null;
 
-      // Anti-dobel satu villa satu tanggal: laporan yang sudah ada
+      // Anti-dobel satu lokasi satu tanggal: laporan yang sudah ada
       // hanya boleh DIEDIT (mode "edit" dari form yang memuat laporan
       // itu). Membuat laporan baru pada tanggal yang sama ditolak,
-      // jadi tidak pernah ada dua laporan villa yang sama hari yang sama.
+      // jadi tidak pernah ada dua laporan lokasi yang sama hari yang sama.
       const [cekAda] = await rest(
         `laporan_cek?select=id&villa_id=eq.${encodeURIComponent(lap.villaId)}` +
         `&tanggal=eq.${encodeURIComponent(lap.tanggalISO)}`);
       if (cekAda && lap.mode !== "edit") {
         return kirim(res, 409, { ok: false,
-          pesan: `Sudah ada laporan villa ini tanggal ${labelTanggal(lap.tanggalISO)}. ` +
+          pesan: `Sudah ada laporan lokasi ini tanggal ${labelTanggal(lap.tanggalISO)}. ` +
             "Laporan dobel hari yang sama tidak bisa dibuat; " +
             "muat ulang form Input Laporan lalu edit laporan yang sudah ada." });
       }
       if (!cekAda && lap.mode === "edit") {
         return kirim(res, 409, { ok: false,
-          pesan: `Laporan villa ini tanggal ${labelTanggal(lap.tanggalISO)} ` +
+          pesan: `Laporan lokasi ini tanggal ${labelTanggal(lap.tanggalISO)} ` +
             "yang mau diedit tidak ditemukan. Muat ulang form Input Laporan." });
       }
 
@@ -901,14 +901,14 @@ module.exports = async (req, res) => {
       const { villaId, tanggalISO, keterangan, dataBase64, mime } = body;
       if (!villaId || !tanggalISO || !dataBase64) {
         return kirim(res, 400, { ok: false,
-          pesan: "Simpan hasil pengecekan dulu, lalu unggah foto bukti untuk villa dan tanggal itu." });
+          pesan: "Simpan hasil pengecekan dulu, lalu unggah foto bukti untuk lokasi dan tanggal itu." });
       }
       const [cek] = await rest(
         `laporan_cek?select=id&villa_id=eq.${encodeURIComponent(villaId)}` +
         `&tanggal=eq.${encodeURIComponent(tanggalISO)}`);
       if (!cek) {
         return kirim(res, 404, { ok: false,
-          pesan: "Hasil pengecekan villa pada tanggal itu belum tersimpan." });
+          pesan: "Hasil pengecekan lokasi pada tanggal itu belum tersimpan." });
       }
       const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
       // Nama file dari isi foto + keterangan: unggah foto yang sama
@@ -957,7 +957,7 @@ module.exports = async (req, res) => {
         return tolakSedangProses(res);
       }
       if (sesi.peran === "owner") {
-        // Owner boleh memutuskan laporan villa mana pun miliknya.
+        // Owner boleh memutuskan laporan lokasi mana pun miliknya.
         const [cekAwal] = await rest(
           `laporan_cek?select=id,villa_id&id=eq.${encodeURIComponent(cekId)}`);
         const villas = await rest(

@@ -1,6 +1,6 @@
 // ============================================================
 // DATA CONTOH LAPORAN CCTV — BUKAN PELANGGAN ASLI
-// Data villa asli nanti masuk lewat menu Input Laporan (Admin) dan
+// Data lokasi asli nanti masuk lewat menu Input Laporan (Admin) dan
 // database Supabase GTG (lihat docs/DATABASE.md + supabase/).
 // Jadwal laporan: tanggal 16 dan 30/1 setiap bulan.
 // ============================================================
@@ -32,26 +32,26 @@ const LABEL_KAPAN = {
   "Pantau": "Dipantau saja",
 };
 
-// Pilihan kategori kamera saat data villa dibuat (sekali).
+// Pilihan kategori kamera saat data lokasi dibuat (sekali).
 // kabel/perekam/target ditampilkan sebagai keterangan pilihan di form admin;
 // ringkas yang tampil ringkas ke owner.
 const KATEGORI_KAMERA = [
   { nilai: "analog", nama: "CCTV Analog",
     kabel: "Kabel Koaksial + Kabel Power", perekam: "DVR (wajib)",
-    target: "Villa/rumah dengan sistem lama", ringkas: "CCTV Analog \u00b7 DVR" },
+    target: "Rumah/villa dengan sistem lama", ringkas: "CCTV Analog \u00b7 DVR" },
   { nilai: "ip-poe", nama: "IP Camera Pro (PoE)",
     kabel: "1 Kabel LAN (data + listrik)", perekam: "NVR (wajib)",
-    target: "Villa besar, kantor, gudang, area luas", ringkas: "IP Camera Pro (PoE) \u00b7 NVR" },
+    target: "Kantor, gudang, villa besar, area luas", ringkas: "IP Camera Pro (PoE) \u00b7 NVR" },
   { nilai: "smart-wifi", nama: "Smart IP Camera",
     kabel: "Tanpa kabel data (Wi-Fi) + kabel adaptor / baterai",
     perekam: "MicroSD / Cloud (opsional ke NVR)",
-    target: "Villa kecil, rumah, toko kecil", ringkas: "Smart IP Camera \u00b7 MicroSD / Cloud" },
+    target: "Rumah, toko kecil, villa kecil", ringkas: "Smart IP Camera \u00b7 MicroSD / Cloud" },
 ];
 function kategoriKamera(nilai) {
   return KATEGORI_KAMERA.find((k) => k.nilai === nilai) || null;
 }
 
-// Item template selain kamera, dicek di setiap villa.
+// Item template selain kamera, dicek di setiap lokasi.
 const ITEM_SISTEM = [
   { kunci: "rekaman", nama: "Putar ulang hasil rekaman",
     nilaiOk: "Bisa diputar ulang",
@@ -102,7 +102,7 @@ const VILLA_CONTOH = [
           { teks: "Cek lagi gambar malam kamera kolam renang pada kunjungan berikutnya.", kapan: "Kunjungan berikutnya", kelas: "perhatian" },
         ],
         fokusBerikutnya: "gudang + kolam. Barang dibawa: konektor & kabel cadangan.",
-        kesimpulan: "Perlu Perhatian. Sistem CCTV villa masih berfungsi dan merekam. Satu kamera offline menunggu persetujuan perbaikan, satu kamera dipantau kunjungan berikutnya. Rekaman, penyimpanan, dan akses HP tidak ada masalah.",
+        kesimpulan: "Perlu Perhatian. Sistem CCTV di lokasi ini masih berfungsi dan merekam. Satu kamera offline menunggu persetujuan perbaikan, satu kamera dipantau kunjungan berikutnya. Rekaman, penyimpanan, dan akses HP tidak ada masalah.",
       },
       {
         tanggalISO: "2026-12-01", tanggal: "1 Des 2026", jam: "10.00–10.45 WITA",
@@ -143,7 +143,7 @@ const VILLA_CONTOH = [
     ],
   },
   {
-    id: "villa-contoh-b", nama: "Villa Contoh B", area: "Denpasar, Bali (contoh)", owner: "Owner contoh", kategoriKamera: "smart-wifi", jumlahKamera: 6,
+    id: "villa-contoh-b", nama: "Rumah Contoh B", area: "Denpasar, Bali (contoh)", owner: "Owner contoh", kategoriKamera: "smart-wifi", jumlahKamera: 6,
     laporan: [
       {
         tanggalISO: "2026-12-16", tanggal: "16 Des 2026", jam: "13.00–13.40 WITA",
