@@ -630,8 +630,12 @@ function halamanAdmin() {
           <option>Kamera bermasalah (sebelum)</option>
           <option>Kamera bermasalah (sesudah)</option>
         </select></label>
-        <label>File foto <input id="fotoFile" type="file" accept="image/*"></label>
+        <label>File foto <input id="fotoFile" type="file" accept="image/*"
+          onchange="tampilInfoFoto(this)"></label>
       </div>
+      <p class="catatan-kecil" id="fotoInfo">Foto otomatis dikompres di HP/browser
+        sebelum unggah (lebar maks 1600px, JPEG, target di bawah 500 KB, tetap
+        terbaca) supaya hemat tempat penyimpanan.</p>
       <p class="aksi-baris"><button class="tombol" type="button"
         onclick="unggahFotoAdmin(this)">Unggah Foto Bukti</button></p>
       <p class="aksi-baris">
@@ -712,29 +716,144 @@ async function simpanLaporanAdmin(tombol) {
   window.scrollTo(0, 0);
   } finally { selesai(); }
 }
+/* ---------- Kompresi foto bukti di browser ----------
+   Supaya bucket Storage gratis (1 GB) awet: foto dikecilkan
+   sebelum unggah, lebar maks 1600px, JPEG kualitas 0,8, dan
+   kualitas/lebar diturunkan bertahap sampai di bawah 500 KB
+   bila bisa, tanpa membuat tulisan di foto tidak terbaca. */
+const FOTO_LEBAR_MAKS = 1600;
+const FOTO_TARGET_BYTE = 500 * 1024;
+function formatUkuran(byte) {
+  if (byte < 1024) return byte + " B";
+  if (byte < 1024 * 1024)
+    return (byte / 1024).toFixed(0).replace(".", ",") + " KB";
+  return (byte / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+}
+function tampilInfoFoto(input) {
+  const info = document.getElementById("fotoInfo");
+  const file = input.files?.[0];
+  if (!info || !file) return;
+  info.textContent = `Foto dipilih: ${file.name} (${formatUkuran(file.size)}). ` +
+    "Saat diunggah foto dikompres otomatis: lebar maks 1600px, JPEG, " +
+    "target di bawah 500 KB.";
+}
+async function bacaGambar(file) {
+  // createImageBitmap menghormati orientasi foto HP (EXIF).
+  if (window.createImageBitmap) {
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+      return { sumber: bmp, lebar: bmp.width, tinggi: bmp.height,
+        tutup: () => bmp.close?.() };
+    } catch { /* coba cara lain di bawah */ }
+    try {
+      const bmp = await createImageBitmap(file);
+      return { sumber: bmp, lebar: bmp.width, tinggi: bmp.height,
+        tutup: () => bmp.close?.() };
+    } catch { /* coba cara lain di bawah */ }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((berhasil, gagal) => {
+      const i = new Image();
+      i.onload = () => berhasil(i);
+      i.onerror = gagal;
+      i.src = url;
+    });
+    return { sumber: img, lebar: img.naturalWidth, tinggi: img.naturalHeight,
+      tutup: () => URL.revokeObjectURL(url) };
+  } catch (e) {
+    URL.revokeObjectURL(url);
+    throw e;
+  }
+}
+async function kompresFoto(file) {
+  // Foto JPEG yang sudah kecil dan tidak terlalu lebar: pakai apa
+  // adanya, tidak perlu dikompres ulang (kualitas tidak turun).
+  let gambar;
+  try {
+    gambar = await bacaGambar(file);
+  } catch {
+    if (file.size <= FOTO_TARGET_BYTE)
+      return { blob: file, mime: file.type || "image/jpeg", dikompres: false };
+    throw new Error("format foto ini tidak bisa dibaca browser untuk " +
+      "dikompres. Simpan/ekspor dulu sebagai JPG, lalu unggah lagi.");
+  }
+  try {
+    if (file.type === "image/jpeg" && file.size <= FOTO_TARGET_BYTE &&
+        gambar.lebar <= FOTO_LEBAR_MAKS)
+      return { blob: file, mime: "image/jpeg", dikompres: false };
+    const lebarAwal = Math.min(FOTO_LEBAR_MAKS, gambar.lebar);
+    const buatJpeg = (lebarTarget, kualitas) => new Promise((berhasil, gagal) => {
+      const tinggiTarget = Math.max(1,
+        Math.round(gambar.tinggi * lebarTarget / gambar.lebar));
+      const kanvas = document.createElement("canvas");
+      kanvas.width = lebarTarget;
+      kanvas.height = tinggiTarget;
+      const ctx = kanvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; // JPEG tidak punya transparansi
+      ctx.fillRect(0, 0, lebarTarget, tinggiTarget);
+      ctx.drawImage(gambar.sumber, 0, 0, lebarTarget, tinggiTarget);
+      kanvas.toBlob((blob) => blob ? berhasil(blob)
+        : gagal(new Error("kompresi foto gagal")), "image/jpeg", kualitas);
+    });
+    // Mulai kualitas 0,8; turun bertahap hanya bila masih > 500 KB.
+    let blob = await buatJpeg(lebarAwal, 0.8);
+    const langkah = [
+      [lebarAwal, 0.7], [lebarAwal, 0.6],
+      [Math.min(lebarAwal, 1280), 0.65],
+      [Math.min(lebarAwal, 1024), 0.6],
+      [Math.min(lebarAwal, 1024), 0.5],
+    ];
+    for (const [lebar, kualitas] of langkah) {
+      if (blob.size <= FOTO_TARGET_BYTE) break;
+      blob = await buatJpeg(lebar, kualitas);
+    }
+    // Hasil kompres lebih besar dari aslinya yang sudah kecil:
+    // pakai file asli saja.
+    if (blob.size >= file.size && file.size <= FOTO_TARGET_BYTE)
+      return { blob: file, mime: file.type || "image/jpeg", dikompres: false };
+    return { blob, mime: "image/jpeg", dikompres: true };
+  } finally {
+    gambar.tutup();
+  }
+}
 async function unggahFotoAdmin(tombol) {
-  const selesai = mulaiProses("unggah-foto", tombol, "Mengunggah…");
+  const selesai = mulaiProses("unggah-foto", tombol, "Mengompres…");
   if (!selesai) return; // klik kedua saat mengunggah: abaikan
   try {
     const v = villaAdmin();
     const file = document.getElementById("fotoFile")?.files?.[0];
     if (!v?.asli) { admin.pesan = "Foto bukti hanya untuk villa asli. Buat data villa asli dulu."; halamanAdmin(); return; }
     if (!file) { admin.pesan = "Pilih file foto dulu."; halamanAdmin(); return; }
-    if (file.size > 4 * 1024 * 1024) { admin.pesan = "Foto terlalu besar, maksimal 4 MB."; halamanAdmin(); return; }
+    if (!file.type.startsWith("image/")) { admin.pesan = "File yang dipilih bukan foto."; halamanAdmin(); return; }
+    if (file.size > 25 * 1024 * 1024) { admin.pesan = "Foto asli terlalu besar, maksimal 25 MB sebelum dikompres."; halamanAdmin(); return; }
     const keterangan = document.getElementById("fotoKet").value;
+    let hasilKompres;
+    try {
+      hasilKompres = await kompresFoto(file);
+    } catch (e) {
+      admin.pesan = "Gagal mengompres foto: " + esc(e.message);
+      halamanAdmin(); window.scrollTo(0, 0); return;
+    }
+    if (tombol) tombol.textContent = "Mengunggah…";
+    const ukuranInfo = hasilKompres.dikompres
+      ? ` Ukuran ${formatUkuran(file.size)} → ${formatUkuran(hasilKompres.blob.size)} ` +
+        "(dikompres di browser, lebar maks 1600px)."
+      : ` Ukuran ${formatUkuran(file.size)} (sudah kecil, tidak dikompres ulang).`;
     const dataBase64 = await new Promise((berhasil, gagal) => {
       const r = new FileReader();
       r.onload = () => berhasil(String(r.result).split(",")[1]);
       r.onerror = gagal;
-      r.readAsDataURL(file);
+      r.readAsDataURL(hasilKompres.blob);
     });
     try {
       const hasil = await api("unggah-foto", { villaId: v.id, tanggalISO: admin.tanggalISO,
-        keterangan, dataBase64, mime: file.type });
+        keterangan, dataBase64, mime: hasilKompres.mime });
       await muatServer();
-      admin.pesan = hasil.sudahAda
+      admin.pesan = (hasil.sudahAda
         ? "Foto yang sama sudah tersimpan sebelumnya, tidak digandakan."
-        : "Foto bukti terunggah ke bucket privat. Owner villa ini bisa melihatnya di detail laporan.";
+        : "Foto bukti terunggah ke bucket privat. Owner villa ini bisa melihatnya di detail laporan.")
+        + ukuranInfo;
     } catch (e) { admin.pesan = "Gagal unggah foto: " + esc(e.message); }
     halamanAdmin();
     window.scrollTo(0, 0);

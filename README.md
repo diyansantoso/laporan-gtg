@@ -38,7 +38,11 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
   menu Admin → Data Villa → "Kode Owner Villa Ini", dikirim ke owner lewat
   WhatsApp. Owner hanya bisa membaca villa miliknya.
 - Foto bukti masuk bucket Storage privat `laporan-foto` (dibuat otomatis
-  server), tampil ke owner lewat tautan bertanda tangan 1 jam.
+  server), tampil ke owner lewat tautan bertanda tangan 1 jam. Sebelum
+  unggah, foto dikompres di browser (lebar maks 1600px, JPEG kualitas
+  0,8 turun bertahap, target di bawah 500 KB) supaya hemat kuota
+  Storage gratis 1 GB; ukuran sebelum → sesudah ditampilkan sesudah
+  unggah. Foto JPEG yang sudah di bawah 500 KB tidak dikompres ulang.
 - Data villa asli dimasukkan admin sesudah login; sesudah ada data asli,
   data contoh tidak tampil lagi untuk yang sudah login.
 - **Anti double klik/simpan**: semua tombol simpan (villa, edit, laporan,
