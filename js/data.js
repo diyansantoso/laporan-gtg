@@ -1,6 +1,6 @@
 // ============================================================
 // DATA CONTOH LAPORAN CCTV — BUKAN PELANGGAN ASLI
-// Data villa asli nanti masuk lewat menu Admin Input dan
+// Data villa asli nanti masuk lewat menu Input Laporan (Admin) dan
 // database Supabase GTG (lihat docs/DATABASE.md + supabase/).
 // Jadwal laporan: tanggal 16 dan 30/1 setiap bulan.
 // ============================================================
@@ -12,13 +12,25 @@ const KONTAK = {
   whatsappLink: "https://wa.me/6285738127969",
 };
 
-// Status item: "normal" = OK · "perhatian" · "offline" = Tidak OK
+// Status hasil pengecekan di lokasi villa:
+// "normal" = OK, berfungsi baik · "perhatian" = masih berfungsi,
+// perlu dipantau/ditindaklanjuti · "offline" = Tidak OK, bermasalah.
 const LABEL_STATUS = {
   normal: "Normal",
   perhatian: "Perlu Perhatian",
-  offline: "Offline",
+  offline: "Ada Masalah",
 };
-const LABEL_OK = { normal: "OK", perhatian: "Perlu Perhatian", offline: "Tidak OK" };
+const LABEL_OK = {
+  normal: "OK — Normal",
+  perhatian: "Perlu Perhatian",
+  offline: "Tidak OK — Bermasalah",
+};
+// Waktu tindak lanjut rekomendasi, ditulis jelas untuk owner.
+const LABEL_KAPAN = {
+  "Segera": "Segera ditindaklanjuti",
+  "Berikutnya": "Kunjungan berikutnya",
+  "Pantau": "Dipantau saja",
+};
 
 // Pilihan kategori kamera saat data villa dibuat (sekali).
 // kabel/perekam/target ditampilkan sebagai keterangan pilihan di form admin;
@@ -26,14 +38,14 @@ const LABEL_OK = { normal: "OK", perhatian: "Perlu Perhatian", offline: "Tidak O
 const KATEGORI_KAMERA = [
   { nilai: "analog", nama: "CCTV Analog",
     kabel: "Kabel Koaksial + Kabel Power", perekam: "DVR (wajib)",
-    target: "Ruko, rumah, sistem lama", ringkas: "CCTV Analog \u00b7 DVR" },
+    target: "Villa/rumah dengan sistem lama", ringkas: "CCTV Analog \u00b7 DVR" },
   { nilai: "ip-poe", nama: "IP Camera Pro (PoE)",
     kabel: "1 Kabel LAN (data + listrik)", perekam: "NVR (wajib)",
-    target: "Kantor, gudang, pabrik, skala besar", ringkas: "IP Camera Pro (PoE) \u00b7 NVR" },
+    target: "Villa besar, kantor, gudang, area luas", ringkas: "IP Camera Pro (PoE) \u00b7 NVR" },
   { nilai: "smart-wifi", nama: "Smart IP Camera",
     kabel: "Tanpa kabel data (Wi-Fi) + kabel adaptor / baterai",
     perekam: "MicroSD / Cloud (opsional ke NVR)",
-    target: "Rumah tangga, kos-kosan, toko kecil", ringkas: "Smart IP Camera \u00b7 MicroSD / Cloud" },
+    target: "Villa kecil, rumah, toko kecil", ringkas: "Smart IP Camera \u00b7 MicroSD / Cloud" },
 ];
 function kategoriKamera(nilai) {
   return KATEGORI_KAMERA.find((k) => k.nilai === nilai) || null;
@@ -41,10 +53,22 @@ function kategoriKamera(nilai) {
 
 // Item template selain kamera, dicek di setiap villa.
 const ITEM_SISTEM = [
-  { kunci: "rekaman", nama: "Rekaman bisa diputar ulang" },
-  { kunci: "penyimpanan", nama: "Penyimpanan / harddisk" },
-  { kunci: "lihatHp", nama: "Lihat CCTV dari HP" },
-  { kunci: "alatPerekam", nama: "Alat perekam" },
+  { kunci: "rekaman", nama: "Putar ulang hasil rekaman",
+    nilaiOk: "Bisa diputar ulang",
+    keteranganOk: "Rekaman hari ini dan sebelumnya bisa dibuka kembali.",
+    petunjukCatatan: "Catatan temuan, mis. rekaman kemarin tidak bisa dibuka" },
+  { kunci: "penyimpanan", nama: "Lama rekaman tersimpan",
+    nilaiOk: "Tersimpan normal",
+    keteranganOk: "Ruang penyimpanan rekaman dalam keadaan sehat.",
+    petunjukCatatan: "Catatan temuan, mis. rekaman hanya tersimpan 3 hari" },
+  { kunci: "lihatHp", nama: "Pantau CCTV dari HP owner",
+    nilaiOk: "Bisa dipantau dari HP",
+    keteranganOk: "Semua kamera bisa dilihat dari HP, koneksi internet stabil.",
+    petunjukCatatan: "Catatan temuan, mis. aplikasi HP tidak bisa terhubung" },
+  { kunci: "alatPerekam", nama: "Kondisi alat perekam (DVR/NVR)",
+    nilaiOk: "Berfungsi normal",
+    keteranganOk: "Alat perekam menyala normal, tidak panas, area perangkat rapi.",
+    petunjukCatatan: "Catatan temuan, mis. alat perekam panas atau sering mati" },
 ];
 
 function kamera(lokasi, status, keterangan) { return { lokasi, status, keterangan }; }
@@ -69,13 +93,13 @@ const VILLA_CONTOH = [
           kamera("Teras lantai 2", "normal", "Gambar jelas."),
           kamera("Jalan masuk staf", "normal", "Gambar jelas."),
         ],
-        rekaman: sistem("normal", "Normal", "Putar ulang bisa."),
-        penyimpanan: { ...sistem("normal", "± 21 hari", "Harddisk sehat."), persen: 78 },
-        lihatHp: sistem("normal", "Bisa", "Internet stabil."),
-        alatPerekam: sistem("normal", "Normal", "Tidak panas, rapi."),
+        rekaman: sistem("normal", "Bisa diputar ulang", "Rekaman hari ini dan sebelumnya bisa dibuka kembali."),
+        penyimpanan: { ...sistem("normal", "± 21 hari", "Ruang penyimpanan rekaman dalam keadaan sehat."), persen: 78 },
+        lihatHp: sistem("normal", "Bisa dipantau dari HP", "Semua kamera bisa dilihat dari HP, koneksi internet stabil."),
+        alatPerekam: sistem("normal", "Berfungsi normal", "Alat perekam menyala normal, tidak panas, area perangkat rapi."),
         rekomendasi: [
-          { teks: "Ganti kabel/konektor kamera gudang belakang agar online lagi. Perkiraan biaya ditulis setelah survey.", kapan: "Segera", kelas: "offline" },
-          { teks: "Cek lagi gambar malam kamera kolam renang pada kunjungan berikutnya.", kapan: "Berikutnya", kelas: "perhatian" },
+          { teks: "Ganti kabel/konektor kamera gudang belakang agar gambar tampil lagi. Perkiraan biaya ditulis setelah survey.", kapan: "Segera ditindaklanjuti", kelas: "offline" },
+          { teks: "Cek lagi gambar malam kamera kolam renang pada kunjungan berikutnya.", kapan: "Kunjungan berikutnya", kelas: "perhatian" },
         ],
         fokusBerikutnya: "gudang + kolam. Barang dibawa: konektor & kabel cadangan.",
         kesimpulan: "Perlu Perhatian. Sistem CCTV villa masih berfungsi dan merekam. Satu kamera offline menunggu persetujuan perbaikan, satu kamera dipantau kunjungan berikutnya. Rekaman, penyimpanan, dan akses HP tidak ada masalah.",
@@ -86,11 +110,11 @@ const VILLA_CONTOH = [
         ringkasan: "Semua kamera tampil dan merekam. Tidak ada temuan yang perlu ditindaklanjuti.",
         kamera: ["Gerbang depan","Parkir","Ruang tamu","Kolam renang","Dapur","Gudang belakang","Teras lantai 2","Jalan masuk staf"]
           .map((n) => kamera(n, "normal", "Gambar jelas.")),
-        rekaman: sistem("normal", "Normal", "Putar ulang bisa."),
-        penyimpanan: { ...sistem("normal", "± 21 hari", "Harddisk sehat."), persen: 80 },
-        lihatHp: sistem("normal", "Bisa", "Internet stabil."),
-        alatPerekam: sistem("normal", "Normal", "Tidak panas, rapi."),
-        rekomendasi: [{ teks: "Tidak ada perbaikan. Lanjutkan pengecekan rutin.", kapan: "Pantau", kelas: "normal" }],
+        rekaman: sistem("normal", "Bisa diputar ulang", "Rekaman hari ini dan sebelumnya bisa dibuka kembali."),
+        penyimpanan: { ...sistem("normal", "± 21 hari", "Ruang penyimpanan rekaman dalam keadaan sehat."), persen: 80 },
+        lihatHp: sistem("normal", "Bisa dipantau dari HP", "Semua kamera bisa dilihat dari HP, koneksi internet stabil."),
+        alatPerekam: sistem("normal", "Berfungsi normal", "Alat perekam menyala normal, tidak panas, area perangkat rapi."),
+        rekomendasi: [{ teks: "Tidak ada perbaikan. Lanjutkan pengecekan rutin.", kapan: "Dipantau saja", kelas: "normal" }],
         fokusBerikutnya: "pengecekan rutin semua kamera.",
         kesimpulan: "Normal. Semua kamera berfungsi, rekaman dan akses HP tidak ada masalah.",
       },
@@ -108,11 +132,11 @@ const VILLA_CONTOH = [
           kamera("Teras lantai 2", "normal", "Gambar jelas."),
           kamera("Jalan masuk staf", "normal", "Gambar jelas."),
         ],
-        rekaman: sistem("normal", "Normal", "Putar ulang bisa."),
-        penyimpanan: { ...sistem("normal", "± 20 hari", "Harddisk sehat."), persen: 82 },
-        lihatHp: sistem("normal", "Bisa", "Internet stabil."),
-        alatPerekam: sistem("normal", "Normal", "Tidak panas, rapi."),
-        rekomendasi: [{ teks: "Pantau kamera parkir, bersihkan lensa berkala.", kapan: "Pantau", kelas: "normal" }],
+        rekaman: sistem("normal", "Bisa diputar ulang", "Rekaman hari ini dan sebelumnya bisa dibuka kembali."),
+        penyimpanan: { ...sistem("normal", "± 20 hari", "Ruang penyimpanan rekaman dalam keadaan sehat."), persen: 82 },
+        lihatHp: sistem("normal", "Bisa dipantau dari HP", "Semua kamera bisa dilihat dari HP, koneksi internet stabil."),
+        alatPerekam: sistem("normal", "Berfungsi normal", "Alat perekam menyala normal, tidak panas, area perangkat rapi."),
+        rekomendasi: [{ teks: "Pantau kamera parkir, bersihkan lensa berkala.", kapan: "Dipantau saja", kelas: "normal" }],
         fokusBerikutnya: "kamera parkir + pengecekan rutin.",
         kesimpulan: "Perlu Perhatian ringan. Lensa kamera parkir sudah dibersihkan, sistem merekam normal.",
       },
@@ -127,11 +151,11 @@ const VILLA_CONTOH = [
         ringkasan: "Semua kamera tampil dan merekam. Rekaman dan akses HP normal.",
         kamera: ["Gerbang","Halaman depan","Ruang keluarga","Dapur","Garasi","Belakang rumah"]
           .map((n) => kamera(n, "normal", "Gambar jelas.")),
-        rekaman: sistem("normal", "Normal", "Putar ulang bisa."),
-        penyimpanan: { ...sistem("normal", "± 30 hari", "Harddisk sehat."), persen: 65 },
-        lihatHp: sistem("normal", "Bisa", "Internet stabil."),
-        alatPerekam: sistem("normal", "Normal", "Tidak panas, rapi."),
-        rekomendasi: [{ teks: "Tidak ada perbaikan. Lanjutkan pengecekan rutin.", kapan: "Pantau", kelas: "normal" }],
+        rekaman: sistem("normal", "Bisa diputar ulang", "Rekaman hari ini dan sebelumnya bisa dibuka kembali."),
+        penyimpanan: { ...sistem("normal", "± 30 hari", "Ruang penyimpanan rekaman dalam keadaan sehat."), persen: 65 },
+        lihatHp: sistem("normal", "Bisa dipantau dari HP", "Semua kamera bisa dilihat dari HP, koneksi internet stabil."),
+        alatPerekam: sistem("normal", "Berfungsi normal", "Alat perekam menyala normal, tidak panas, area perangkat rapi."),
+        rekomendasi: [{ teks: "Tidak ada perbaikan. Lanjutkan pengecekan rutin.", kapan: "Dipantau saja", kelas: "normal" }],
         fokusBerikutnya: "pengecekan rutin semua kamera.",
         kesimpulan: "Normal. Semua kamera berfungsi dan merekam, tidak ada masalah.",
       },
@@ -141,11 +165,11 @@ const VILLA_CONTOH = [
         ringkasan: "Semua kamera tampil dan merekam.",
         kamera: ["Gerbang","Halaman depan","Ruang keluarga","Dapur","Garasi","Belakang rumah"]
           .map((n) => kamera(n, "normal", "Gambar jelas.")),
-        rekaman: sistem("normal", "Normal", "Putar ulang bisa."),
-        penyimpanan: { ...sistem("normal", "± 30 hari", "Harddisk sehat."), persen: 67 },
-        lihatHp: sistem("normal", "Bisa", "Internet stabil."),
-        alatPerekam: sistem("normal", "Normal", "Tidak panas, rapi."),
-        rekomendasi: [{ teks: "Tidak ada perbaikan.", kapan: "Pantau", kelas: "normal" }],
+        rekaman: sistem("normal", "Bisa diputar ulang", "Rekaman hari ini dan sebelumnya bisa dibuka kembali."),
+        penyimpanan: { ...sistem("normal", "± 30 hari", "Ruang penyimpanan rekaman dalam keadaan sehat."), persen: 67 },
+        lihatHp: sistem("normal", "Bisa dipantau dari HP", "Semua kamera bisa dilihat dari HP, koneksi internet stabil."),
+        alatPerekam: sistem("normal", "Berfungsi normal", "Alat perekam menyala normal, tidak panas, area perangkat rapi."),
+        rekomendasi: [{ teks: "Tidak ada perbaikan.", kapan: "Dipantau saja", kelas: "normal" }],
         fokusBerikutnya: "pengecekan rutin semua kamera.",
         kesimpulan: "Normal. Tidak ada masalah.",
       },
@@ -160,11 +184,11 @@ const VILLA_CONTOH = [
         ringkasan: "Rekaman hanya tersimpan ± 9 hari, lebih pendek dari biasanya. Semua kamera tampil.",
         kamera: ["Gerbang depan","Parkir","Lobi","Kolam renang","Dapur","Gudang","Teras","Jalan staf"]
           .map((n) => kamera(n, "normal", "Gambar jelas.")),
-        rekaman: sistem("normal", "Normal", "Putar ulang bisa."),
+        rekaman: sistem("normal", "Bisa diputar ulang", "Rekaman hari ini dan sebelumnya bisa dibuka kembali."),
         penyimpanan: { ...sistem("perhatian", "± 9 hari", "Lebih pendek dari biasanya, perlu dicek."), persen: 94 },
-        lihatHp: sistem("normal", "Bisa", "Internet stabil."),
-        alatPerekam: sistem("normal", "Normal", "Tidak panas, rapi."),
-        rekomendasi: [{ teks: "Cek pengaturan rekaman dan kesehatan harddisk kunjungan berikutnya.", kapan: "Berikutnya", kelas: "perhatian" }],
+        lihatHp: sistem("normal", "Bisa dipantau dari HP", "Semua kamera bisa dilihat dari HP, koneksi internet stabil."),
+        alatPerekam: sistem("normal", "Berfungsi normal", "Alat perekam menyala normal, tidak panas, area perangkat rapi."),
+        rekomendasi: [{ teks: "Cek pengaturan rekaman dan kesehatan harddisk kunjungan berikutnya.", kapan: "Kunjungan berikutnya", kelas: "perhatian" }],
         fokusBerikutnya: "penyimpanan rekaman.",
         kesimpulan: "Perlu Perhatian. Semua kamera tampil, tetapi lama simpan rekaman memendek menjadi ± 9 hari.",
       },
@@ -182,11 +206,11 @@ const VILLA_CONTOH = [
           kamera("Teras", "normal", "Gambar jelas."),
           kamera("Jalan staf", "normal", "Gambar jelas."),
         ],
-        rekaman: sistem("normal", "Normal", "Putar ulang bisa."),
-        penyimpanan: { ...sistem("normal", "± 14 hari", "Harddisk sehat."), persen: 90 },
-        lihatHp: sistem("normal", "Bisa", "Internet stabil."),
-        alatPerekam: sistem("normal", "Normal", "Tidak panas, rapi."),
-        rekomendasi: [{ teks: "Pantau kamera parkir, siapkan kabel cadangan.", kapan: "Berikutnya", kelas: "perhatian" }],
+        rekaman: sistem("normal", "Bisa diputar ulang", "Rekaman hari ini dan sebelumnya bisa dibuka kembali."),
+        penyimpanan: { ...sistem("normal", "± 14 hari", "Ruang penyimpanan rekaman dalam keadaan sehat."), persen: 90 },
+        lihatHp: sistem("normal", "Bisa dipantau dari HP", "Semua kamera bisa dilihat dari HP, koneksi internet stabil."),
+        alatPerekam: sistem("normal", "Berfungsi normal", "Alat perekam menyala normal, tidak panas, area perangkat rapi."),
+        rekomendasi: [{ teks: "Pantau kamera parkir, siapkan kabel cadangan.", kapan: "Kunjungan berikutnya", kelas: "perhatian" }],
         fokusBerikutnya: "kamera parkir.",
         kesimpulan: "Perlu Perhatian. Kamera parkir dipantau, sistem merekam normal.",
       },

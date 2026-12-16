@@ -296,7 +296,7 @@ module.exports = async (req, res) => {
 
     /* --- Data laporan (hanya yang sudah login) --- */
     if (req.method === "GET" && aksi === "data") {
-      if (!sesi) return kirim(res, 401, { ok: false, pesan: "Belum login." });
+      if (!sesi) return kirim(res, 401, { ok: false, pesan: "Belum masuk laporan. Masuk dulu dengan kode akses." });
       return kirim(res, 200, { ok: true, villa: await ambilData(sesi) });
     }
 
@@ -308,7 +308,7 @@ module.exports = async (req, res) => {
     /* --- Login admin (kode env) / owner (kode per villa) --- */
     if (aksi === "masuk") {
       const kode = String(body.kode || "").trim();
-      if (!kode) return kirim(res, 400, { ok: false, pesan: "Kode wajib diisi." });
+      if (!kode) return kirim(res, 400, { ok: false, pesan: "Kode akses laporan wajib diisi." });
       if (!bolehLogin(ip)) {
         return kirim(res, 429, { ok: false,
           pesan: "Terlalu banyak percobaan. Tunggu 15 menit lalu coba lagi." });
@@ -333,7 +333,7 @@ module.exports = async (req, res) => {
             { peran: "owner", nama: villa.nama, villaId: villa.id }) });
       }
       catatGagalLogin(ip);
-      return kirim(res, 401, { ok: false, pesan: "Kode tidak dikenal." });
+      return kirim(res, 401, { ok: false, pesan: "Kode akses tidak dikenal. Periksa lagi kode dari GTG COMPUTER." });
     }
 
     if (aksi === "keluar") {
@@ -343,10 +343,10 @@ module.exports = async (req, res) => {
     }
 
     /* --- Semua aksi di bawah wajib login --- */
-    if (!sesi) return kirim(res, 401, { ok: false, pesan: "Belum login." });
+    if (!sesi) return kirim(res, 401, { ok: false, pesan: "Belum masuk laporan. Masuk dulu dengan kode akses." });
     const wajibAdmin = () => {
       if (sesi.peran !== "admin") {
-        kirim(res, 403, { ok: false, pesan: "Hanya admin." });
+        kirim(res, 403, { ok: false, pesan: "Menu ini hanya untuk admin/teknisi GTG." });
         return false;
       }
       return true;
@@ -365,11 +365,11 @@ module.exports = async (req, res) => {
           || jumlahKamera < 1 || jumlahKamera > 64
           || daftarKamera.length !== jumlahKamera) {
         return kirim(res, 400, { ok: false,
-          pesan: "Nama villa, kategori kamera, dan jumlah kamera (1-64) wajib benar." });
+          pesan: "Nama villa, jenis sistem CCTV, dan jumlah kamera terpasang (1-64) wajib benar." });
       }
       if (new Set(daftarKamera.map((n) => n.toLowerCase())).size !== daftarKamera.length) {
         return kirim(res, 400, { ok: false,
-          pesan: "Nama kamera tidak boleh sama." });
+          pesan: "Nama/lokasi kamera tidak boleh sama." });
       }
       const barisVilla = {
         nama, area: String(body.area || "Bali").trim(),
@@ -441,17 +441,17 @@ module.exports = async (req, res) => {
           || jumlahKamera < 1 || jumlahKamera > 64
           || daftarKamera.length !== jumlahKamera) {
         return kirim(res, 400, { ok: false,
-          pesan: "Nama villa, kategori kamera, dan jumlah kamera (1-64) wajib benar." });
+          pesan: "Nama villa, jenis sistem CCTV, dan jumlah kamera terpasang (1-64) wajib benar." });
       }
       if (new Set(daftarKamera.map((n) => n.toLowerCase())).size !== daftarKamera.length) {
-        return kirim(res, 400, { ok: false, pesan: "Nama kamera tidak boleh sama." });
+        return kirim(res, 400, { ok: false, pesan: "Nama/lokasi kamera tidak boleh sama." });
       }
       if (!ambilKunciProses(res, "villa:" + villaId)) {
         return tolakSedangProses(res);
       }
       const [ada] = await rest(
         `laporan_villa?select=id&id=eq.${encodeURIComponent(villaId)}`);
-      if (!ada) return kirim(res, 404, { ok: false, pesan: "Villa tidak ditemukan." });
+      if (!ada) return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
 
       const barisVilla = {
         nama, area: String(body.area || "Bali").trim(),
@@ -524,7 +524,7 @@ module.exports = async (req, res) => {
       }
       const [villa] = await rest(
         `laporan_villa?select=id,nama&id=eq.${encodeURIComponent(villaId)}`);
-      if (!villa) return kirim(res, 404, { ok: false, pesan: "Villa tidak ditemukan." });
+      if (!villa) return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
       // Konfirmasi wajib: ketik DELETE atau nama villa persis.
       if (konfirmasi !== "DELETE" && konfirmasi !== villa.nama) {
         return kirim(res, 400, { ok: false,
@@ -551,7 +551,7 @@ module.exports = async (req, res) => {
           method: "DELETE", headers: { Prefer: "return=representation" },
         });
       if (!terhapus.length) {
-        return kirim(res, 404, { ok: false, pesan: "Villa tidak ditemukan." });
+        return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
       }
       return kirim(res, 200, { ok: true, villaId, nama: villa.nama });
     }
@@ -562,7 +562,7 @@ module.exports = async (req, res) => {
       const villaId = String(body.villaId || "");
       const [villa] = await rest(
         `laporan_villa?select=id,nama&id=eq.${encodeURIComponent(villaId)}`);
-      if (!villa) return kirim(res, 404, { ok: false, pesan: "Villa tidak ditemukan." });
+      if (!villa) return kirim(res, 404, { ok: false, pesan: "Data villa tidak ditemukan." });
       return kirim(res, 200, { ok: true, villa: villa.nama,
         kodeOwner: kodeOwnerUntuk(villa.id) });
     }
@@ -573,7 +573,7 @@ module.exports = async (req, res) => {
       const lap = body.laporan || {};
       const statusSah = ["normal", "perhatian", "offline"];
       if (!lap.villaId || !/^\d{4}-\d{2}-\d{2}$/.test(lap.tanggalISO || "")) {
-        return kirim(res, 400, { ok: false, pesan: "Villa dan tanggal wajib benar." });
+        return kirim(res, 400, { ok: false, pesan: "Villa yang dicek dan tanggal pengecekan wajib benar." });
       }
       if (!ambilKunciProses(res,
           `laporan:${lap.villaId}:${lap.tanggalISO}`)) {
@@ -655,14 +655,14 @@ module.exports = async (req, res) => {
       const { villaId, tanggalISO, keterangan, dataBase64, mime } = body;
       if (!villaId || !tanggalISO || !dataBase64) {
         return kirim(res, 400, { ok: false,
-          pesan: "Simpan laporan dulu, lalu unggah foto untuk villa + tanggal itu." });
+          pesan: "Simpan hasil pengecekan dulu, lalu unggah foto bukti untuk villa dan tanggal itu." });
       }
       const [cek] = await rest(
         `laporan_cek?select=id&villa_id=eq.${encodeURIComponent(villaId)}` +
         `&tanggal=eq.${encodeURIComponent(tanggalISO)}`);
       if (!cek) {
         return kirim(res, 404, { ok: false,
-          pesan: "Laporan villa + tanggal itu belum tersimpan." });
+          pesan: "Hasil pengecekan villa pada tanggal itu belum tersimpan." });
       }
       const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
       // Nama file dari isi foto + keterangan: unggah foto yang sama
@@ -705,7 +705,7 @@ module.exports = async (req, res) => {
     if (aksi === "keputusan") {
       const { cekId, keputusan } = body;
       if (!["setuju", "ditunda"].includes(keputusan) || !cekId) {
-        return kirim(res, 400, { ok: false, pesan: "Keputusan tidak sah." });
+        return kirim(res, 400, { ok: false, pesan: "Keputusan owner tidak sah." });
       }
       if (!ambilKunciProses(res, "keputusan:" + cekId)) {
         return tolakSedangProses(res);
@@ -718,7 +718,7 @@ module.exports = async (req, res) => {
         body: JSON.stringify({ keputusan_owner: keputusan }),
       });
       if (!hasil.length) {
-        return kirim(res, 404, { ok: false, pesan: "Laporan tidak ditemukan." });
+        return kirim(res, 404, { ok: false, pesan: "Laporan pengecekan tidak ditemukan." });
       }
       return kirim(res, 200, { ok: true });
     }

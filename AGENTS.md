@@ -7,11 +7,14 @@ Website report pengecekan CCTV villa untuk owner GTG COMPUTER.
 Pengecekan tiap tanggal 16 dan 30/1; owner membuka laporan terbaru,
 villa bermasalah, laporan ringkas per tanggal A4, dan riwayat sebelumnya.
 Admin: data villa dibuat sekali, lalu pilih tanggal → villa →
-OK / Tidak OK / Perlu Perhatian per item template → simpan.
+OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
+   (tiap kamera, putar ulang rekaman, lama rekaman tersimpan, pantau CCTV
+   dari HP owner, kondisi alat perekam) + catatan temuan → simpan.
 
 ## Aturan isi
 - Bahasa sehari-hari untuk owner, tanpa singkatan teknis.
-- Status hanya: Normal / Perlu Perhatian / Offline.
+- Status owner hanya: Normal / Perlu Perhatian / Ada Masalah.
+  Label admin: OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah.
 - Detail teknis (IP, password, model alat) TIDAK tampil di laporan owner.
 - Jangan mengarang data villa, harga, atau temuan. Data contoh wajib berlabel
   "CONTOH DATA — BUKAN PELANGGAN ASLI" sampai diganti data asli.

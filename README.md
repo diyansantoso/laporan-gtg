@@ -6,25 +6,28 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
 
 ## Alur sistem
 1. **Data villa dibuat sekali** (Admin → Data Villa Baru): nama, area, owner,
-   kategori kamera (CCTV Analog/DVR, IP Camera Pro PoE/NVR, Smart IP Camera
-   Wi-Fi MicroSD/Cloud), jumlah kamera, nama kamera otomatis Cam 1, Cam 2,
+   jenis sistem CCTV terpasang (CCTV Analog/DVR, IP Camera Pro PoE/NVR,
+   Smart IP Camera Wi-Fi MicroSD/Cloud), jumlah kamera terpasang,
+   nama/lokasi kamera otomatis Cam 1, Cam 2,
    dst. (bisa diganti nama lokasi). Admin bisa **Edit Villa** kapan saja
    (nama, area, owner, kategori, jumlah, nama kamera) — kode owner dan
    riwayat laporan tidak berubah — dan **Hapus Villa** permanen dengan
    konfirmasi ketik `DELETE` atau nama villa persis (riwayat + foto villa
    itu ikut terhapus, villa lain aman).
-2. **Admin Input** tiap tanggal 16 dan 30/1: pilih tanggal → pilih villa →
-   tiap item template (kamera, rekaman, penyimpanan, lihat dari HP,
-   alat perekam) pilih **OK / Perlu Perhatian / Tidak OK** + catatan →
-   **Simpan Laporan**. Ulangi untuk villa berikutnya tanggal yang sama.
+2. **Input Laporan (Admin)** tiap tanggal 16 dan 30/1: pilih tanggal
+   pengecekan → pilih villa yang dicek → tiap item (tiap kamera, putar ulang
+   rekaman, lama rekaman tersimpan, pantau CCTV dari HP owner, kondisi alat
+   perekam) pilih **OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah**
+   + catatan temuan → **Simpan Hasil Pengecekan**. Ulangi untuk villa berikutnya tanggal yang sama.
 3. **Laporan ringkas per tanggal** tersusun otomatis: satu lembar A4 berisi
-   semua villa yang dicek tanggal itu, info penting, rekomendasi,
+   semua villa yang dicek tanggal itu, temuan penting, rekomendasi perbaikan,
    keputusan owner, kesimpulan, tanda tangan. Print A4 / Unduh PDF.
 4. **Owner** membuka beranda: laporan terbaru terakhir paling atas,
    section villa bermasalah/sedang dibahas, lalu semua villa.
    Klik villa = detail persis mockup laporan CCTV villa
-   (ringkasan, status kamera, rekaman & penyimpanan, rekomendasi,
-   foto bukti, kesimpulan, tanda tangan) + riwayat tanggal.
+   (ringkasan hasil pengecekan, kondisi tiap kamera, hasil rekaman &
+   pantauan dari HP, rekomendasi perbaikan, foto bukti pengecekan,
+   kesimpulan, tanda tangan) + riwayat tanggal.
 
 ## Keadaan data (jujur)
 - Tanpa login yang tampil **data contoh berlabel**, bukan pelanggan asli.
@@ -34,8 +37,8 @@ villa bermasalah, laporan per tanggal, dan riwayat sebelumnya.
   `SUPABASE_SERVICE_ROLE_KEY` (diisi Diyan di Vercel, tidak di repo).
 - **Login admin**: menu Masuk, kode dari env `LAPORAN_KODE_ADMIN`
   (diisi Diyan sendiri di Vercel, minimal 8 karakter, lalu Redeploy).
-- **Login owner**: kode per villa (`GTG-XXXX-XXXX-XXXX`) dibuat admin dari
-  menu Admin → Data Villa → "Kode Owner Villa Ini", dikirim ke owner lewat
+- **Login owner**: kode akses per villa (`GTG-XXXX-XXXX-XXXX`) dibuat admin dari
+  menu Admin → Data Villa → "Kode Akses Owner Villa Ini", dikirim ke owner lewat
   WhatsApp. Owner hanya bisa membaca villa miliknya.
 - Foto bukti masuk bucket Storage privat `laporan-foto` (dibuat otomatis
   server), tampil ke owner lewat tautan bertanda tangan 1 jam. Sebelum
