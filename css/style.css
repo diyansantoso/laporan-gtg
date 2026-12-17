@@ -639,3 +639,30 @@ h1, h2, h3, .kode-owner-hasil, .baris-villa-utama strong { overflow-wrap: anywhe
 
 /* Filter tab Kamera Bermasalah */
 .filter-kamera-bermasalah { margin: 0 0 14px; }
+
+/* Beranda owner: ringkasan laporan per tanggal paling atas */
+.owner-hero.ringkasan-atas { margin-top: 0; margin-bottom: 16px; }
+.pilih-tanggal-ringkas {
+  display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
+  margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.22);
+}
+.pilih-tanggal-ringkas label { font-weight: 800; color: #fff; }
+.pilih-tanggal-ringkas select {
+  min-height: 48px; max-width: 100%; padding: 10px 40px 10px 14px;
+  border-radius: 12px; border: 1px solid rgba(255,255,255,.35);
+  background: #fff; color: var(--navy); font: inherit; font-size: 16px; font-weight: 700;
+}
+.pilih-tanggal-ringkas .tautan-terbaru { color: #5eead4; font-weight: 800; }
+.owner-hero .hero-aksi { margin: 18px 0 0; }
+.tab-owner { margin-bottom: 14px; }
+.judul-ringkasan-lokasi { margin-top: 4px; }
+.tautan-bawah-owner {
+  display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 22px;
+  padding-top: 16px; border-top: 1px solid var(--garis);
+}
+.tautan-bawah-owner a { color: var(--teal); font-weight: 800; text-decoration: none; min-height: 48px; display: inline-flex; align-items: center; }
+@media (max-width: 760px) {
+  .pilih-tanggal-ringkas label { flex-basis: 100%; }
+  .pilih-tanggal-ringkas select { flex: 1 1 100%; width: 100%; }
+  .tab-owner a { flex: 1 1 42%; justify-content: center; text-align: center; }
+}

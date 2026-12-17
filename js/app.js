@@ -107,30 +107,30 @@ function labelContoh() {
   return adaContoh()
     ? '<span class="label-contoh">CONTOH DATA — BUKAN PELANGGAN ASLI</span>' : "";
 }
-/* Menu berbeda per peran:
-   - belum masuk: hanya Chat WhatsApp (halaman awal sudah form kode owner).
-   - owner: Lokasi Saya (semua lokasi miliknya), Riwayat, Cara Membaca,
-     WhatsApp, Keluar.
-   - admin cukup 5 menu: Dashboard (/admin), Input Laporan, Data Lokasi,
-     Laporan (tab Semua Laporan / Per Tanggal / Semua Lokasi), Keluar.
+/* Menu berbeda per peran, dengan bahasa profesional CCTV/lokasi:
+   - belum masuk: hanya Hubungi Kami (halaman awal sudah form kode owner).
+   - owner: Ringkasan Laporan, Riwayat Laporan, Panduan Laporan,
+     Hubungi Kami, Keluar.
+   - admin cukup 5 menu: Ringkasan (/admin), Input Pengecekan,
+     Data Lokasi CCTV, Laporan Pengecekan, Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
-     laporan tersimpan dan di Data Lokasi. */
+     laporan tersimpan dan di Data Lokasi CCTV. */
 function daftarMenu() {
-  const wa = { teks: "Chat WhatsApp", href: KONTAK.whatsappLink, luar: true, ikon: "WA", ket: "Hubungi GTG COMPUTER" };
+  const wa = { teks: "Hubungi Kami", href: KONTAK.whatsappLink, luar: true, ikon: "WA", ket: `Bantuan melalui WhatsApp ${KONTAK.whatsappTampil}` };
   if (!sesi) return [wa];
   if (sesi.peran === "owner") return [
-    { teks: "Lokasi Saya", href: "#/", kunci: "owner", ikon: "\u2302", ket: "Laporan singkat lokasi Anda" },
-    { teks: "Riwayat", href: "#/riwayat", kunci: "riwayat", ikon: "\u25f7", ket: "Laporan tanggal sebelumnya" },
-    { teks: "Cara Membaca", href: "#/cara", kunci: "cara", ikon: "?", ket: "Arti status laporan" },
+    { teks: "Ringkasan Laporan", href: "#/", kunci: "owner", ikon: "\u25a4", ket: "Ringkasan laporan CCTV per tanggal" },
+    { teks: "Riwayat Laporan", href: "#/riwayat", kunci: "riwayat", ikon: "\u25f7", ket: "Laporan pengecekan sebelumnya" },
+    { teks: "Panduan Laporan", href: "#/cara", kunci: "cara", ikon: "?", ket: "Penjelasan status dan tindak lanjut" },
     wa,
-    { teks: "Keluar", keluar: true, ikon: "\u21aa", ket: "Selesai melihat laporan" },
+    { teks: "Keluar", keluar: true, ikon: "\u21aa", ket: "Keluar dari laporan Anda" },
   ];
   return [
-    { teks: "Dashboard", href: "/admin", kunci: "dashboard", ikon: "\u25a6", ket: "Ringkasan kerja hari ini" },
-    { teks: "Input Laporan", href: "#/admin", kunci: "input", ikon: "+", ket: "Isi hasil pengecekan lokasi" },
-    { teks: "Data Lokasi", href: "#/admin/villa", kunci: "villa", ikon: "\u2302", ket: "Daftar lokasi dan kode owner" },
-    { teks: "Laporan", href: "#/laporan", kunci: "laporan", ikon: "\u25a4", ket: "Semua hasil pengecekan" },
-    { teks: "Keluar", keluar: true, ikon: "\u21aa", ket: "Keluar dari mode admin" },
+    { teks: "Ringkasan", href: "/admin", kunci: "dashboard", ikon: "\u25a6", ket: "Jadwal dan status pengecekan" },
+    { teks: "Input Pengecekan", href: "#/admin", kunci: "input", ikon: "+", ket: "Catat hasil pengecekan CCTV" },
+    { teks: "Data Lokasi CCTV", href: "#/admin/villa", kunci: "villa", ikon: "\u2302", ket: "Data lokasi dan kode akses owner" },
+    { teks: "Laporan Pengecekan", href: "#/laporan", kunci: "laporan", ikon: "\u25a4", ket: "Arsip hasil pengecekan CCTV" },
+    { teks: "Keluar", keluar: true, ikon: "\u21aa", ket: "Keluar dari akses admin" },
   ];
 }
 function kunciMenuAktif() {
@@ -151,7 +151,7 @@ function perbaruiMenu() {
   const desktop = document.getElementById("menuDesktop");
   if (desktop) desktop.innerHTML = menu.map((m) => m.keluar
     ? `<button type="button" class="menu-keluar" onclick="keluar(this)"><span class="menu-ikon" aria-hidden="true">${m.ikon}</span>${m.teks}</button>`
-    : `<a class="menu-tautan ${m.luar ? "tombol-wa" : ""} ${m.kunci === aktif ? "aktif" : ""}" ${m.luar ? 'target="_blank" rel="noopener"' : ""} ${m.kunci === aktif ? 'aria-current="page"' : ""} href="${m.href}"><span class="menu-ikon" aria-hidden="true">${m.ikon}</span>${m.luar ? "WA: " + KONTAK.whatsappTampil : m.teks}</a>`).join("");
+    : `<a class="menu-tautan ${m.luar ? "tombol-wa" : ""} ${m.kunci === aktif ? "aktif" : ""}" ${m.luar ? 'target="_blank" rel="noopener"' : ""} ${m.kunci === aktif ? 'aria-current="page"' : ""} href="${m.href}"><span class="menu-ikon" aria-hidden="true">${m.ikon}</span>${m.teks}</a>`).join("");
   const drawerMenu = document.getElementById("menuDrawer");
   if (drawerMenu) drawerMenu.innerHTML = menu.map((m) => m.keluar
     ? `<button type="button" class="menu-kartu menu-keluar" onclick="keluar(this)"><span class="menu-ikon" aria-hidden="true">${m.ikon}</span><span><strong>${m.teks}</strong><small>${m.ket}</small></span></button>`
@@ -455,7 +455,7 @@ function halamanTamu() {
     </p>
     <p id="pesanMasuk" class="catatan-kecil"></p>
     <p class="catatan-kecil">Kode owner dikirim GTG COMPUTER lewat WhatsApp.
-      Kode hilang atau belum punya? Chat WhatsApp
+      Kode akses hilang atau belum menerima kode? Hubungi Kami melalui WhatsApp
       <a href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">${KONTAK.whatsappTampil}</a>.</p>
   </section>`;
   document.title = "Laporan CCTV Lokasi Anda — GTG COMPUTER";
@@ -477,7 +477,7 @@ function halamanMasukAdmin() {
         onkeydown="if(event.key==='Enter')masuk(document.getElementById('tombolMasuk'), true)"></label>
     <p class="aksi-baris">
       <button class="tombol utama besar" type="button" id="tombolMasuk"
-        onclick="masuk(this, true)">Masuk Dashboard Admin</button>
+        onclick="masuk(this, true)">Masuk Akses Admin</button>
       <a class="tombol besar" href="/">Halaman Awal Owner</a>
     </p>
     <p id="pesanMasuk" class="catatan-kecil"></p>
@@ -527,7 +527,7 @@ function barisLaporanSingkatOwner({ villa, lap }, pratinjau) {
     <span>${esc(villa.area)} &bull; ${h.normal} dari ${h.total} kamera normal</span></span>
     ${pilStatus(statusKeseluruhan(lap))}
     <span class="baris-villa-meta">${t.length ? esc(t[0]) : "Tidak ada temuan masalah. Rekaman dan pantauan HP normal."}</span>
-    <span class="buka">Klik untuk Detail Lokasi &rarr;</span></a>`;
+    <span class="buka">Lihat Detail Lokasi &rarr;</span></a>`;
 }
 function barisSingkatBelumDicekOwner(villa, tanggalISO, pratinjau) {
   const terakhir = villa.laporan[0];
@@ -538,7 +538,7 @@ function barisSingkatBelumDicekOwner(villa, tanggalISO, pratinjau) {
     <span class="baris-villa-meta">${terakhir
       ? `Cek terakhir ${esc(terakhir.tanggal)}: ${esc(ringkasanSatuKalimat(terakhir))}`
       : "Belum pernah ada hasil pengecekan untuk lokasi ini."}</span>
-    ${terakhir ? `<span class="buka">Klik untuk Detail Cek Terakhir &rarr;</span>` : ""}`;
+    ${terakhir ? `<span class="buka">Lihat Detail Pengecekan Terakhir &rarr;</span>` : ""}`;
   return terakhir
     ? `<a class="baris-villa-owner baris-singkat-owner belum-dicek" href="${tautanDetailOwner(villa, terakhir, pratinjau)}">${isiBaris}</a>`
     : `<div class="baris-villa-owner baris-singkat-owner belum-dicek">${isiBaris}</div>`;
@@ -659,7 +659,7 @@ function halamanOwnerA4(villas, isoPilihan, opsi = {}) {
   }
   isi.innerHTML = `
     <div class="aksi-atas no-print">
-      <a class="tombol" href="${kembali}">&larr; ${pratinjau ? "Pratinjau Tampilan Owner" : "Lokasi Saya"}</a>
+      <a class="tombol" href="${kembali}">&larr; ${pratinjau ? "Pratinjau Tampilan Owner" : "Ringkasan Laporan"}</a>
       <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
       <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
     </div>
@@ -669,7 +669,7 @@ function halamanOwnerA4(villas, isoPilihan, opsi = {}) {
       Hasilnya hanya lembar laporan di bawah ini, bersih tanpa tanggal, jam, judul,
       dan alamat situs dari browser. Bila browser masih menampilkannya di tepi kertas,
       matikan opsi &ldquo;Header dan footer&rdquo; (&ldquo;Headers and footers&rdquo;) di jendela cetak.
-      Tanggal lain bisa dipilih di halaman Lokasi Saya.</p>
+      Tanggal lain bisa dipilih di halaman Ringkasan Laporan.</p>
     ${pratinjau ? `<div class="peringatan perhatian no-print"><div class="ikon">!</div><div>
       <h3>Pratinjau lembar A4 owner (mode admin)</h3>
       <p>Lembar sama persis dengan laporan ringkas admin per tanggal, hanya berisi
@@ -682,35 +682,38 @@ function halamanOwnerA4(villas, isoPilihan, opsi = {}) {
   document.title = `Laporan Ringkas Pengecekan CCTV ${labelTanggal(iso)} — GTG COMPUTER`;
   window.scrollTo(0, 0);
 }
-/* Beranda owner (halaman utama): LAPORAN SINGKAT dulu yang dicek —
-   ringkasan tanggal terbaru paling atas (bisa dipilih per tanggal
-   laporan, tanggal terbaru urutan pertama), satu baris ringkas per
-   villa. Detail lokasi baru dibuka setelah owner mengklik baris villa
-   itu. Sesudahnya daftar semua lokasi milik owner, lalu riwayat.
-   Dipakai juga untuk pratinjau admin agar tampilannya persis sama. */
+/* Beranda owner: RINGKASAN LAPORAN per tanggal tampil paling atas dan
+   langsung terlihat setiap owner masuk (bawaan tanggal terbaru), karena
+   itulah yang pertama dicari owner. Pemilih tanggal ringkas berada di
+   dalam kartu ringkasan agar tidak mendorong laporan ke bawah. Sesudah
+   ringkasan: tab Ringkasan per Tanggal / Kamera Bermasalah, lalu satu
+   baris per lokasi CCTV; detail dibuka setelah owner memilih lokasi.
+   Daftar lokasi dan riwayat tidak diulang di beranda (ada menu Riwayat
+   Laporan) supaya halaman fokus pada laporan hari itu. Dipakai juga
+   untuk pratinjau admin agar tampilannya persis sama. */
 function renderOwnerBeranda(villas, opsi = {}) {
   const pratinjau = !!opsi.pratinjau;
   const namaOwner = opsi.namaOwner || "";
   const villaAcuanId = opsi.villaAcuanId || villas[0]?.id || "";
   const peringatanPratinjau = pratinjau ? `<div class="peringatan perhatian"><div class="ikon">!</div><div>
-      <h3>Pratinjau Tampilan Owner (mode admin)</h3>
-      <p>Beginilah tampilan yang dilihat owner ${esc(namaOwner || "lokasi ini")}:
-      laporan singkat tanggal terbaru paling atas untuk dicek dulu, klik lokasi untuk detailnya, satu kode owner membuka
-      ${villas.length} lokasi miliknya. Tombol keputusan hanya bisa dipakai
-      owner saat masuk dengan kode aksesnya.</p></div></div>` : "";
+      <h3>Pratinjau Tampilan Owner (akses admin)</h3>
+      <p>Tampilan ini sama persis dengan yang dilihat owner ${esc(namaOwner || "lokasi ini")}:
+      ringkasan laporan per tanggal paling atas, satu kode akses membuka
+      ${villas.length} lokasi CCTV miliknya. Tombol keputusan hanya dapat
+      digunakan owner melalui kode aksesnya.</p></div></div>` : "";
   if (!villas.length) {
-    isi.innerHTML = `${peringatanPratinjau}<section class="kartu-cara">
-      <h1>${pratinjau ? "Pratinjau Owner" : "Lokasi Saya"}</h1>
-      <p>Belum ada lokasi terdaftar untuk kode owner ini.</p>
+    isi.innerHTML = `<section class="kartu-cara">
+      <h1>${pratinjau ? "Pratinjau Tampilan Owner" : "Ringkasan Laporan CCTV"}</h1>
+      <p>Belum ada lokasi CCTV terdaftar untuk kode akses ini.</p>
       <p class="aksi-baris"><a class="tombol utama" href="${KONTAK.whatsappLink}"
-        target="_blank" rel="noopener">Chat WhatsApp ${KONTAK.whatsappTampil}</a></p>
-    </section>`;
-    document.title = "Lokasi Saya — GTG COMPUTER";
+        target="_blank" rel="noopener">Hubungi Kami melalui WhatsApp ${KONTAK.whatsappTampil}</a></p>
+    </section>${peringatanPratinjau}`;
+    document.title = "Ringkasan Laporan CCTV — GTG COMPUTER";
     window.scrollTo(0, 0);
     return;
   }
 
-  // Tanggal laporan owner ini, terbaru paling atas/pertama.
+  // Tanggal laporan owner ini, terbaru urutan pertama dan jadi bawaan.
   const daftarTanggal = semuaTanggal(villas);
   const tanggalTerbaru = daftarTanggal[0] || "";
   const tanggalDipilih = daftarTanggal.includes(opsi.tanggalPilihan)
@@ -721,44 +724,33 @@ function renderOwnerBeranda(villas, opsi = {}) {
       ? `#/lihat-owner/${villaAcuanId}/bermasalah/${iso}`
       : `#/lihat-owner/${villaAcuanId}/tanggal/${iso}`)
     : (tampilan === "bermasalah" ? `#/bermasalah/${iso}` : `#/tanggal/${iso}`);
-  const pemilihTanggal = daftarTanggal.length ? `
-    <nav class="pilih-tanggal-owner" aria-label="Pilih tanggal laporan">
-      <span class="label-pilih-tanggal">Tanggal laporan:</span>
-      ${daftarTanggal.map((iso, i) => `<a class="pil-tanggal${iso === tanggalDipilih ? " aktif" : ""}"
-        ${iso === tanggalDipilih ? 'aria-current="true"' : ""}
-        href="${tautanTanggal(iso)}">${labelTanggal(iso)}${i === 0 ? " (terbaru)" : ""}</a>`).join("")}
-    </nav>` : "";
 
-  // Hasil cek pada tanggal yang dipilih (bawaan: tanggal terbaru).
+  // Hasil pengecekan pada tanggal terpilih (bawaan: tanggal terbaru).
   const dicek = laporanTanggal(villas, tanggalDipilih)
     .sort((a, b) => urutStatus(statusKeseluruhan(a.lap)) - urutStatus(statusKeseluruhan(b.lap))
       || a.villa.nama.localeCompare(b.villa.nama, "id"));
   const belumDicek = villas.filter((v) => !dicek.some((x) => x.villa.id === v.id));
   const jumlahBermasalah = daftarKameraBermasalah(villas, tanggalDipilih).length;
-  const tabOwner = tanggalDipilih ? `
-    <nav class="tab-laporan" aria-label="Pilihan laporan owner">
-      <a class="${tampilan === "singkat" ? "aktif" : ""}" href="${pratinjau ? `#/lihat-owner/${villaAcuanId}/tanggal/${tanggalDipilih}` : `#/tanggal/${tanggalDipilih}`}">Laporan Singkat</a>
-      <a class="${tampilan === "bermasalah" ? "aktif" : ""}" href="${pratinjau ? `#/lihat-owner/${villaAcuanId}/bermasalah/${tanggalDipilih}` : `#/bermasalah/${tanggalDipilih}`}">Kamera Bermasalah (${jumlahBermasalah})</a>
-    </nav>` : "";
-  let bagianTerbaru = "";
-  if (tampilan === "bermasalah" && tanggalDipilih) {
-    bagianTerbaru = `
-    <div class="aksi-atas no-print">
-      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
-      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
-      <a class="tombol" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Laporan Ringkas A4</a>
-    </div>
-    <p class="pengantar pengantar-singkat-owner"><strong>Ini daftar kamera yang bermasalah saja</strong>
-      pada ${labelTanggal(tanggalDipilih)}: lokasi, kamera mana, masalahnya, dan tindak lanjutnya.
-      Klik <strong>Detail</strong> untuk masuk ke detail lokasi itu.</p>
-    ${lembarKameraBermasalah(villas, tanggalDipilih, {
-      mode: pratinjau ? "pratinjau" : "owner", namaOwner,
-    })}`;
-  } else if (dicek.length) {
+
+  // Pemilih tanggal satu baris di dalam kartu ringkasan: berapa pun
+  // banyaknya tanggal, ringkasan tetap terlihat langsung di atas.
+  const pemilihTanggal = daftarTanggal.length ? `
+    <div class="pilih-tanggal-ringkas">
+      <label for="pilihTanggalOwner">Tanggal Laporan</label>
+      <select id="pilihTanggalOwner" onchange="location.hash=this.value">
+        ${daftarTanggal.map((iso, i) => `<option value="${tautanTanggal(iso)}"${iso === tanggalDipilih ? " selected" : ""}>${labelTanggal(iso)}${i === 0 ? " (Terbaru)" : ""}</option>`).join("")}
+      </select>
+      ${tanggalDipilih !== tanggalTerbaru
+        ? `<a class="tautan-terbaru" href="${tautanTanggal(tanggalTerbaru)}">Lihat Laporan Terbaru &rarr;</a>` : ""}
+    </div>` : "";
+
+  // Kartu ringkasan laporan per tanggal: elemen pertama di beranda.
+  let kartuRingkasan = "";
+  if (dicek.length) {
     const statusTerburuk = dicek
       .map((x) => statusKeseluruhan(x.lap))
       .sort((a, b) => urutStatus(a) - urutStatus(b))[0];
-    const jumlahVillaStatus = (st) =>
+    const jumlahStatus = (st) =>
       dicek.filter((x) => statusKeseluruhan(x.lap) === st).length;
     const totalKamera = dicek.reduce((a, x) => a + hitung(x.lap).total, 0);
     const kameraNormal = dicek.reduce((a, x) => a + hitung(x.lap).normal, 0);
@@ -766,97 +758,80 @@ function renderOwnerBeranda(villas, opsi = {}) {
     const satu = villas.length === 1 ? dicek[0] : null;
     const ringkas = satu
       ? ringkasanSatuKalimat(satu.lap)
-      : `${jumlahVillaStatus("normal")} lokasi normal` +
-        (jumlahVillaStatus("perhatian") ? `, ${jumlahVillaStatus("perhatian")} perlu perhatian` : "") +
-        (jumlahVillaStatus("offline") ? `, ${jumlahVillaStatus("offline")} ada masalah` : "") +
+      : `${jumlahStatus("normal")} lokasi normal` +
+        (jumlahStatus("perhatian") ? `, ${jumlahStatus("perhatian")} perlu perhatian` : "") +
+        (jumlahStatus("offline") ? `, ${jumlahStatus("offline")} ada masalah` : "") +
         `. ${kameraNormal} dari ${totalKamera} kamera normal.`;
-    // Halaman utama owner: LAPORAN SINGKAT dulu yang dicek.
-    // Detail lokasi baru dibuka setelah owner mengklik baris villa.
-    bagianTerbaru = `
-    <section class="owner-hero ${statusTerburuk}">
-      <p class="owner-kicker">${tanggalDipilih === tanggalTerbaru ? "Laporan Singkat Terbaru" : "Laporan Singkat"} &bull; ${labelTanggal(tanggalDipilih)}</p>
-      <h1>Laporan Singkat — ${labelTanggal(tanggalDipilih)}</h1>
-      <p class="owner-area">${namaOwner ? `Halo, ${esc(namaOwner)}. ` : ""}${villas.length} lokasi CCTV milik Anda &bull; ${dicek.length} lokasi dicek tanggal ini${belumDicek.length ? ` &bull; ${belumDicek.length} belum dicek tanggal ini` : ""} &bull; ${totalKamera} kamera diperiksa</p>
+    kartuRingkasan = `
+    <section class="owner-hero ringkasan-atas ${statusTerburuk}" aria-label="Ringkasan laporan CCTV per tanggal">
+      <p class="owner-kicker">${tanggalDipilih === tanggalTerbaru ? "Ringkasan Laporan CCTV Terbaru" : "Ringkasan Laporan CCTV per Tanggal"}</p>
+      <h1>Ringkasan Laporan — ${labelTanggal(tanggalDipilih)}</h1>
+      <p class="owner-area">${namaOwner ? `Halo, ${esc(namaOwner)}. ` : ""}${villas.length} lokasi CCTV milik Anda &bull; ${dicek.length} lokasi diperiksa pada tanggal ini${belumDicek.length ? ` &bull; ${belumDicek.length} lokasi belum diperiksa pada tanggal ini` : ""} &bull; ${totalKamera} kamera diperiksa</p>
       <div class="owner-status"><span class="ikon-besar">${ikonStatus(statusTerburuk)}</span>
         <span>${LABEL_STATUS[statusTerburuk]}</span></div>
       <p class="owner-ringkas">${esc(ringkas)}</p>
       ${berikutnya.length ? `<p class="owner-berikutnya">Pengecekan berikutnya: <strong>${esc(berikutnya.join(" / "))}</strong></p>` : ""}
-      ${tanggalDipilih !== tanggalTerbaru ? `<p class="owner-berikutnya">Ini laporan singkat tanggal sebelumnya.
-        <a class="tautan-terbaru" href="${tautanTanggal(tanggalTerbaru)}">Lihat laporan singkat terbaru (${labelTanggal(tanggalTerbaru)}) &rarr;</a></p>` : ""}
-    </section>
-    <p class="pengantar pengantar-singkat-owner"><strong>Cek laporan singkat ini dulu.</strong>
-      Satu baris ringkas untuk tiap lokasi Anda pada tanggal yang sama.
-      <strong>Ingin detail? Klik nama lokasi</strong> untuk masuk ke detail hasil pengecekan lokasi itu
-      (kondisi tiap kamera, rekaman, foto bukti, dan rekomendasi).</p>
-    <section class="daftar-ringkas-owner" aria-label="Laporan singkat per lokasi">${dicek.map((x) => barisLaporanSingkatOwner(x, pratinjau)).join("")}${[...belumDicek]
-      .sort((a, b) => a.nama.localeCompare(b.nama, "id"))
-      .map((v) => barisSingkatBelumDicekOwner(v, tanggalDipilih, pratinjau)).join("")}</section>
-    <p class="aksi-baris">
-      <a class="tombol utama besar" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Laporan Ringkas A4 — Print / Unduh PDF Sendiri</a>
-      ${pratinjau ? "" : `<a class="tombol besar" href="#/riwayat">Riwayat</a>`}
-      <a class="tombol teal besar" href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">Chat WhatsApp</a>
-    </p>
-    <p class="catatan-kecil">Lembar A4 sama seperti laporan ringkas admin per tanggal,
-      berisi semua lokasi Anda dalam satu tanggal, siap dicetak atau diunduh sendiri sebagai PDF.</p>`;
+      ${pemilihTanggal}
+      <p class="aksi-baris hero-aksi">
+        <a class="tombol teal besar" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Unduh Laporan A4</a>
+        ${pratinjau ? "" : `<a class="tombol besar" href="#/riwayat">Riwayat Laporan</a>`}
+        <a class="tombol besar" href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">Hubungi Kami</a>
+      </p>
+    </section>`;
   } else {
-    bagianTerbaru = `<section class="kartu-cara">
-      <h1>Laporan Singkat</h1>
-      <p>Belum ada hasil pengecekan. Laporan singkat pertama akan tampil
-      di sini sesudah kunjungan teknisi.</p></section>`;
+    kartuRingkasan = `<section class="owner-hero ringkasan-atas" aria-label="Ringkasan laporan CCTV per tanggal">
+      <p class="owner-kicker">Ringkasan Laporan CCTV</p>
+      <h1>Ringkasan Laporan</h1>
+      <p class="owner-ringkas">Belum ada hasil pengecekan. Ringkasan laporan pertama
+      akan tampil di sini setelah kunjungan teknisi.</p>
+      ${pemilihTanggal}
+    </section>`;
   }
 
-  // Daftar semua lokasi owner: hasil cek terakhir masing-masing villa.
-  const daftarVilla = [...villas]
-    .sort((a, b) => a.nama.localeCompare(b.nama, "id"))
-    .map((villa) => {
-      const lap = villa.laporan[0];
-      if (!lap) return `<div class="baris-villa-owner">
-        <span class="baris-villa-utama"><strong>${esc(villa.nama)}</strong>
-        <span>${esc(villa.area)}</span></span>
-        <span class="baris-villa-meta">Belum ada hasil pengecekan</span></div>`;
-      return `<a class="baris-villa-owner" href="${tautanDetailOwner(villa, lap, pratinjau)}">
-        <span class="baris-villa-utama"><strong>${esc(villa.nama)}</strong>
-        <span>${esc(villa.area)} &bull; ${lap.kamera.length} kamera</span></span>
-        ${pilStatus(statusKeseluruhan(lap))}
-        <span class="baris-villa-meta">Cek terakhir <strong>${esc(lap.tanggal)}</strong><br>
-        Berikutnya ${esc(lap.kunjunganBerikutnya)}</span>
-        <span class="buka">Detail &rarr;</span></a>`;
-    }).join("");
+  const tabOwner = tanggalDipilih ? `
+    <nav class="tab-laporan tab-owner" aria-label="Pilihan laporan owner">
+      <a class="${tampilan === "singkat" ? "aktif" : ""}" href="${pratinjau ? `#/lihat-owner/${villaAcuanId}/tanggal/${tanggalDipilih}` : `#/tanggal/${tanggalDipilih}`}">Ringkasan per Tanggal</a>
+      <a class="${tampilan === "bermasalah" ? "aktif" : ""}" href="${pratinjau ? `#/lihat-owner/${villaAcuanId}/bermasalah/${tanggalDipilih}` : `#/bermasalah/${tanggalDipilih}`}">Kamera Bermasalah (${jumlahBermasalah})</a>
+    </nav>` : "";
 
-  // Riwayat pengecekan semua lokasi owner, terbaru paling atas.
-  const riwayat = villas.flatMap((villa) =>
-    villa.laporan.map((lap) => ({ villa, lap })))
-    .sort((a, b) => b.lap.tanggalISO.localeCompare(a.lap.tanggalISO)
-      || urutStatus(statusKeseluruhan(a.lap)) - urutStatus(statusKeseluruhan(b.lap))
-      || a.villa.nama.localeCompare(b.villa.nama, "id"));
-  const barisRiwayat = riwayat.slice(0, 12).map(({ villa, lap }) => `
-    <a class="baris-villa-owner" href="${tautanDetailOwner(villa, lap, pratinjau)}">
-      <span class="baris-villa-utama"><strong>${esc(lap.tanggal)}</strong>
-      <span>${esc(villa.nama)} &bull; ${esc(villa.area)}</span></span>
-      ${pilStatus(statusKeseluruhan(lap))}
-      <span class="baris-villa-meta">${esc(ringkasanSatuKalimat(lap))}</span>
-      <span class="buka">Detail &rarr;</span></a>`).join("");
+  let isiLaporan = "";
+  if (tampilan === "bermasalah" && tanggalDipilih) {
+    isiLaporan = `
+    <div class="aksi-atas no-print">
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
+      <a class="tombol" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Laporan Ringkas A4</a>
+    </div>
+    <p class="pengantar pengantar-singkat-owner"><strong>Daftar kamera yang memerlukan tindak lanjut</strong>
+      pada ${labelTanggal(tanggalDipilih)}: lokasi CCTV, kamera, kondisi, dan tindak lanjutnya.
+      Pilih <strong>Detail</strong> untuk membuka laporan lokasi tersebut.</p>
+    ${lembarKameraBermasalah(villas, tanggalDipilih, {
+      mode: pratinjau ? "pratinjau" : "owner", namaOwner,
+    })}`;
+  } else if (dicek.length) {
+    isiLaporan = `
+    <h2 class="judul-bagian judul-ringkasan-lokasi">Hasil Pengecekan per Lokasi — ${labelTanggal(tanggalDipilih)}</h2>
+    <p class="pengantar pengantar-singkat-owner">Pilih lokasi untuk melihat detail kamera,
+      rekaman, foto bukti, rekomendasi, dan keputusan tindak lanjut.</p>
+    <section class="daftar-ringkas-owner" aria-label="Hasil pengecekan per lokasi CCTV">${dicek.map((x) => barisLaporanSingkatOwner(x, pratinjau)).join("")}${[...belumDicek]
+      .sort((a, b) => a.nama.localeCompare(b.nama, "id"))
+      .map((v) => barisSingkatBelumDicekOwner(v, tanggalDipilih, pratinjau)).join("")}</section>
+    <p class="catatan-kecil">Laporan A4 berisi ringkasan seluruh lokasi CCTV Anda pada
+      tanggal yang sama dan dapat dicetak atau diunduh sebagai PDF.</p>`;
+  }
 
   isi.innerHTML = `
-    ${peringatanPratinjau}
-    ${pemilihTanggal}
+    ${kartuRingkasan}
     ${tabOwner}
-    ${bagianTerbaru}
-    <h2 class="judul-bagian judul-daftar-owner">Daftar Lokasi Saya (${villas.length} lokasi)</h2>
-    <p class="pengantar">Semua lokasi CCTV milik Anda beserta hasil cek terakhirnya.
-      Klik lokasi untuk melihat detailnya.</p>
-    <section class="daftar-ringkas-owner">${daftarVilla}</section>
-    <h2 class="judul-bagian judul-daftar-owner">Riwayat Pengecekan</h2>
-    <p class="pengantar">Hasil pengecekan sebelumnya dari yang terbaru.
-      Tanggal laporan juga bisa dipilih di paling atas halaman ini.</p>
-    <section class="daftar-ringkas-owner">${barisRiwayat || "<p>Belum ada hasil pengecekan.</p>"}</section>
-    <p class="aksi-baris">
-      ${pratinjau ? "" : `<a class="tombol besar" href="#/riwayat">Lihat Semua Riwayat</a>`}
-      <a class="tombol teal besar" href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">Chat WhatsApp</a>
-    </p>`;
+    ${isiLaporan}
+    ${peringatanPratinjau}
+    ${pratinjau ? "" : `<nav class="tautan-bawah-owner" aria-label="Tautan laporan lainnya">
+      <a href="#/riwayat">Lihat Riwayat Laporan &rarr;</a>
+      <a href="#/cara">Panduan Laporan &rarr;</a>
+    </nav>`}`;
   document.title = pratinjau
     ? "Pratinjau Tampilan Owner — GTG COMPUTER"
-    : "Lokasi Saya — GTG COMPUTER";
+    : "Ringkasan Laporan CCTV — GTG COMPUTER";
   window.scrollTo(0, 0);
 }
 function halamanOwnerPersonal(villa, pratinjau) {
@@ -883,12 +858,12 @@ function halamanRiwayatOwner() {
       <div class="meta"><span>${esc(ringkasanSatuKalimat(lap))}</span></div>
       <div class="buka">Lihat detail hasil pengecekan &rarr;</div></a>`;
   }).join("");
-  isi.innerHTML = `<h1 class="judul-halaman">Riwayat Pengecekan</h1>
+  isi.innerHTML = `<h1 class="judul-halaman">Riwayat Laporan Pengecekan CCTV</h1>
     <p class="pengantar">Hasil pengecekan ${villas.length > 1
       ? `semua lokasi milik Anda (${villas.length} lokasi)` : esc(villas[0].nama)}
       dari yang terbaru. Pilih laporan untuk melihat detailnya.</p>
     <section class="daftar-villa">${baris || "<p>Belum ada hasil pengecekan.</p>"}</section>`;
-  document.title = "Riwayat Pengecekan — GTG COMPUTER";
+  document.title = "Riwayat Laporan Pengecekan CCTV — GTG COMPUTER";
   window.scrollTo(0, 0);
 }
 
@@ -912,7 +887,7 @@ function halamanDashboardAdmin() {
   isi.innerHTML = `
     <section class="admin-hero">
       <p class="owner-kicker">MODE ADMIN &bull; GTG COMPUTER</p>
-      <h1>Dashboard Admin</h1>
+      <h1>Ringkasan Admin</h1>
       <p>Jadwal pengecekan terdekat <strong>${labelTanggal(jadwal)}</strong>:
         ${sudah.length} dari ${villas.length} lokasi sudah dicek,
         ${belum.length} lokasi belum dicek.</p>
@@ -923,17 +898,17 @@ function halamanDashboardAdmin() {
     </section>
     <nav class="admin-menu-besar" aria-label="Menu utama admin">
       <a class="admin-aksi utama" href="#/admin"><span class="admin-aksi-ikon">+</span>
-        <strong>Input Laporan</strong><small>Isi hasil pengecekan lokasi tanggal ${labelTanggal(jadwal)}</small></a>
+        <strong>Input Pengecekan</strong><small>Isi hasil pengecekan lokasi tanggal ${labelTanggal(jadwal)}</small></a>
       <a class="admin-aksi" href="#/admin/villa"><span class="admin-aksi-ikon">&#8962;</span>
-        <strong>Data Lokasi</strong><small>Daftar lokasi, tambah lokasi, dan kode owner</small></a>
+        <strong>Data Lokasi CCTV</strong><small>Data lokasi, penambahan lokasi, dan kode akses owner</small></a>
       <a class="admin-aksi" href="#/laporan"><span class="admin-aksi-ikon">&#9636;</span>
-        <strong>Laporan</strong><small>Lihat semua laporan, per tanggal, dan semua lokasi</small></a>
+        <strong>Laporan Pengecekan</strong><small>Arsip laporan per tanggal dan per lokasi CCTV</small></a>
       <a class="admin-aksi" href="#/admin/villa/baru"><span class="admin-aksi-ikon">&#43;</span>
         <strong>Tambah Lokasi</strong><small>Daftarkan lokasi baru yang akan dipantau</small></a>
     </nav>
     ${adaContoh() ? `<div class="peringatan perhatian"><div class="ikon">!</div><div>
       <h3>Belum ada data lokasi asli</h3>
-      <p>Yang tampil masih data contoh. Daftarkan lokasi asli lewat Data Lokasi.</p></div></div>` : ""}
+      <p>Yang tampil masih data contoh. Daftarkan lokasi asli melalui Data Lokasi CCTV.</p></div></div>` : ""}
     <section class="ringkas-atas">
       <div class="angka-kartu"><div class="angka">${villas.length}</div><div class="keterangan">Lokasi yang dipantau</div></div>
       <div class="angka-kartu"><div class="angka teal">${sudah.length}</div><div class="keterangan">Sudah dicek ${labelTanggal(jadwal)}</div></div>
@@ -960,7 +935,7 @@ function halamanDashboardAdmin() {
           ${lap.keputusanOwner === "setuju" ? "Setuju ditindaklanjuti" : "Ditunda"}</span></div>
         <div class="buka">Lihat detail &rarr;</div></a>`).join("")}</section>`
       : `<p class="kartu-cara">Belum ada keputusan owner yang masuk.</p>`}`;
-  document.title = "Dashboard Admin — GTG COMPUTER";
+  document.title = "Ringkasan Admin — GTG COMPUTER";
   window.scrollTo(0, 0);
 }
 function halamanLihatOwner(idVilla, segmen, tanggalPilihan) {
@@ -1033,8 +1008,8 @@ function kartuVilla(villa, lap) {
 function tabLaporan(aktif) {
   const tab = [
     ["semua", "Semua Laporan", "#/laporan"],
-    ["tanggal", "Per Tanggal", "#/laporan/tanggal"],
-    ["villa", "Semua Lokasi", "#/laporan/villa"],
+    ["tanggal", "Laporan per Tanggal", "#/laporan/tanggal"],
+    ["villa", "Semua Lokasi CCTV", "#/laporan/villa"],
     ["bermasalah", "Kamera Bermasalah", "#/laporan/bermasalah"],
   ];
   return `<nav class="tab-laporan" aria-label="Pilihan laporan">${tab.map(([kunci, teks, href]) =>
@@ -1078,8 +1053,8 @@ function halamanBeranda() {
          lokasi yang perlu ditindaklanjuti sesudahnya, lalu semua tanggal dan
          semua lokasi. Klik lokasi untuk detail hasil pengecekannya.</p>
       <p class="aksi-baris hero-aksi">
-        <a class="tombol teal besar" href="/admin">Dashboard</a>
-        <a class="tombol besar" href="#/admin">Input Laporan</a>
+        <a class="tombol teal besar" href="/admin">Ringkasan Admin</a>
+        <a class="tombol besar" href="#/admin">Input Pengecekan</a>
       </p>
     </section>
 
@@ -1236,10 +1211,10 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
     ? `<a class="tombol" href="#/lihat-owner/${villa.id}">&larr; Pratinjau Tampilan Owner</a>`
     : sesi?.peran === "admin"
     ? `<a class="tombol" href="#/tanggal/${lap.tanggalISO}">&larr; Laporan ${esc(lap.tanggal)}</a>
-       <a class="tombol" href="#/laporan">Laporan</a>
-       <a class="tombol" href="/admin">Dashboard</a>`
+       <a class="tombol" href="#/laporan">Laporan Pengecekan</a>
+       <a class="tombol" href="/admin">Ringkasan Admin</a>`
     : sesi?.peran === "owner"
-      ? `<a class="tombol" href="#/">&larr; Lokasi Saya</a>
+      ? `<a class="tombol" href="#/">&larr; Ringkasan Laporan</a>
          <a class="tombol" href="#/riwayat">Riwayat</a>`
       : `<a class="tombol" href="/">&larr; Masuk Owner</a>`;
   isi.innerHTML = `
@@ -1876,7 +1851,7 @@ function formVilla(villaEdit) {
       <p class="aksi-baris"><button class="tombol utama besar" type="button"
         onclick="simpanVilla('${villaEdit ? villaEdit.id : ""}', this)">${villaEdit ? "Simpan Perubahan Data Lokasi" : "Simpan Data Lokasi Baru"}</button>
       <a class="tombol" href="#/admin/villa">&larr; Daftar Lokasi</a>
-      <a class="tombol" href="#/admin">Input Laporan</a></p>
+      <a class="tombol" href="#/admin">Input Pengecekan</a></p>
       <p id="vPesan" class="catatan-kecil"></p>
     </section>`;
 }
@@ -1998,7 +1973,7 @@ function halamanAdminVilla() {
   isi.innerHTML = `
     <div class="kepala-daftar-villa">
       <div>
-        <h1 class="judul-halaman">Data Lokasi yang Dipantau</h1>
+        <h1 class="judul-halaman">Data Lokasi CCTV yang Dipantau</h1>
         <p class="pengantar">Daftar lokasi yang CCTV-nya dicek berkala tiap tanggal
           16 dan 30/1. Satu owner bisa punya beberapa lokasi; satu kode owner
           membuka semua lokasi miliknya.</p>
@@ -2023,7 +1998,7 @@ function halamanAdminVilla() {
     <p class="catatan-kecil hitung-villa" id="hitungVillaAdmin">${villaAdminTampil().length} dari ${total} lokasi tampil</p>
     <div id="daftarVillaAdmin">${daftarVillaAdmin()}</div>`;
   pesanDaftarVilla = "";
-  document.title = "Data Lokasi yang Dipantau — GTG COMPUTER";
+  document.title = "Data Lokasi CCTV yang Dipantau — GTG COMPUTER";
   window.scrollTo(0, 0);
 }
 function halamanAdminVillaBaru() {
@@ -2243,8 +2218,8 @@ async function simpanVilla(idEdit, tombol) {
       if (el) el.innerHTML =
         `Perubahan data lokasi <strong>${esc(nama)}</strong> tersimpan. ` +
         (hasil.kodeCustomAktif
-          ? `Owner ini memakai kode buatan sendiri (satu kode untuk semua lokasinya); ganti dari Data Lokasi &rarr; Kode Owner bila perlu. `
-          : `Kode owner: <strong>${esc(hasil.kodeOwner)}</strong> (satu kode untuk semua lokasi dengan nama owner yang sama; bisa diganti kode buatan sendiri dari Data Lokasi &rarr; Kode Owner). `) +
+          ? `Owner ini memakai kode buatan sendiri (satu kode untuk semua lokasinya); ganti dari Data Lokasi CCTV &rarr; Kode Owner bila perlu. `
+          : `Kode owner: <strong>${esc(hasil.kodeOwner)}</strong> (satu kode untuk semua lokasi dengan nama owner yang sama; bisa diganti kode buatan sendiri dari Data Lokasi CCTV &rarr; Kode Owner). `) +
         `Riwayat hasil pengecekan tidak hilang.` +
         (hasil.peringatan ? `<br><strong>${esc(hasil.peringatan)}</strong>` : "") +
         `<br><a href="#/admin">Lanjut isi hasil pengecekan &rarr;</a>`;
@@ -2272,40 +2247,39 @@ async function simpanVilla(idEdit, tombol) {
 function halamanCara() {
   const isiCara = sesi?.peran === "admin"
     ? `<ol>
-      <li><strong>Dashboard</strong> menampilkan jadwal terdekat, lokasi sudah/belum dicek,
+      <li><strong>Ringkasan</strong> menampilkan jadwal terdekat, lokasi sudah/belum dicek,
         lokasi bermasalah, dan keputusan owner yang masuk.</li>
-      <li><strong>Input Laporan</strong> untuk mengisi hasil pengecekan tiap tanggal 16 dan 30/1.</li>
-      <li><strong>Data Lokasi</strong> menampilkan daftar lokasi dulu (tampilan kartu/daftar/tabel bisa diganti); tombol + Tambah Lokasi untuk mendaftarkan lokasi baru, edit/hapus lokasi dan kode akses owner dari daftar itu,
+      <li><strong>Input Pengecekan</strong> untuk mencatat hasil pengecekan tiap tanggal 16 dan 30/1.</li>
+      <li><strong>Data Lokasi CCTV</strong> menampilkan daftar lokasi terlebih dahulu (tampilan kartu/daftar/tabel bisa diganti); tombol + Tambah Lokasi untuk mendaftarkan lokasi baru, edit/hapus lokasi dan kode akses owner dari daftar itu,
         dan tombol kecil Pratinjau Owner.</li>
-      <li><strong>Laporan</strong> berisi tab Semua Laporan, Per Tanggal (satu lembar
-        ringkas A4 semua lokasi tanggal itu), dan Semua Lokasi.</li>
+      <li><strong>Laporan Pengecekan</strong> berisi tab Semua Laporan, Laporan per Tanggal (satu lembar
+        ringkas A4 seluruh lokasi CCTV pada tanggal tersebut), Semua Lokasi CCTV, dan Kamera Bermasalah.</li>
       <li><strong>Pratinjau Tampilan Owner</strong> bukan menu utama: tombol kecil
-        sesudah laporan tersimpan dan di Data Lokasi, untuk mengecek tampilan
+        setelah laporan tersimpan dan pada Data Lokasi CCTV, untuk mengecek tampilan
         rapi yang dilihat owner.</li>
     </ol>`
     : `<ol>
-      <li><strong>Lokasi Saya</strong> menampilkan <strong>laporan singkat dulu</strong>
-        untuk dicek: status besar Normal / Perlu Perhatian / Ada Masalah,
-        ringkasannya, dan satu baris ringkas untuk tiap lokasi Anda.
-        Tanggal laporan bisa dipilih di paling atas, tanggal terbaru urutan pertama.</li>
-      <li><strong>Ingin detail? Klik nama lokasi</strong> pada laporan singkat untuk
-        masuk ke detail lokasi itu: rekomendasi, kondisi tiap kamera,
+      <li><strong>Ringkasan Laporan</strong> tampil paling atas setiap Anda masuk:
+        status keseluruhan Normal / Perlu Perhatian / Ada Masalah, ringkasan
+        per tanggal, dan hasil pengecekan tiap lokasi CCTV. Tanggal laporan
+        dapat dipilih pada kartu ringkasan; tanggal terbaru menjadi pilihan awal.</li>
+      <li><strong>Detail lokasi:</strong> pilih nama lokasi pada ringkasan untuk
+        membuka detail lokasi tersebut: rekomendasi, kondisi tiap kamera,
         hasil rekaman, pantauan dari HP, dan foto bukti pengecekan.</li>
       <li><strong>Arti kondisi:</strong> Normal = berfungsi baik. Perlu Perhatian = masih
         berfungsi, perlu dipantau atau ditindaklanjuti. Ada Masalah = tidak berfungsi dan perlu perbaikan.</li>
-      <li><strong>Riwayat</strong> untuk membuka hasil pengecekan tanggal sebelumnya.</li>
+      <li><strong>Riwayat Laporan</strong> untuk membuka hasil pengecekan tanggal sebelumnya.</li>
       <li><strong>Setuju / Ditunda</strong> pada rekomendasi untuk memberi keputusan ke teknisi.</li>
-      <li><strong>Laporan Ringkas A4 — Unduh PDF</strong> untuk lembar ringkasan ukuran kertas A4
-        yang sama seperti laporan admin, berisi semua lokasi Anda dalam satu tanggal;
-        pencet <strong>Print A4 / Unduh PDF</strong> di lembar itu untuk mencetak atau
-        mengunduhnya sendiri dengan bersih.</li>
+      <li><strong>Unduh Laporan A4</strong> untuk membuka lembar ringkasan ukuran kertas A4
+        berisi seluruh lokasi CCTV Anda pada tanggal yang sama. Pada lembar tersebut,
+        pilih <strong>Print A4</strong> atau <strong>Unduh PDF</strong>.</li>
     </ol>`;
   isi.innerHTML = `<section class="kartu-cara">
-    <h1>Cara Membaca Laporan Pengecekan CCTV</h1>
+    <h1>Panduan Laporan Pengecekan CCTV</h1>
     ${isiCara}
-    <p>Ada pertanyaan soal hasil pengecekan? Chat WhatsApp <a href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">${KONTAK.whatsappTampil}</a>.</p>
+    <p>Apabila terdapat pertanyaan mengenai hasil pengecekan, silakan Hubungi Kami melalui WhatsApp <a href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">${KONTAK.whatsappTampil}</a>.</p>
     <p><a class="tombol utama" href="#/">&larr; Kembali</a></p></section>`;
-  document.title = "Cara Membaca Laporan Pengecekan CCTV — GTG COMPUTER";
+  document.title = "Panduan Laporan Pengecekan CCTV — GTG COMPUTER";
 }
 
 /* ---------- Masuk / keluar ---------- */
@@ -2313,10 +2287,10 @@ function halamanMasuk() {
   if (!sesi) { halamanTamu(); return; }
   isi.innerHTML = `<section class="kartu-cara"><h1>Sudah Masuk Laporan</h1>
     <p>Kamu masuk sebagai <strong>${sesi.peran === "admin" ? "Admin/Teknisi GTG" : "Owner " + esc(sesi.nama)}</strong>.</p>
-    <p class="aksi-baris"><a class="tombol utama" href="${sesi.peran === "admin" ? "/admin" : "#/"}">${sesi.peran === "admin" ? "Dashboard" : "Lokasi Saya"}</a>
+    <p class="aksi-baris"><a class="tombol utama" href="${sesi.peran === "admin" ? "/admin" : "#/"}">${sesi.peran === "admin" ? "Ringkasan Admin" : "Ringkasan Laporan"}</a>
     ${sesi.peran === "admin"
-      ? '<a class="tombol" href="#/laporan">Laporan</a><a class="tombol" href="#/admin">Input Laporan</a>'
-      : '<a class="tombol" href="#/riwayat">Riwayat</a>'}
+      ? '<a class="tombol" href="#/laporan">Laporan Pengecekan</a><a class="tombol" href="#/admin">Input Pengecekan</a>'
+      : '<a class="tombol" href="#/riwayat">Riwayat Laporan</a>'}
     <button class="tombol" type="button" onclick="keluar(this)">Keluar</button></p></section>`;
   document.title = "Masuk Laporan Pengecekan CCTV — GTG COMPUTER";
 }

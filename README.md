@@ -7,14 +7,14 @@ lokasi bermasalah, laporan per tanggal, dan riwayat sebelumnya.
 ## Istilah global
 Tampilan memakai kata **CCTV/lokasi** saja supaya cocok untuk
 rumah, toko, kantor, gudang, dan lokasi lain; kata generik "villa"
-tidak dipakai di teks tampil, termasuk data contoh. Contoh: menu **Lokasi Saya** dan **Data
-Lokasi**, kolom A4 **Lokasi yang Dicek**, form **Nama lokasi yang
+tidak dipakai di teks tampil, termasuk data contoh. Contoh: menu **Ringkasan Laporan** dan **Data
+Lokasi CCTV**, kolom A4 **Lokasi yang Dicek**, form **Nama lokasi yang
 dipantau**. Nama internal lama (`laporan_villa`, `villa_id`, rute
 `#/admin/villa`) sengaja dipertahankan agar database dan tautan lama
 tidak rusak; yang berubah hanya bahasa yang tampil.
 
 ## Alur sistem
-1. **Data lokasi dibuat sekali** (Admin → Data Lokasi → tombol + Tambah Lokasi; daftar lokasi tampil dulu dan tampilannya bisa diganti kartu/daftar/tabel): nama, area, owner,
+1. **Data lokasi dibuat sekali** (Admin → Data Lokasi CCTV → tombol + Tambah Lokasi; daftar lokasi tampil dulu dan tampilannya bisa diganti kartu/daftar/tabel): nama, area, owner,
    jenis sistem CCTV terpasang (CCTV Analog/DVR, IP Camera Pro PoE/NVR,
    Smart IP Camera Wi-Fi MicroSD/Cloud), jumlah kamera terpasang,
    nama/lokasi kamera otomatis Cam 1, Cam 2,
@@ -23,7 +23,7 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
    riwayat laporan tidak berubah — dan **Hapus Lokasi** permanen dengan
    konfirmasi ketik `DELETE` atau nama lokasi persis (riwayat + foto lokasi
    itu ikut terhapus, lokasi lain aman).
-2. **Input Laporan (Admin)** tiap tanggal 16 dan 30/1: pilih tanggal
+2. **Input Pengecekan (Admin)** tiap tanggal 16 dan 30/1: pilih tanggal
    pengecekan → pilih lokasi yang dicek → tiap item (tiap kamera, putar ulang
    rekaman, lama rekaman tersimpan, pantau CCTV dari HP owner, kondisi alat
    perekam) pilih **OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah**
@@ -51,32 +51,34 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      membuka semua lokasi CCTV milik owner itu.
    - `/admin`: hanya admin GTG (Diyan) yang bisa masuk (kode admin env,
      kode owner ditolak server). Menu admin tidak tampil untuk tamu/owner.
-   - Owner: halaman utama Lokasi Saya menampilkan LAPORAN SINGKAT dulu
-     untuk dicek (status besar + satu tanggal satu laporan singkat
-     semua lokasi owner: satu baris ringkas per lokasi; tanggal laporan
-     bisa dipilih di paling atas, tanggal terbaru urutan pertama).
-     Detail lokasi baru dibuka setelah owner mengklik baris lokasi itu.
-     Sesudahnya
-     daftar semua lokasi miliknya lalu riwayat pengecekan, Riwayat
-     semua lokasinya, Cara Membaca, WhatsApp,
+   - Owner: beranda membuka RINGKASAN LAPORAN per tanggal sebagai
+     elemen pertama (status keseluruhan + ringkasan seluruh lokasi
+     CCTV owner pada tanggal tersebut; bawaan tanggal terbaru, tanggal
+     lain dipilih melalui pemilih ringkas di dalam kartu). Sesudahnya
+     tab Ringkasan per Tanggal / Kamera Bermasalah dan satu baris hasil
+     per lokasi; detail dibuka setelah owner memilih lokasi. Daftar
+     lokasi dan riwayat tidak diulang di beranda. Menu owner:
+     Ringkasan Laporan, Riwayat Laporan, Panduan Laporan, Hubungi Kami,
      Keluar. Detail rapi: ringkasan → rekomendasi + keputusan
      Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →
      foto bukti asli (tanpa foto, bagian ini disembunyikan) → kesimpulan.
      Istilah teknis kabel/DVR tidak tampil ke owner. Tombol
-     **Laporan Ringkas A4 — Unduh PDF** membuka lembar ukuran kertas
+     **Unduh Laporan A4** pada kartu ringkasan membuka lembar ukuran kertas
      A4 yang sama persis dengan laporan ringkas admin per tanggal,
      hanya berisi semua lokasi owner itu dalam satu tanggal; owner bisa
      Print A4 / Unduh PDF sendiri dengan bersih. Owner yang membuka
      tautan laporan (mis. `#/a4/<tanggal>` dari WhatsApp) sebelum masuk
      berhenti di layar kode owner, lalu sesudah kode benar langsung
      dibawa ke laporan tautan itu, bukan ke beranda.
-   - Admin cukup 5 menu: Dashboard (jadwal terdekat, sudah/belum dicek,
-     lokasi bermasalah, keputusan owner masuk), Input Laporan, Data Lokasi,
-     Laporan (tab Semua Laporan / Per Tanggal / Semua Lokasi / Kamera Bermasalah), Keluar.
+   - Admin cukup 5 menu profesional: Ringkasan (jadwal terdekat,
+     sudah/belum dicek, lokasi bermasalah, keputusan owner masuk),
+     Input Pengecekan, Data Lokasi CCTV, Laporan Pengecekan (tab Semua
+     Laporan / Laporan per Tanggal / Semua Lokasi CCTV / Kamera
+     Bermasalah), Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
-     laporan tersimpan dan di Data Lokasi. Tombol keputusan hanya untuk
+     laporan tersimpan dan di Data Lokasi CCTV. Tombol keputusan hanya untuk
      owner; admin melihat hasilnya.
-   - Tamu: menu hanya Chat WhatsApp; halaman awal sudah form kode owner,
+   - Tamu: menu hanya Hubungi Kami; halaman awal sudah form kode owner,
      tanpa tautan /admin.
 
 ## Keadaan data (jujur)
@@ -88,7 +90,7 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
   `SUPABASE_SERVICE_ROLE_KEY` (diisi Diyan di Vercel, tidak di repo).
 - **Login admin**: buka `/admin`, kode dari env `LAPORAN_KODE_ADMIN`
   (diisi Diyan sendiri di Vercel, minimal 8 karakter, lalu Redeploy).
-- **Login owner**: satu kode owner per owner dari menu Admin → Data Lokasi →
+- **Login owner**: satu kode owner per owner dari menu Admin → Data Lokasi CCTV →
   tombol "Kode Owner" pada lokasi itu, dikirim ke owner lewat WhatsApp.
   Admin bisa **membuat kode sendiri yang mudah diingat owner** (8-40
   karakter, ada huruf dan angka, huruf besar/kecil tidak dibedakan),

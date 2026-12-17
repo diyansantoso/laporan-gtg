@@ -48,31 +48,33 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   hanya hash HMAC yang disimpan di app_settings kunci
   laporan_owner_kode (tanpa SQL baru), dan kode otomatis/lama owner
   itu mati begitu kode custom aktif.
-  Menu admin cukup 5: Dashboard, Input Laporan, Data Lokasi, Laporan
-  (tab Semua Laporan / Per Tanggal / Semua Lokasi / Kamera Bermasalah), Keluar; menu tampil
+  Menu admin cukup 5 dengan bahasa profesional: Ringkasan, Input
+  Pengecekan, Data Lokasi CCTV, Laporan Pengecekan (tab Semua Laporan /
+  Laporan per Tanggal / Semua Lokasi CCTV / Kamera Bermasalah), Keluar; menu tampil
   besar dengan ikon + keterangan singkat dan tanda menu aktif (drawer HP
-  berupa kartu besar). Dashboard admin: ringkasan jadwal + progres,
+  berupa kartu besar). Ringkasan admin: ringkasan jadwal + progres,
   4 kartu aksi besar, lokasi belum dicek bisa diklik langsung ke input.
-  Input Laporan: navigasi 5 langkah dan tombol simpan melayang yang
+  Input Pengecekan: navigasi 5 langkah dan tombol simpan melayang yang
   selalu terlihat beserta ringkasan lokasi/tanggal/hasil cek. Pratinjau
   tampilan owner bukan menu utama, hanya tombol kecil sesudah laporan
-  tersimpan dan di Data Lokasi. Menu tamu hanya Chat WhatsApp.
-  Beranda owner (halaman utama): LAPORAN SINGKAT dulu yang dicek —
-  ringkasan tanggal terbaru paling atas, bisa dipilih per tanggal
-  laporan (tanggal terbaru urutan pertama, #/tanggal/<iso>); satu
-  tanggal satu laporan singkat semua lokasi owner (satu baris ringkas
-  per lokasi, yang belum dicek tanggal itu ditandai di laporan yang
-  sama). Detail lokasi baru dibuka setelah owner mengklik baris lokasi
-  itu ("Klik untuk Detail Lokasi"),
-  sesudahnya daftar semua lokasi owner lalu riwayat pengecekan;
-  pratinjau admin memakai tampilan yang sama persis. Owner juga punya
+  tersimpan dan di Data Lokasi CCTV. Menu tamu hanya Hubungi Kami.
+  Beranda owner (halaman utama): kartu RINGKASAN LAPORAN per tanggal
+  adalah elemen pertama dan langsung terlihat setiap owner masuk
+  (bawaan tanggal terbaru, #/tanggal/<iso>); pemilih tanggal ringkas
+  satu baris di dalam kartu agar tidak mendorong ringkasan ke bawah.
+  Sesudahnya tab Ringkasan per Tanggal / Kamera Bermasalah dan satu
+  baris hasil pengecekan per lokasi CCTV pada tanggal yang sama (yang
+  belum dicek ditandai di laporan yang sama); detail dibuka setelah
+  owner memilih lokasi ("Lihat Detail Lokasi"). Daftar lokasi dan
+  riwayat tidak diulang di beranda. Menu owner profesional:
+  Ringkasan Laporan, Riwayat Laporan, Panduan Laporan, Hubungi Kami,
+  Keluar. Pratinjau admin memakai tampilan yang sama persis. Owner juga punya
   lembar A4 per tanggal (#/a4/<iso>, pratinjau admin
   #/lihat-owner/<id>/a4/<iso>) yang SAMA PERSIS dengan laporan
   ringkas admin per tanggal (#/tanggal/<iso>): satu pembuat lembar
   lembarRingkasTanggal dipakai admin dan owner, bedanya hanya
   cakupan lokasi (owner hanya lokasi miliknya; yang belum dicek
-  tanggal itu ditandai di tabel yang sama). Tombol "Laporan Ringkas
-  A4 — Unduh PDF" di beranda owner; owner Print A4/Unduh PDF
+  tanggal itu ditandai di tabel yang sama). Tombol "Unduh Laporan A4" pada kartu ringkasan owner; owner Print A4/Unduh PDF
   sendiri, hanya lembar itu yang tercetak bersih. Tautan laporan
   yang dibuka tamu (#/a4/<iso>, #/tanggal/<iso>, detail, bermasalah)
   diingat dan sesudah kode owner benar owner langsung dibawa ke
