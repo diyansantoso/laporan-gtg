@@ -116,7 +116,16 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   lembarRingkasTanggal dipakai admin dan owner, bedanya hanya
   cakupan lokasi (owner hanya lokasi miliknya). Lembar A4 HANYA
   menampilkan lokasi yang dicek pada tanggal itu; lokasi belum
-  dicek tidak tampil di A4 (tetap ditandai di ringkasan beranda). Tombol laporan owner: yang dipendekkan HANYA "Print A4" menjadi "Print" dan "Unduh PDF"/"Unduh A4" menjadi "Unduh" (tab Tindak Lanjut, lembar A4, detail lokasi, Panduan; jangan "Print A4"/"Unduh PDF"/"Cetak"). Tombol beranda kartu ringkasan TETAP "Unduh Ringkasan Laporan" + keterangan kecil "Tanggal <tanggal> \u2022 PDF A4" \u2014 JANGAN dipendekkan menjadi "Unduh" saja (koreksi Diyan 17 Des 2026); owner Print/Unduh
+  dicek tidak tampil di A4 (tetap ditandai di ringkasan beranda).
+  Penjelasan di atas lembar A4 owner wajib profesional dan ringkas:
+  sebut ringkasan hasil pengecekan pada tanggal tersebut yang
+  mencakup lokasi owner yang diperiksa pada tanggal itu, lalu
+  fungsi Unduh (simpan PDF) / Print (cetak) dan tip singkat
+  menonaktifkan "Header dan footer" bila tanggal/alamat situs
+  masih muncul di tepi kertas. JANGAN tulis "sama seperti laporan
+  admin" atau "berisi semua lokasi Anda" ke owner (koreksi Diyan
+  17 Des 2026) — owner tidak perlu tahu laporan admin dan lembar
+  hanya berisi lokasi yang dicek tanggal itu. Tombol laporan owner: yang dipendekkan HANYA "Print A4" menjadi "Print" dan "Unduh PDF"/"Unduh A4" menjadi "Unduh" (tab Tindak Lanjut, lembar A4, detail lokasi, Panduan; jangan "Print A4"/"Unduh PDF"/"Cetak"). Tombol beranda kartu ringkasan TETAP "Unduh Ringkasan Laporan" + keterangan kecil "Tanggal <tanggal> \u2022 PDF A4" \u2014 JANGAN dipendekkan menjadi "Unduh" saja (koreksi Diyan 17 Des 2026); owner Print/Unduh
   sendiri, hanya lembar itu yang tercetak bersih. Tautan laporan
   yang dibuka tamu (#/a4/<iso>, #/tanggal/<iso>, detail, bermasalah)
   diingat dan sesudah kode owner benar owner langsung dibawa ke

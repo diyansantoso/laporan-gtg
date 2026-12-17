@@ -104,10 +104,12 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      Jenis sistem CCTV yang terpasang (nama hasil rename admin + keterangan
      kabel/perekam/pemakaian) tampil di detail owner; detail teknis lain
      (IP, password, model alat) tidak tampil. Tombol
-     Tombol **Unduh Ringkasan Laporan** pada kartu ringkasan membuka lembar ukuran kertas
-     A4 yang sama persis dengan laporan ringkas admin per tanggal,
-     hanya berisi semua lokasi owner itu dalam satu tanggal; owner bisa
-     Print / Unduh sendiri dengan bersih. Yang dipendekkan hanya **Print A4** menjadi **Print** dan **Unduh PDF** menjadi **Unduh** di Tindak Lanjut, lembar A4, detail lokasi, dan Panduan; tombol beranda tetap **Unduh Ringkasan Laporan**. Owner yang membuka
+     Tombol **Unduh Ringkasan Laporan** pada kartu ringkasan membuka lembar A4
+     berisi ringkasan hasil pengecekan lokasi owner yang diperiksa pada
+     tanggal tersebut (lokasi belum dicek tidak tampil); owner bisa
+     **Unduh** untuk menyimpan laporan sebagai PDF atau **Print** untuk
+     mencetaknya. Penjelasan di atas lembar dibuat profesional dan ringkas,
+     tanpa menyebut laporan admin atau "semua lokasi Anda". Yang dipendekkan hanya **Print A4** menjadi **Print** dan **Unduh PDF** menjadi **Unduh** di Tindak Lanjut, lembar A4, detail lokasi, dan Panduan; tombol beranda tetap **Unduh Ringkasan Laporan**. Owner yang membuka
      tautan laporan (mis. `#/a4/<tanggal>` dari WhatsApp) sebelum masuk
      berhenti di layar kode owner, lalu sesudah kode benar langsung
      dibawa ke laporan tautan itu, bukan ke beranda.

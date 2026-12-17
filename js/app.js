@@ -1274,18 +1274,17 @@ function halamanOwnerA4(villas, isoPilihan, opsi = {}) {
       <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print</button>
       <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh</button>
     </div>
-    <p class="catatan-kecil no-print">Laporan ringkasan ukuran kertas A4 untuk tanggal
-      <strong>${labelTanggal(iso)}</strong>, sama seperti laporan admin, berisi semua lokasi Anda.
-      Pilih <strong>Unduh</strong> untuk menyimpan sendiri, atau <strong>Print</strong> untuk mencetak.
-      Hasilnya hanya lembar laporan di bawah ini, bersih tanpa tanggal, jam, judul,
-      dan alamat situs dari browser. Bila browser masih menampilkannya di tepi kertas,
-      matikan opsi &ldquo;Header dan footer&rdquo; (&ldquo;Headers and footers&rdquo;) di jendela cetak.
-      Tanggal lain bisa dipilih di halaman Ringkasan Laporan.</p>
+    <p class="catatan-kecil no-print">Ringkasan hasil pengecekan CCTV pada
+      <strong>${labelTanggal(iso)}</strong>, mencakup lokasi Anda yang diperiksa
+      pada tanggal tersebut. Pilih <strong>Unduh</strong> untuk menyimpan laporan
+      sebagai PDF, atau <strong>Print</strong> untuk mencetaknya. Apabila tanggal
+      atau alamat situs masih muncul di tepi kertas, nonaktifkan opsi
+      &ldquo;Header dan footer&rdquo; pada jendela cetak.</p>
     ${pratinjau ? `<div class="peringatan perhatian no-print"><div class="ikon">!</div><div>
       <h3>Pratinjau lembar A4 owner (mode admin)</h3>
-      <p>Lembar sama persis dengan laporan ringkas admin per tanggal, hanya berisi
-      lokasi milik owner ${esc(namaOwner || "lokasi ini")}. Owner mengunduhnya sendiri
-      dari tampilannya.</p>
+      <p>Pratinjau ini menampilkan lembar A4 yang dilihat owner
+      ${esc(namaOwner || "lokasi ini")}, mencakup lokasi miliknya yang diperiksa
+      pada tanggal tersebut.</p>
       </div></div>` : ""}
     ${lembarRingkasTanggal(villas, iso, {
       mode: pratinjau ? "pratinjau" : "owner", namaOwner,
