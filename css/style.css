@@ -1288,3 +1288,19 @@ body.lightbox-terbuka { overflow: hidden; }
   .item-pilih .pilih { font-size: 13.5px; }
 }
 
+
+/* Tanda rekomendasi menunggu keputusan owner di kartu ringkasan */
+.owner-keputusan-menunggu {
+  display: grid; gap: 6px; margin: 16px 0 4px; padding: 16px 18px;
+  background: rgba(245, 158, 11, .16); border: 1px solid rgba(252, 211, 77, .65);
+  border-radius: 16px; color: #fff7e0;
+}
+.owner-keputusan-menunggu strong { font-size: 17px; color: #fde68a; }
+.owner-keputusan-menunggu span { line-height: 1.5; }
+.owner-keputusan-menunggu .tombol {
+  justify-self: start; margin-top: 6px; min-height: 48px;
+  background: #f59e0b; border-color: transparent; color: #1c1005; font-weight: 800;
+}
+/* Tombol unduh ringkasan: judul + keterangan tanggal/PDF kecil */
+.tombol-unduh-ringkas { flex-direction: column; gap: 1px; line-height: 1.2; }
+.tombol-unduh-ringkas small { font-size: 12.5px; font-weight: 700; opacity: .85; }

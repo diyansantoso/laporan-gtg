@@ -48,12 +48,23 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   owner sendiri yang mudah diingat (Data Owner -> Kode Owner),
   menggantinya, atau kembali ke kode otomatis
   GTG-XXXX; kode custom unik per owner, tidak boleh sama kode admin,
+  Pemisahan kode tegas: halaman owner hanya menerima kode owner
+  (kode admin ditolak di sana), /admin hanya kode admin. Ganti/hapus
+  kode owner, ganti nama owner, hapus owner, restore, dan bersihkan
+  semua data menaikkan versi sesi owner (app_settings
+  laporan_versi_sesi_owner) sehingga sesi owner lama langsung
+  terputus dan wajib masuk lagi dengan kode baru. Status ringkasan
+  owner menyebut penyebabnya (kamera dan/atau sistem: rekaman,
+  penyimpanan, pantauan HP, alat perekam); tab Tindak Lanjut berisi
+  kamera + item sistem bermasalah supaya jumlahnya cocok dengan
+  status. Kartu ringkasan menandai rekomendasi yang menunggu
+  keputusan owner dengan tombol Lihat dan Beri Keputusan.
   hanya hash HMAC yang disimpan di app_settings kunci
   laporan_owner_kode (tanpa SQL baru), dan kode otomatis/lama owner
   itu mati begitu kode custom aktif.
   Menu admin bahasa profesional: Ringkasan, Input
   Pengecekan, Data Lokasi CCTV, Data Owner, Laporan Pengecekan (tab Semua Laporan /
-  Laporan per Tanggal / Semua Lokasi CCTV / Kamera Bermasalah),
+  Laporan per Tanggal / Semua Lokasi CCTV / Tindak Lanjut),
   Backup & Restore, Keluar; menu tampil
   besar dengan ikon + keterangan singkat dan tanda menu aktif (drawer HP
   berupa kartu besar). Ringkasan admin: ringkasan jadwal + progres,
@@ -66,7 +77,7 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   adalah elemen pertama dan langsung terlihat setiap owner masuk
   (bawaan tanggal terbaru, #/tanggal/<iso>); pemilih tanggal ringkas
   satu baris di dalam kartu agar tidak mendorong ringkasan ke bawah.
-  Sesudahnya tab Ringkasan per Tanggal / Kamera Bermasalah dan satu
+  Sesudahnya tab Ringkasan Tanggal Ini / Tindak Lanjut dan satu
   baris hasil pengecekan per lokasi CCTV pada tanggal yang sama (yang
   belum dicek ditandai di laporan yang sama); detail dibuka setelah
   owner memilih lokasi ("Lihat Detail Lokasi"). Daftar lokasi dan
@@ -91,7 +102,7 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   ringkas admin per tanggal (#/tanggal/<iso>): satu pembuat lembar
   lembarRingkasTanggal dipakai admin dan owner, bedanya hanya
   cakupan lokasi (owner hanya lokasi miliknya; yang belum dicek
-  tanggal itu ditandai di tabel yang sama). Tombol "Unduh Laporan A4" pada kartu ringkasan owner; owner Print A4/Unduh PDF
+  tanggal itu ditandai di tabel yang sama). Tombol "Unduh Ringkasan Laporan" (keterangan kecil tanggal terpilih + PDF A4) pada kartu ringkasan owner; owner Print A4/Unduh PDF
   sendiri, hanya lembar itu yang tercetak bersih. Tautan laporan
   yang dibuka tamu (#/a4/<iso>, #/tanggal/<iso>, detail, bermasalah)
   diingat dan sesudah kode owner benar owner langsung dibawa ke
@@ -184,7 +195,7 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,
   input 16px, safe-area, hormati prefers-reduced-motion. Di HP teks
   tombol/tab TIDAK boleh patah di tengah kata: aksi ringkasan owner
-  = Unduh Laporan A4 selebar kartu + Riwayat Laporan/Hubungi Kami dua
+  = Unduh Ringkasan Laporan selebar kartu + Hubungi Kami di bawahnya (Riwayat Laporan cukup di menu, tidak diulang di kartu/tautan bawah)
   kolom, tab dua kolom sama lebar; jangan pakai overflow-wrap:anywhere
   pada tombol.
   Halaman awal owner (layar kode owner + kartu ringkasan beranda)

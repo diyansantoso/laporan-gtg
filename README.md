@@ -71,7 +71,7 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      elemen pertama (status keseluruhan + ringkasan seluruh lokasi
      CCTV owner pada tanggal tersebut; bawaan tanggal terbaru, tanggal
      lain dipilih melalui pemilih ringkas di dalam kartu). Sesudahnya
-     tab Ringkasan per Tanggal / Kamera Bermasalah dan satu baris hasil
+     tab Ringkasan Tanggal Ini / Tindak Lanjut dan satu baris hasil
      per lokasi; detail dibuka setelah owner memilih lokasi. Daftar
      lokasi dan riwayat tidak diulang di beranda. Menu owner:
      Ringkasan Laporan, Riwayat Laporan, Panduan Laporan, Hubungi Kami,
@@ -91,7 +91,7 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      Jenis sistem CCTV yang terpasang (nama hasil rename admin + keterangan
      kabel/perekam/pemakaian) tampil di detail owner; detail teknis lain
      (IP, password, model alat) tidak tampil. Tombol
-     **Unduh Laporan A4** pada kartu ringkasan membuka lembar ukuran kertas
+     **Unduh Ringkasan Laporan** (keterangan kecil tanggal terpilih + PDF A4) pada kartu ringkasan membuka lembar ukuran kertas
      A4 yang sama persis dengan laporan ringkas admin per tanggal,
      hanya berisi semua lokasi owner itu dalam satu tanggal; owner bisa
      Print A4 / Unduh PDF sendiri dengan bersih. Owner yang membuka

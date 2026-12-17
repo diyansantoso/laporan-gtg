@@ -213,6 +213,47 @@ async function infoKodeOwner(villa) {
     kodeOwner: customAktif ? "" : kodeOwnerUntuk(villa) };
 }
 
+/* ---------- Versi sesi owner: ganti kode = sesi lama putus ----------
+   Cookie sesi owner membawa nomor versi (sv per owner + gv global)
+   saat login. Setiap kode owner diganti/dihapus, nama owner diganti,
+   owner dihapus, atau data direstore/dibersihkan, versinya dinaikkan
+   di app_settings kunci "laporan_versi_sesi_owner" (tanpa SQL baru),
+   sehingga perangkat yang sudah masuk dengan kode lama langsung
+   tidak berlaku lagi dan wajib masuk memakai kode baru. Sesi lama
+   sebelum fitur ini (tanpa sv/gv) dianggap versi 0, jadi tidak
+   terputus saat deploy, tetapi terputus pada ganti kode pertama. */
+const KUNCI_VERSI_SESI = "laporan_versi_sesi_owner";
+async function bacaVersiSesi() {
+  const { nilai, terbaca } = await bacaSettingJSON(KUNCI_VERSI_SESI);
+  if (!terbaca) return null;
+  const perOwner = {};
+  for (const [k, v] of Object.entries(nilai?.perOwner || {})) {
+    const n = Math.floor(Number(v) || 0);
+    if (n > 0) perOwner[k] = n;
+  }
+  return { global: Math.floor(Number(nilai?.global) || 0), perOwner };
+}
+async function naikkanVersiSesi(ownerKeys = [], global = false) {
+  const versi = await bacaVersiSesi();
+  if (!versi) throw new Error(
+    "Penyimpanan versi sesi owner tidak terbaca (app_settings Supabase GTG).");
+  if (global) versi.global += 1;
+  for (const k of ownerKeys.filter(Boolean))
+    versi.perOwner[k] = (versi.perOwner[k] || 0) + 1;
+  await simpanSettingJSON(KUNCI_VERSI_SESI, versi);
+  return versi;
+}
+// true bila sesi owner masih versi yang berlaku. Penyimpanan tidak
+// terbaca = sesi ditolak (aman), owner tinggal masuk lagi.
+async function sesiOwnerMasihBerlaku(sesi) {
+  if (!sesi || sesi.peran !== "owner") return true;
+  const versi = await bacaVersiSesi();
+  if (!versi) return false;
+  return (Math.floor(Number(sesi.gv) || 0) === versi.global) &&
+    (Math.floor(Number(sesi.sv) || 0) ===
+      (versi.perOwner[sesi.ownerKey] || 0));
+}
+
 
 /* ---------- Data Owner + detail alat lokasi ----------
    Menu admin Data Owner: owner dibuat DULU (nama, WhatsApp, catatan
@@ -791,6 +832,10 @@ function barisBersih(kunci, baris) {
 // owner buatan sendiri). Kode admin (env) tidak tersentuh.
 // Pemanggil wajib membuat backup dulu; fungsi ini tidak membackup.
 async function bersihkanSemuaData() {
+  // Semua sesi owner lama diputus lebih dulu (gagal di sini =
+  // proses batal sebelum data disentuh): sesudah dibersihkan/
+  // direstore, owner wajib masuk lagi dengan kode yang berlaku.
+  await naikkanVersiSesi([], true);
   const foto = await ambilSemuaBaris("laporan_foto");
   if (foto.length) {
     await hapusObjekStorage(BUCKET_FOTO, foto.map((f) => f.storage_path));
@@ -1017,11 +1062,22 @@ module.exports = async (req, res) => {
   }
   const url = new URL(req.url, "https://laporan.gtg.my.id");
   const aksi = url.searchParams.get("aksi") || "";
-  const sesi = bacaSesi(req);
+  let sesi = bacaSesi(req);
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "anon";
 
   try {
     /* --- Status + sesi --- */
+    if (sesi?.peran === "owner" && !(await sesiOwnerMasihBerlaku(sesi))) {
+      sesi = null;
+      if (req.method === "GET" && aksi === "status") {
+        let database = false;
+        try { await rest("laporan_villa?select=id&limit=1"); database = true; }
+        catch { database = false; }
+        return kirim(res, 200, { ok: true, database,
+          adminSiap: KODE_ADMIN.length >= 8, sesi: null }, {
+          "Set-Cookie": `${NAMA_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
+      }
+    }
     if (req.method === "GET" && aksi === "status") {
       let database = false;
       try { await rest("laporan_villa?select=id&limit=1"); database = true; }
@@ -1075,6 +1131,12 @@ module.exports = async (req, res) => {
       await new Promise((r) => setTimeout(r, 500)); // perlambat tebak kode
 
       if (KODE_ADMIN.length >= 8 && samaAman(kode, KODE_ADMIN)) {
+        if (aksi !== "masuk-admin") {
+          // Pemisahan tegas: halaman owner hanya menerima kode owner.
+          catatGagalLogin(ip);
+          return kirim(res, 403, { ok: false,
+            pesan: "Kode admin tidak bisa dipakai di halaman owner. Admin GTG masuk lewat /admin; owner memakai kode akses dari GTG COMPUTER." });
+        }
         pastikanBucketFoto().catch(() => {}); // siapkan bucket privat
         return kirim(res, 200, { ok: true, peran: "admin" },
           { "Set-Cookie": buatCookieSesi({ peran: "admin", nama: "Admin GTG" }) });
@@ -1124,10 +1186,12 @@ module.exports = async (req, res) => {
           { ownerKey, villaId: villa?.id || "" });
         const namaOwner = ownerCocok?.nama ||
           String(villa.owner_nama || "").trim() || villa.nama;
+        const versi = (await bacaVersiSesi()) || { global: 0, perOwner: {} };
         return kirim(res, 200, { ok: true, peran: "owner",
             owner: namaOwner, jumlahVilla: milikOwner.length },
           { "Set-Cookie": buatCookieSesi(
             { peran: "owner", nama: namaOwner, ownerKey,
+              sv: versi.perOwner[ownerKey] || 0, gv: versi.global,
               villaId: villa?.id || milikOwner[0]?.id || "" }) });
       }
       catatGagalLogin(ip);
@@ -1181,6 +1245,7 @@ module.exports = async (req, res) => {
           return kirim(res, 400, { ok: false,
             pesan: `Konfirmasi tidak cocok. Ketik DELETE atau nama owner persis: ${target.nama}` });
         }
+        await naikkanVersiSesi([target.ownerKey]);
         await simpanSettingJSON(KUNCI_DATA_OWNER,
           ownerInfo.daftar.filter((o) => kunciOwner(o.nama) !== target.ownerKey));
         if (petaCustom && petaCustom[target.ownerKey]) {
@@ -1253,6 +1318,8 @@ module.exports = async (req, res) => {
             nama, wa, catatanAdmin,
             dibuat: lama?.dibuat || kini, diubah: kini }];
       }
+      if (kodeBaru || (lama && lama.ownerKey !== kunciBaru))
+        await naikkanVersiSesi([lama?.ownerKey, kunciBaru]);
       await simpanSettingJSON(KUNCI_DATA_OWNER, daftarBaru);
       // Nama owner berubah: semua lokasinya ikut nama baru dan kode
       // custom pindah, jadi owner tidak kehilangan aksesnya.
@@ -1593,11 +1660,12 @@ module.exports = async (req, res) => {
           pesan: "Penyimpanan kode owner belum siap (tabel app_settings Supabase GTG tidak terbaca). Kode otomatis tetap bisa dipakai." });
       }
       if (aksi === "hapus-kode-owner") {
+        await naikkanVersiSesi([ownerKey]);
         delete peta[ownerKey];
         await simpanKodeCustom(peta);
         return kirim(res, 200, { ...dasar, kodeCustomAktif: false,
           kodeOwner: kodeOtomatis,
-          pesan: "Kode buatan sendiri dihapus. Owner kembali memakai kode otomatis ini; kode buatan sendiri yang lama tidak berlaku lagi." });
+          pesan: "Kode buatan sendiri dihapus. Owner kembali memakai kode otomatis ini; kode buatan sendiri yang lama tidak berlaku lagi dan sesi owner yang sudah masuk diputus, owner wajib masuk lagi dengan kode otomatis." });
       }
       const kodeBaru = String(body.kodeBaru || "");
       const tidakSah = pesanKodeCustomTidakSah(kodeBaru);
@@ -1620,6 +1688,7 @@ module.exports = async (req, res) => {
         return kirim(res, 409, { ok: false,
           pesan: "Kode itu sama dengan kode otomatis yang sudah ada. Buat kode buatan sendiri yang berbeda." });
       }
+      await naikkanVersiSesi([ownerKey]);
       peta[ownerKey] = { hash: hashBaru, nama: owner.nama,
         diubah: new Date().toISOString() };
       await simpanKodeCustom(peta);
@@ -1628,8 +1697,9 @@ module.exports = async (req, res) => {
         pesan: `Kode owner buatan sendiri tersimpan untuk ${owner.nama} ` +
           `dan membuka ${milikOwner.length} lokasinya` +
           (milikOwner.length ? "" : " (lokasi yang nanti ditambahkan untuk owner ini otomatis ikut terbuka)") +
-          ". Kode otomatis/lama owner ini tidak berlaku lagi. " +
-          "Kirim kode barunya ke owner lewat WhatsApp." });
+          ". Kode otomatis/lama owner ini tidak berlaku lagi dan sesi " +
+          "owner yang sudah masuk diputus, owner wajib masuk lagi " +
+          "dengan kode baru. Kirim kode barunya ke owner lewat WhatsApp." });
     }
 
     /* --- Admin: rename jenis sistem CCTV sendiri ---
