@@ -54,7 +54,9 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
    lembar laporan: header/footer browser (tanggal, jam, judul, alamat situs)
    dimatikan lewat `@page { margin: 0 }` + padding lembar; bila browser masih
    menampilkannya, matikan opsi "Header dan footer" di jendela cetak.
-   Cetak ringkas: 4 kartu angka sejajar, kop/tabel/rekomendasi rapat,
+   Di HP tabel lembar A4 tampil sebagai kartu per lokasi bertumpuk
+   berlabel (tidak terpotong, tanpa geser menyamping); desktop dan
+   cetak tetap tabel A4. Cetak ringkas: 4 kartu angka sejajar, kop/tabel/rekomendasi rapat,
    badge status tidak terpotong; sampai 5-6 lokasi targetnya 1 halaman A4.
    Rekomendasi selalu sesuai status (termasuk laporan lama): lokasi
    bermasalah/perlu perhatian yang rekomendasinya kosong atau hanya "ok"

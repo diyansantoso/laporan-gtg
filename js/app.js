@@ -1004,12 +1004,12 @@ function lembarKameraBermasalah(villas, iso, opsi = {}) {
     ? `#/lihat-owner/${villa.id}/${iso}` : `#/villa/${villa.id}/${iso}`;
   const baris = rows.map(({ villa, lap, kamera }) => `
     <tr data-status="${kamera.status}">
-      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}${mode === "admin" && villa.owner ? ` &bull; Owner: ${esc(villa.owner)}` : ""}</div></td>
-      <td><strong>${esc(kamera.lokasi)}</strong></td>
-      <td>${pilStatus(kamera.status)}</td>
-      <td class="ket">${esc(kamera.keterangan)}</td>
-      <td class="ket">${esc(tindakLanjutKamera(lap, kamera))}</td>
-      <td class="no-print"><a href="${tautanDetail(villa)}">Detail &rarr;</a></td></tr>`).join("");
+      <td class="lokasi" data-label="Lokasi yang Dicek">${esc(villa.nama)}<div class="ket">${esc(villa.area)}${mode === "admin" && villa.owner ? ` &bull; Owner: ${esc(villa.owner)}` : ""}</div></td>
+      <td data-label="Kamera / Sistem"><strong>${esc(kamera.lokasi)}</strong></td>
+      <td data-label="Kondisi">${pilStatus(kamera.status)}</td>
+      <td class="ket" data-label="Masalahnya">${esc(kamera.keterangan)}</td>
+      <td class="ket" data-label="Tindak Lanjut">${esc(tindakLanjutKamera(lap, kamera))}</td>
+      <td class="no-print sel-detail"><a href="${tautanDetail(villa)}">Detail &rarr;</a></td></tr>`).join("");
   return `<article class="lembar">
       <div class="lembar-kepala">
         <div class="usaha">${KONTAK.namaUsaha}</div>
@@ -1033,7 +1033,7 @@ function lembarKameraBermasalah(villas, iso, opsi = {}) {
           <button type="button" class="pilih perhatian" data-filter="perhatian" onclick="saringKameraBermasalah(this)">Perlu Perhatian (${nPerhatian})</button>
           <button type="button" class="pilih offline" data-filter="offline" onclick="saringKameraBermasalah(this)">Ada Masalah (${nOffline})</button>
         </div>
-        ${rows.length ? `<div class="tabel-bungkus"><table class="tabel-kamera" id="tabelKameraBermasalah">
+        ${rows.length ? `<div class="tabel-bungkus"><table class="tabel-kamera tabel-kartu-hp" id="tabelKameraBermasalah">
           <thead><tr><th>Lokasi yang Dicek</th><th>Kamera / Sistem</th><th>Kondisi</th><th>Masalahnya</th><th>Tindak Lanjut</th><th class="no-print"></th></tr></thead>
           <tbody>${baris}</tbody></table></div>
         <p class="kartu-cara" id="kameraBermasalahKosong" hidden>Tidak ada tindak lanjut dengan kondisi ini pada tanggal tersebut.</p>`
@@ -1192,12 +1192,12 @@ function lembarRingkasTanggal(villas, iso, opsi = {}) {
 
   const baris = isiT.map(({ villa, lap }) => {
     const h = hitung(lap), t = temuan(lap);
-    return `<tr class="baris-klik" onclick="location.hash='${tautanDetail(villa)}'">
-      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div></td>
-      <td>${pilStatus(statusKeseluruhan(lap))}</td>
-      <td>${h.normal} dari ${h.total} kamera normal${h.perhatian ? `, ${h.perhatian} perlu perhatian` : ""}${h.offline ? `, ${h.offline} tidak tampil` : ""}</td>
-      <td class="ket">${t.length ? esc(t.join(" · ")) : "Tidak ada temuan masalah."}</td>
-      <td class="no-print"><a href="${tautanDetail(villa)}">Detail &rarr;</a></td></tr>`;
+    return `<tr class="baris-klik" data-status="${statusKeseluruhan(lap)}" onclick="location.hash='${tautanDetail(villa)}'">
+      <td class="lokasi" data-label="Lokasi yang Dicek">${esc(villa.nama)}<div class="ket">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div></td>
+      <td data-label="Kondisi Keseluruhan">${pilStatus(statusKeseluruhan(lap))}</td>
+      <td data-label="Kamera Berfungsi">${h.normal} dari ${h.total} kamera normal${h.perhatian ? `, ${h.perhatian} perlu perhatian` : ""}${h.offline ? `, ${h.offline} tidak tampil` : ""}</td>
+      <td class="ket" data-label="Temuan Penting">${t.length ? esc(t.join(" · ")) : "Tidak ada temuan masalah."}</td>
+      <td class="no-print sel-detail"><a href="${tautanDetail(villa)}">Detail &rarr;</a></td></tr>`;
   }).join("");
   const rekomendasi = isiT.flatMap(({ villa, lap }) =>
     rekomendasiTampil(lap).map((r) => `<li><span class="titik">&bull;</span>
@@ -1223,7 +1223,7 @@ function lembarRingkasTanggal(villas, iso, opsi = {}) {
           <div class="angka-kartu"><div class="angka kuning">${masalah.length}</div><div class="keterangan">Lokasi perlu perhatian</div></div>
         </div>
         <h2>1. Hasil Pengecekan per Lokasi</h2>
-        <div class="tabel-bungkus"><table class="tabel-kamera">
+        <div class="tabel-bungkus"><table class="tabel-kamera tabel-kartu-hp">
           <thead><tr><th>Lokasi yang Dicek</th><th>Kondisi Keseluruhan</th><th>Kamera Berfungsi</th><th>Temuan Penting</th><th class="no-print"></th></tr></thead>
           <tbody>${baris}</tbody></table></div>
         <h2>2. Rekomendasi Perbaikan &amp; Tindak Lanjut</h2>
@@ -2093,9 +2093,9 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
   const tombolRiwayat = villa.laporan.map((l) =>
     `<button type="button" class="${l.tanggalISO === lap.tanggalISO ? "aktif" : ""}"
       onclick="location.hash='${pratinjauOwner ? `#/lihat-owner/${villa.id}/${l.tanggalISO}` : `#/villa/${villa.id}/${l.tanggalISO}`}'">${esc(l.tanggal)}${l === villa.laporan[0] ? " (terbaru)" : ""}</button>`).join("");
-  const barisKamera = lap.kamera.map((k, i) => `<tr><td class="no">${i + 1}</td>
-    <td class="lokasi">${esc(k.lokasi)}</td><td>${pilStatus(k.status)}</td>
-    <td class="ket">${esc(k.keterangan)}</td></tr>`).join("");
+  const barisKamera = lap.kamera.map((k, i) => `<tr data-status="${k.status}"><td class="no" data-label="No">${i + 1}</td>
+    <td class="lokasi" data-label="Kamera / Posisi di Lokasi">${esc(k.lokasi)}</td><td data-label="Kondisi">${pilStatus(k.status)}</td>
+    <td class="ket" data-label="Catatan Hasil Pengecekan">${esc(k.keterangan)}</td></tr>`).join("");
   const rekomendasi = rekomendasiTampil(lap).map((r) => `<li><span class="titik">&bull;</span>
     <span class="teks">${esc(r.teks)}</span><span class="pil ${r.kelas}">${esc(labelKapan(r.kapan))}</span></li>`).join("");
   const kotakSistem = (judul, kunci, s, extra = "") => `<div class="kotak"><div class="label">${judul}</div>
@@ -2192,7 +2192,7 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
           : "<p>Keputusan owner atas rekomendasi: &#9744; Setuju ditindaklanjuti &nbsp; &#9744; Ditunda</p>"}
         <p><strong>Fokus pengecekan berikutnya:</strong> ${esc(lap.fokusBerikutnya)}</p>
         <h2>3. Kondisi Tiap Kamera <small>(normal = gambar tampil jelas &amp; ikut terekam)</small></h2>
-        <div class="tabel-bungkus"><table class="tabel-kamera">
+        <div class="tabel-bungkus"><table class="tabel-kamera tabel-kartu-hp">
           <thead><tr><th>No</th><th>Kamera / Posisi di Lokasi</th><th>Kondisi</th><th>Catatan Hasil Pengecekan</th></tr></thead>
           <tbody>${barisKamera}</tbody></table></div>
         <h2>4. Hasil Rekaman &amp; Pantauan dari HP</h2>

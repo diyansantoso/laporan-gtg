@@ -1337,3 +1337,58 @@ body.lightbox-terbuka { overflow: hidden; }
   .pad-ttd { height: 200px; }
   .ttd-gambar { max-height: 72px; }
 }
+
+/* ---------- Tabel lembar A4 di HP: kartu per lokasi ----------
+   Di layar HP tabel lembar laporan (ringkas per lokasi, tindak
+   lanjut, kondisi tiap kamera) TIDAK dipaksa 4-6 kolom: kolom
+   Temuan Penting dulu terpotong kanan dan kata patah di tengah.
+   Sekarang tiap baris jadi satu kartu bertumpuk rapi dengan label
+   kolomnya (data-label), status utuh, tanpa geser menyamping.
+   Desktop tetap tabel seperti semula, dan cetak/Print A4 tetap
+   tabel A4 (dipulihkan di css/print.css). Foto bukti tidak diubah. */
+@media (max-width: 760px) {
+  .lembar .tabel-bungkus { overflow: visible; max-width: 100%; }
+  .lembar table.tabel-kartu-hp,
+  .lembar table.tabel-kartu-hp tbody,
+  .lembar table.tabel-kartu-hp tr,
+  .lembar table.tabel-kartu-hp td { display: block; width: auto; }
+  /* Kepala tabel disembunyikan visual; label kolom tampil per sel */
+  .lembar table.tabel-kartu-hp thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  .lembar table.tabel-kartu-hp tr {
+    border: 1px solid var(--garis); border-left: 5px solid var(--teal);
+    border-radius: 14px; background: #fbfdff;
+    padding: 13px 15px 11px; margin: 0 0 12px;
+  }
+  /* Filter Tindak Lanjut menyembunyikan baris lewat atribut hidden */
+  .lembar table.tabel-kartu-hp tr[hidden] { display: none; }
+  .lembar table.tabel-kartu-hp tr[data-status="perhatian"] { border-left-color: var(--kuning); }
+  .lembar table.tabel-kartu-hp tr[data-status="offline"] { border-left-color: var(--merah); }
+  .lembar table.tabel-kartu-hp td {
+    border-bottom: 0; padding: 3px 0; min-width: 0;
+    overflow-wrap: break-word; word-break: normal; line-height: 1.5;
+  }
+  .lembar table.tabel-kartu-hp td[data-label]::before {
+    content: attr(data-label);
+    display: block; font-size: 12px; font-weight: 800;
+    letter-spacing: .04em; text-transform: uppercase;
+    color: var(--teks-lembut); margin: 7px 0 2px;
+  }
+  /* Sel pertama = judul kartu, tanpa label kecil di atasnya */
+  .lembar table.tabel-kartu-hp td:first-child { padding-top: 0; }
+  .lembar table.tabel-kartu-hp td:first-child::before { content: none; }
+  .lembar table.tabel-kartu-hp td.lokasi { font-size: 17px; line-height: 1.35; }
+  .lembar table.tabel-kartu-hp td.lokasi .ket { font-size: 14px; font-weight: 400; margin-top: 2px; }
+  .lembar table.tabel-kartu-hp td.no { font-size: 13px; }
+  .lembar table.tabel-kartu-hp .pil {
+    display: inline-block; white-space: nowrap;
+    overflow-wrap: normal; word-break: normal;
+  }
+  .lembar table.tabel-kartu-hp td.sel-detail { margin-top: 8px; }
+  .lembar table.tabel-kartu-hp td.sel-detail a {
+    display: inline-flex; align-items: center; min-height: 44px;
+    font-weight: 800; color: var(--teal);
+  }
+}

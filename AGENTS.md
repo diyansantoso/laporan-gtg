@@ -112,7 +112,13 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   bermasalah/perlu perhatian + rekomendasi kosong/"ok" = tindak
   lanjut otomatis dari temuan kamera, tidak pernah "Tidak ada
   perbaikan"; normal + "ok/oke/normal/aman"/kosong = kalimat
-  standar Dipantau saja. Cetak ringkas css/print.css: 4 kartu
+  standar Dipantau saja. Tabel di dalam lembar A4 (ringkas per
+  lokasi, tindak lanjut, kondisi tiap kamera; kelas tabel-kartu-hp +
+  data-label per sel) di HP (<=760px) tampil sebagai kartu per
+  lokasi/kamera bertumpuk berlabel, status utuh, tanpa geser
+  menyamping dan tanpa kata patah; desktop tetap tabel dan cetak
+  tetap tabel A4 utuh (css/print.css memulihkan display tabel).
+  Cetak ringkas css/print.css: 4 kartu
   angka sejajar, kop/tabel rapat, badge utuh, target 5-6 lokasi
   1 halaman A4; kalimat "klik" di lembar hanya tampil di layar,
   di PDF diganti ajakan membuka tautan laporan.
