@@ -42,6 +42,294 @@ function sinkronPratinjauFoto() {
   return fotoPratinjauAdmin;
 }
 
+/* ---------- Lightbox foto bukti (owner + admin) ----------
+   Klik foto membuka tampilan besar di halaman yang sama, bukan tab
+   baru: bisa zoom (+/-/roda mouse/cubit dua jari/klik dua kali),
+   geser foto saat sudah diperbesar, pindah foto sebelum/berikutnya
+   (tombol, tombol panah keyboard, atau usap kiri/kanan di HP),
+   keterangan tetap tampil, dan tutup dengan tombol/Esc/latar. */
+const lightboxFoto = {
+  el: null, gambar: null, panggung: null, keterangan: null,
+  hitungan: null, tombolZoom: null, daftar: [], indeks: 0,
+  skala: 1, x: 0, y: 0, pemicu: null, penunjuk: new Map(),
+  awalGeser: null, awalCubit: null, ketukTerakhir: 0, baruKetukDuaKali: 0,
+};
+function tombolFotoBukti(f, i) {
+  const ket = String(f?.keterangan || "").trim();
+  return `<button class="foto-buka" type="button"
+    data-foto-url="${esc(f.url)}" data-foto-keterangan="${esc(ket)}"
+    onclick="bukaLightboxFoto(this)"
+    aria-label="Perbesar Foto ${i + 1}${ket ? " — " + esc(ket) : ""}"
+    title="Klik untuk membesarkan Foto ${i + 1}">
+    <img src="${esc(f.url)}" alt="Foto ${i + 1}${ket ? " — " + esc(ket) : ""}" loading="lazy">
+    <span class="foto-perbesar no-print" aria-hidden="true">&#10530; Perbesar</span>
+  </button>`;
+}
+function buatLightboxFoto() {
+  if (lightboxFoto.el) return lightboxFoto.el;
+  const el = document.createElement("div");
+  el.className = "lightbox-foto no-print";
+  el.hidden = true;
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  el.setAttribute("aria-label", "Foto bukti ukuran besar");
+  el.innerHTML = `
+    <div class="lightbox-latar" data-tutup-lightbox></div>
+    <figure class="lightbox-panel">
+      <div class="lightbox-atas">
+        <span class="lightbox-hitungan" aria-live="polite"></span>
+        <div class="lightbox-zoom" role="group" aria-label="Perbesar atau perkecil foto">
+          <button type="button" data-zoom="-1" aria-label="Perkecil foto">&minus;</button>
+          <button type="button" class="lightbox-zoom-nilai" data-zoom="0"
+            aria-label="Kembalikan ukuran foto">100%</button>
+          <button type="button" data-zoom="1" aria-label="Perbesar foto">+</button>
+        </div>
+        <button type="button" class="lightbox-tutup" data-tutup-lightbox
+          aria-label="Tutup foto besar">&times;</button>
+      </div>
+      <div class="lightbox-panggung" tabindex="0"
+        aria-label="Area foto. Cubit atau klik dua kali untuk zoom, geser untuk melihat bagian lain, usap kiri atau kanan untuk pindah foto.">
+        <img class="lightbox-gambar" alt="" draggable="false">
+        <p class="lightbox-status" aria-live="polite">Memuat foto&hellip;</p>
+      </div>
+      <button type="button" class="lightbox-nav lightbox-sebelumnya"
+        aria-label="Foto sebelumnya">&#8249;</button>
+      <button type="button" class="lightbox-nav lightbox-berikutnya"
+        aria-label="Foto berikutnya">&#8250;</button>
+      <figcaption class="lightbox-keterangan"></figcaption>
+      <p class="lightbox-petunjuk">Cubit / klik dua kali untuk zoom &bull;
+        geser foto saat diperbesar &bull; usap atau tombol panah untuk pindah foto</p>
+    </figure>`;
+  document.body.appendChild(el);
+  Object.assign(lightboxFoto, {
+    el,
+    gambar: el.querySelector(".lightbox-gambar"),
+    panggung: el.querySelector(".lightbox-panggung"),
+    keterangan: el.querySelector(".lightbox-keterangan"),
+    hitungan: el.querySelector(".lightbox-hitungan"),
+    tombolZoom: el.querySelector(".lightbox-zoom-nilai"),
+    status: el.querySelector(".lightbox-status"),
+  });
+  el.querySelectorAll("[data-tutup-lightbox]").forEach((b) =>
+    b.addEventListener("click", tutupLightboxFoto));
+  el.querySelectorAll("[data-zoom]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const arah = Number(b.dataset.zoom);
+      if (!arah) aturZoomLightbox(1);
+      else aturZoomLightbox(lightboxFoto.skala * (arah > 0 ? 1.35 : 1 / 1.35));
+    }));
+  el.querySelector(".lightbox-sebelumnya").addEventListener("click", () =>
+    pindahLightboxFoto(-1));
+  el.querySelector(".lightbox-berikutnya").addEventListener("click", () =>
+    pindahLightboxFoto(1));
+  lightboxFoto.gambar.addEventListener("load", () => {
+    lightboxFoto.status.hidden = true;
+    jepitGeserLightbox(); gambarTransformLightbox();
+  });
+  lightboxFoto.gambar.addEventListener("error", () => {
+    lightboxFoto.status.hidden = false;
+    lightboxFoto.status.textContent =
+      "Foto tidak bisa dimuat. Tutup lalu coba buka lagi; bila tetap gagal, tautan foto mungkin sudah kedaluwarsa dan halaman perlu dimuat ulang.";
+  });
+  const p = lightboxFoto.panggung;
+  p.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const kotak = p.getBoundingClientRect();
+    aturZoomLightbox(lightboxFoto.skala * (e.deltaY < 0 ? 1.15 : 1 / 1.15),
+      e.clientX - kotak.left - kotak.width / 2,
+      e.clientY - kotak.top - kotak.height / 2);
+  }, { passive: false });
+  p.addEventListener("dblclick", (e) => {
+    if (Date.now() - lightboxFoto.baruKetukDuaKali < 500) return;
+    const kotak = p.getBoundingClientRect();
+    aturZoomLightbox(lightboxFoto.skala > 1 ? 1 : 2.5,
+      e.clientX - kotak.left - kotak.width / 2,
+      e.clientY - kotak.top - kotak.height / 2);
+  });
+  p.addEventListener("pointerdown", mulaiPenunjukLightbox);
+  p.addEventListener("pointermove", gerakPenunjukLightbox);
+  p.addEventListener("pointerup", akhirPenunjukLightbox);
+  p.addEventListener("pointercancel", akhirPenunjukLightbox);
+  el.addEventListener("keydown", tombolLightboxFoto);
+  window.addEventListener("resize", () => {
+    if (!el.hidden) { jepitGeserLightbox(); gambarTransformLightbox(); }
+  });
+  window.addEventListener("hashchange", () => {
+    if (!el.hidden) tutupLightboxFoto();
+  });
+  return el;
+}
+function bukaLightboxFoto(tombol) {
+  const galeri = tombol.closest(".foto-grid");
+  const tombolGaleri = galeri
+    ? [...galeri.querySelectorAll("[data-foto-url]")] : [tombol];
+  lightboxFoto.daftar = tombolGaleri.map((b) => ({
+    url: b.dataset.fotoUrl, keterangan: b.dataset.fotoKeterangan || "",
+  })).filter((f) => f.url);
+  lightboxFoto.indeks = Math.max(0, tombolGaleri.indexOf(tombol));
+  lightboxFoto.pemicu = tombol;
+  buatLightboxFoto().hidden = false;
+  document.body.classList.add("lightbox-terbuka");
+  tampilLightboxFoto();
+  lightboxFoto.panggung.focus({ preventScroll: true });
+}
+function tutupLightboxFoto() {
+  if (!lightboxFoto.el || lightboxFoto.el.hidden) return;
+  lightboxFoto.el.hidden = true;
+  document.body.classList.remove("lightbox-terbuka");
+  lightboxFoto.penunjuk.clear();
+  lightboxFoto.pemicu?.focus?.({ preventScroll: true });
+}
+function tampilLightboxFoto() {
+  const foto = lightboxFoto.daftar[lightboxFoto.indeks];
+  if (!foto) return tutupLightboxFoto();
+  lightboxFoto.skala = 1; lightboxFoto.x = 0; lightboxFoto.y = 0;
+  lightboxFoto.status.hidden = false;
+  lightboxFoto.status.textContent = "Memuat foto…";
+  lightboxFoto.gambar.src = foto.url;
+  lightboxFoto.gambar.alt =
+    `Foto ${lightboxFoto.indeks + 1}${foto.keterangan ? " — " + foto.keterangan : ""}`;
+  lightboxFoto.hitungan.textContent =
+    `Foto ${lightboxFoto.indeks + 1} dari ${lightboxFoto.daftar.length}`;
+  lightboxFoto.keterangan.innerHTML =
+    `<strong>Foto ${lightboxFoto.indeks + 1}</strong>` +
+    (foto.keterangan ? ` — ${esc(foto.keterangan)}` : "");
+  const banyak = lightboxFoto.daftar.length > 1;
+  lightboxFoto.el.querySelector(".lightbox-sebelumnya").hidden = !banyak;
+  lightboxFoto.el.querySelector(".lightbox-berikutnya").hidden = !banyak;
+  gambarTransformLightbox();
+  // Muat foto tetangga diam-diam supaya pindah foto terasa cepat.
+  [-1, 1].forEach((arah) => {
+    const lain = lightboxFoto.daftar[
+      (lightboxFoto.indeks + arah + lightboxFoto.daftar.length) %
+      lightboxFoto.daftar.length];
+    if (lain && lain !== foto) new Image().src = lain.url;
+  });
+}
+function pindahLightboxFoto(arah) {
+  if (lightboxFoto.daftar.length < 2) return;
+  lightboxFoto.indeks =
+    (lightboxFoto.indeks + arah + lightboxFoto.daftar.length) %
+    lightboxFoto.daftar.length;
+  tampilLightboxFoto();
+}
+function jepitGeserLightbox() {
+  const { gambar, panggung, skala } = lightboxFoto;
+  if (!gambar || !panggung || skala <= 1) {
+    lightboxFoto.x = 0; lightboxFoto.y = 0; return;
+  }
+  const maksX = Math.max(0, (gambar.offsetWidth * skala - panggung.clientWidth) / 2);
+  const maksY = Math.max(0, (gambar.offsetHeight * skala - panggung.clientHeight) / 2);
+  lightboxFoto.x = Math.min(maksX, Math.max(-maksX, lightboxFoto.x));
+  lightboxFoto.y = Math.min(maksY, Math.max(-maksY, lightboxFoto.y));
+}
+function gambarTransformLightbox() {
+  if (!lightboxFoto.gambar) return;
+  lightboxFoto.gambar.style.transform =
+    `translate(${lightboxFoto.x}px, ${lightboxFoto.y}px) scale(${lightboxFoto.skala})`;
+  lightboxFoto.gambar.classList.toggle("bisa-digeser", lightboxFoto.skala > 1);
+  lightboxFoto.tombolZoom.textContent =
+    Math.round(lightboxFoto.skala * 100) + "%";
+}
+function aturZoomLightbox(skalaBaru, titikX = 0, titikY = 0) {
+  const lama = lightboxFoto.skala;
+  const baru = Math.min(4, Math.max(1, skalaBaru));
+  if (baru === lama) return;
+  // Titik di bawah jari/kursor tetap di tempatnya saat zoom berubah.
+  lightboxFoto.x = titikX - (titikX - lightboxFoto.x) * (baru / lama);
+  lightboxFoto.y = titikY - (titikY - lightboxFoto.y) * (baru / lama);
+  lightboxFoto.skala = baru;
+  jepitGeserLightbox(); gambarTransformLightbox();
+}
+function mulaiPenunjukLightbox(e) {
+  lightboxFoto.panggung.setPointerCapture?.(e.pointerId);
+  lightboxFoto.penunjuk.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (lightboxFoto.penunjuk.size === 1) {
+    lightboxFoto.awalGeser = {
+      x: e.clientX, y: e.clientY, geserX: lightboxFoto.x,
+      geserY: lightboxFoto.y, waktu: Date.now(),
+    };
+    lightboxFoto.awalCubit = null;
+  } else if (lightboxFoto.penunjuk.size === 2) {
+    const [a, b] = [...lightboxFoto.penunjuk.values()];
+    const kotak = lightboxFoto.panggung.getBoundingClientRect();
+    lightboxFoto.awalCubit = {
+      jarak: Math.hypot(a.x - b.x, a.y - b.y),
+      tengahX: (a.x + b.x) / 2 - kotak.left - kotak.width / 2,
+      tengahY: (a.y + b.y) / 2 - kotak.top - kotak.height / 2,
+      skala: lightboxFoto.skala, geserX: lightboxFoto.x, geserY: lightboxFoto.y,
+    };
+    lightboxFoto.awalGeser = null;
+  }
+}
+function gerakPenunjukLightbox(e) {
+  if (!lightboxFoto.penunjuk.has(e.pointerId)) return;
+  lightboxFoto.penunjuk.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (lightboxFoto.penunjuk.size === 2 && lightboxFoto.awalCubit) {
+    const [a, b] = [...lightboxFoto.penunjuk.values()];
+    const awal = lightboxFoto.awalCubit;
+    const skala = Math.min(4, Math.max(1,
+      awal.skala * Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, awal.jarak)));
+    lightboxFoto.x = awal.tengahX -
+      (awal.tengahX - awal.geserX) * (skala / awal.skala);
+    lightboxFoto.y = awal.tengahY -
+      (awal.tengahY - awal.geserY) * (skala / awal.skala);
+    lightboxFoto.skala = skala;
+    jepitGeserLightbox(); gambarTransformLightbox();
+  } else if (lightboxFoto.awalGeser && lightboxFoto.skala > 1) {
+    lightboxFoto.x = lightboxFoto.awalGeser.geserX + e.clientX - lightboxFoto.awalGeser.x;
+    lightboxFoto.y = lightboxFoto.awalGeser.geserY + e.clientY - lightboxFoto.awalGeser.y;
+    jepitGeserLightbox(); gambarTransformLightbox();
+  }
+}
+function akhirPenunjukLightbox(e) {
+  const awal = lightboxFoto.awalGeser;
+  lightboxFoto.penunjuk.delete(e.pointerId);
+  if (lightboxFoto.penunjuk.size) return;
+  lightboxFoto.awalCubit = null;
+  lightboxFoto.awalGeser = null;
+  if (!awal || e.type === "pointercancel") return;
+  const dx = e.clientX - awal.x, dy = e.clientY - awal.y;
+  const cepat = Date.now() - awal.waktu < 600;
+  // Usap kiri/kanan saat ukuran normal = foto berikut/sebelumnya.
+  if (lightboxFoto.skala === 1 && cepat && Math.abs(dx) > 55 &&
+      Math.abs(dx) > Math.abs(dy) * 1.4) {
+    pindahLightboxFoto(dx < 0 ? 1 : -1);
+    return;
+  }
+  // Ketuk dua kali di HP = zoom masuk/keluar di titik ketukan.
+  if (cepat && Math.hypot(dx, dy) < 12) {
+    const sekarang = Date.now();
+    if (sekarang - lightboxFoto.ketukTerakhir < 350) {
+      const kotak = lightboxFoto.panggung.getBoundingClientRect();
+      aturZoomLightbox(lightboxFoto.skala > 1 ? 1 : 2.5,
+        e.clientX - kotak.left - kotak.width / 2,
+        e.clientY - kotak.top - kotak.height / 2);
+      lightboxFoto.ketukTerakhir = 0;
+      lightboxFoto.baruKetukDuaKali = sekarang;
+    } else lightboxFoto.ketukTerakhir = sekarang;
+  }
+}
+function tombolLightboxFoto(e) {
+  if (e.key === "Escape") { e.preventDefault(); tutupLightboxFoto(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); pindahLightboxFoto(-1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); pindahLightboxFoto(1); }
+  else if (e.key === "+" || e.key === "=") { e.preventDefault(); aturZoomLightbox(lightboxFoto.skala * 1.35); }
+  else if (e.key === "-") { e.preventDefault(); aturZoomLightbox(lightboxFoto.skala / 1.35); }
+  else if (e.key === "0") { e.preventDefault(); aturZoomLightbox(1); }
+  else if (e.key === "Tab") {
+    // Fokus tetap di dalam lightbox selama terbuka.
+    const bisaFokus = [...lightboxFoto.el.querySelectorAll(
+      "button:not([hidden]), .lightbox-panggung")];
+    const pertama = bisaFokus[0], terakhir = bisaFokus[bisaFokus.length - 1];
+    if (e.shiftKey && document.activeElement === pertama) {
+      e.preventDefault(); terakhir.focus();
+    } else if (!e.shiftKey && document.activeElement === terakhir) {
+      e.preventDefault(); pertama.focus();
+    }
+  }
+}
+
 /* ---------- Sesi login + data server ---------- */
 let sesi = null;          // {peran: "admin"|"owner", nama, villaId, ownerKey}
 let tautanSesudahMasuk = ""; // tautan laporan yang dibuka tamu (mis. #/a4/<iso>):
@@ -1516,9 +1804,9 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
         </div>
         ${lap.foto?.length ? `<h2 id="langkah5" class="judul-langkah">5. Foto Bukti Pengecekan di Lokasi (${lap.foto.length} foto)</h2>
         <div class="foto-grid">${lap.foto.map((f, i) =>
-          `<figure class="foto"><a href="${esc(f.url)}" target="_blank" rel="noopener" title="Buka Foto ${i + 1} ukuran penuh"><img src="${esc(f.url)}" alt="Foto ${i + 1} — ${esc(f.keterangan || "")}" loading="lazy"></a>
+          `<figure class="foto">${tombolFotoBukti(f, i)}
            <figcaption>${judulKeteranganFoto(f, i)}</figcaption>${sesi?.peran === "admin" && !pratinjauOwner ? kontrolEditKeteranganFoto(f, i) : ""}</figure>`).join("")}</div>
-        <p class="catatan-kecil no-print">Klik foto untuk melihat ukuran penuh.${sesi?.peran === "admin" && !pratinjauOwner ? " Keterangan tiap foto bisa diedit di bawah fotonya; hasil edit tampil ke owner dan di lembar A4." : ""}</p>`
+        <p class="catatan-kecil no-print">Klik foto untuk membesarkannya. Di tampilan besar, foto bisa di-zoom, digeser, dan dipindah ke foto sebelum/berikutnya.${sesi?.peran === "admin" && !pratinjauOwner ? " Keterangan tiap foto bisa diedit di bawah fotonya; hasil edit tampil ke owner dan di lembar A4." : ""}</p>`
         : adaContoh() ? `<h2>5. Foto Bukti Pengecekan di Lokasi (contoh)</h2>
         <div class="foto-grid">
           <div class="foto"><strong>Foto 1</strong>Layar monitor — semua kamera tampil</div>
@@ -1744,7 +2032,7 @@ function halamanAdmin() {
   const galeriFotoAdmin = fotoTersimpan.length
     ? `<p class="pengantar"><strong>${fotoTersimpan.length} dari ${FOTO_MAKS_PER_LAPORAN} foto bukti sudah tersimpan</strong> untuk laporan ini${sisaFoto ? `, masih bisa tambah ${sisaFoto} foto lagi` : " (batas foto tercapai)"}.</p>
       <div class="foto-grid foto-grid-admin">${fotoTersimpan.map((f, i) =>
-        `<figure class="foto"><a href="${esc(f.url)}" target="_blank" rel="noopener" title="Buka Foto ${i + 1} ukuran penuh"><img src="${esc(f.url)}" alt="Foto ${i + 1} — ${esc(f.keterangan || "")}" loading="lazy"></a>
+        `<figure class="foto">${tombolFotoBukti(f, i)}
          <figcaption>${judulKeteranganFoto(f, i)}</figcaption>${kontrolEditKeteranganFoto(f, i)}</figure>`).join("")}</div>`
     : `<p class="pengantar">Belum ada foto bukti untuk laporan ini. Bisa pilih beberapa foto sekaligus, maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi.</p>`;
   const barisItem = daftarItemAdmin().map((it) => {

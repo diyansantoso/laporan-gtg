@@ -25,7 +25,7 @@
   margin: 0;
 }
 html, body { margin: 0; padding: 0; background: #fff; }
-.no-print, .kepala, .kaki, .aksi-atas, .riwayat, .drawer, .drawer-latar {
+.no-print, .kepala, .kaki, .aksi-atas, .riwayat, .drawer, .drawer-latar, .lightbox-foto, .foto-perbesar {
   display: none !important;
 }
 .hanya-cetak { display: inline !important; }

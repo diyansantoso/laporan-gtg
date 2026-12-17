@@ -154,7 +154,9 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   di langkah 5, status laporan belum/sudah tersimpan dijelaskan di
   langkah 5, HEIC/type kosong dikenali dari akhiran nama, dan bar
   Simpan melayang tidak menutupi langkah 5 di HP; detail owner/admin
-  menampilkan semua foto bernomor (klik = ukuran penuh) dan lembar
+  menampilkan semua foto bernomor (klik = lightbox membesar di halaman
+  yang sama: zoom cubit/roda/klik dua kali, geser saat diperbesar,
+  foto sebelum/berikutnya, keterangan, tutup) dan lembar
   A4 detail mencetaknya 3 kolom utuh tidak terpotong. Backup ikut
   menyimpan isi semua foto dan restore mengembalikannya.
   Backup & Restore (menu admin #/admin/backup, hanya admin): backup

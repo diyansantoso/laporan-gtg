@@ -148,8 +148,10 @@ Menu **Backup & Restore** (`#/admin/backup`, hanya admin):
   tiap foto punya keterangan sendiri yang bisa diedit admin dan foto bisa dihapus admin dengan konfirmasi (tampil ke
   owner + A4, ikut backup/restore), galeri foto yang sudah tersimpan tampil di form yang sama (pilihan foto
   tidak hilang saat laporan disimpan dulu; pesan unggah tampil di langkah 5), dan detail
-  owner/admin menampilkan semua foto bernomor (klik untuk ukuran penuh;
-  lembar A4 detail mencetaknya 3 kolom). Foto masuk bucket Storage
+  owner/admin menampilkan semua foto bernomor (klik membuka lightbox
+  membesar di halaman yang sama: zoom cubit/roda/klik dua kali, geser
+  saat diperbesar, foto sebelum/berikutnya, keterangan, tutup; lembar
+  A4 detail mencetaknya 3 kolom). Foto masuk bucket Storage
   privat `laporan-foto` (dibuat otomatis server), tampil ke owner lewat
   tautan bertanda tangan 1 jam. Sebelum unggah, tiap foto dikompres di
   browser (lebar maks 1600px, JPEG kualitas 0,8 turun bertahap, target
