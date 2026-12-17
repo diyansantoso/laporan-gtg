@@ -385,6 +385,114 @@ async function simpanDetailLokasi(villaId, detail) {
   await simpanSettingJSON(KUNCI_DETAIL_LOKASI, peta);
 }
 
+/* ---------- Tanda tangan teknisi + owner, dokumen terkunci ----------
+   Teknisi: tanda tangan disimpan SEKALI oleh admin (gambar di HP/
+   komputer), lalu tampil otomatis di laporan ringkas, detail, dan
+   lembar A4. Owner: hanya owner yang sudah masuk dengan kode
+   aksesnya yang bisa tanda tangan (gambar langsung di HP) untuk
+   dokumen SATU tanggal laporan miliknya; laporan tetap bisa dicek
+   tanpa tanda tangan. Sesudah owner tanda tangan, dokumen tanggal
+   itu TERKUNCI: laporan, foto bukti, keterangan foto, dan keputusan
+   owner pada tanggal tersebut tidak bisa diedit lagi (server
+   menolak), dan tanda tangan tidak bisa diganti/dihapus dari
+   tampilan owner/admin. Salinan tanda tangan teknisi saat owner
+   tanda tangan ikut tersimpan di catatan itu, jadi mengganti tanda
+   tangan teknisi sesudahnya tidak mengubah dokumen yang sudah
+   ditandatangani. Tersimpan di app_settings kunci
+   "laporan_tanda_tangan" (tanpa SQL baru):
+   { teknisi: {nama, gambar, diubah} | null,
+     owner: { "<ownerKey>|<tanggalISO>": {namaOwner, nama, gambar,
+       ditandatanganiPada, teknisi: {nama, gambar} | null} } } */
+const KUNCI_TANDA_TANGAN = "laporan_tanda_tangan";
+const GAMBAR_TTD_MAKS = 400000; // karakter data URL PNG (gambar kecil)
+function gambarTandaTanganSah(gambar) {
+  return typeof gambar === "string" &&
+    gambar.length >= 100 && gambar.length <= GAMBAR_TTD_MAKS &&
+    /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(gambar);
+}
+function normalisasiTandaTanganSatu(ttd) {
+  if (!ttd) return null;
+  const nama = teksBersih(ttd.nama, 120);
+  if (!nama || !gambarTandaTanganSah(ttd.gambar)) return undefined;
+  return { nama, gambar: ttd.gambar,
+    diubah: teksBersih(ttd.diubah, 40) };
+}
+function normalisasiTandaTangan(nilai) {
+  if (nilai === null || nilai === undefined)
+    return { data: { teknisi: null, owner: {} } };
+  if (typeof nilai !== "object" || Array.isArray(nilai))
+    return { pesan: "Data tanda tangan tidak sah." };
+  const teknisi = normalisasiTandaTanganSatu(nilai.teknisi);
+  if (teknisi === undefined)
+    return { pesan: "Tanda tangan teknisi tidak sah." };
+  const owner = {};
+  const peta = nilai.owner || {};
+  if (typeof peta !== "object" || Array.isArray(peta) ||
+      Object.keys(peta).length > 5000)
+    return { pesan: "Data tanda tangan owner tidak sah." };
+  for (const [kunci, isi] of Object.entries(peta)) {
+    const cocok = /^(.+)\|(\d{4}-\d{2}-\d{2})$/.exec(kunci);
+    const satu = normalisasiTandaTanganSatu(isi);
+    if (!cocok || satu === undefined || !satu)
+      return { pesan: "Data tanda tangan owner tidak sah." };
+    const teknisiSalinan = isi.teknisi
+      ? normalisasiTandaTanganSatu(isi.teknisi) : null;
+    if (teknisiSalinan === undefined)
+      return { pesan: "Salinan tanda tangan teknisi tidak sah." };
+    owner[kunci] = { namaOwner: teksBersih(isi.namaOwner, 120),
+      nama: satu.nama, gambar: satu.gambar,
+      ditandatanganiPada: teksBersih(isi.ditandatanganiPada, 40),
+      teknisi: teknisiSalinan };
+  }
+  return { data: { teknisi, owner } };
+}
+async function bacaTandaTangan() {
+  const { nilai, terbaca } = await bacaSettingJSON(KUNCI_TANDA_TANGAN);
+  if (!terbaca) return { data: { teknisi: null, owner: {} }, terbaca: false };
+  const hasil = normalisasiTandaTangan(nilai);
+  return hasil.data
+    ? { data: hasil.data, terbaca: true }
+    : { data: { teknisi: null, owner: {} }, terbaca: false };
+}
+function kunciTandaTanganOwner(ownerKey, tanggalISO) {
+  return String(ownerKey || "") + "|" + String(tanggalISO || "").slice(0, 10);
+}
+// Kunci owner untuk tanda tangan: nama owner ternormalisasi, atau
+// per lokasi untuk owner lama tanpa nama owner.
+function kunciOwnerTandaTangan(villa) {
+  return kunciOwner(villa?.owner_nama || villa?.owner) ||
+    ("villa:" + (villa?.id || ""));
+}
+const PESAN_DOKUMEN_TERKUNCI = (tanggalISO) =>
+  `Dokumen laporan tanggal ${labelTanggal(tanggalISO)} sudah ` +
+  "ditandatangani owner dan terkunci, jadi tidak bisa diedit lagi. " +
+  "Perubahan hasil pengecekan dicatat pada laporan tanggal berikutnya.";
+// Mengembalikan catatan tanda tangan bila dokumen owner+tanggal itu
+// sudah ditandatangani (terkunci), null bila belum. Penyimpanan
+// tidak terbaca = lempar error (gagal tertutup) supaya dokumen
+// terkunci tidak teredit diam-diam.
+async function tandaTanganDokumen(ownerKey, tanggalISO) {
+  const { data, terbaca } = await bacaTandaTangan();
+  if (!terbaca) throw new Error(
+    "Penyimpanan tanda tangan tidak terbaca (app_settings Supabase GTG). " +
+    "Perubahan dibatalkan supaya dokumen yang sudah ditandatangani tidak teredit.");
+  return data.owner[kunciTandaTanganOwner(ownerKey, tanggalISO)] || null;
+}
+async function kunciDokumenUntukVilla(villaId, tanggalISO) {
+  const [villa] = await rest(
+    `laporan_villa?select=id,owner_nama&id=eq.${encodeURIComponent(villaId)}`);
+  if (!villa) return null;
+  return tandaTanganDokumen(kunciOwnerTandaTangan(villa), tanggalISO);
+}
+async function kunciDokumenUntukCek(cekId) {
+  const [cek] = await rest(
+    `laporan_cek?select=id,villa_id,tanggal&id=eq.${encodeURIComponent(cekId)}`);
+  if (!cek) return null;
+  const ttd = await kunciDokumenUntukVilla(cek.villa_id,
+    String(cek.tanggal).slice(0, 10));
+  return ttd ? { ttd, tanggalISO: String(cek.tanggal).slice(0, 10) } : null;
+}
+
 /* ---------- Jenis sistem CCTV yang bisa di-rename admin ----------
    Tiga jenis bawaan (analog/ip-poe/smart-wifi) nilai internalnya
    tetap, tetapi nama + keterangan kabel, media/alat perekam, dan
@@ -655,18 +763,20 @@ async function buatBackup(alasan) {
   const kategoriInfo = await bacaKategoriSistem();
   const ownerInfo = await bacaDataOwner();
   const detailInfo = await bacaDetailLokasi();
+  const ttdInfo = await bacaTandaTangan();
   // Backup pengaman sebelum restore/hapus semua wajib UTUH: bila ada
   // file foto tidak terbaca atau kode owner tidak terbaca, batalkan
   // supaya tidak ada data yang terhapus tanpa jalan kembali.
   if (alasan !== "manual" &&
       (fotoHilang.length || kodeOwnerCustom === null || !kategoriInfo.terbaca ||
-       !ownerInfo.terbaca || !detailInfo.terbaca)) {
+       !ownerInfo.terbaca || !detailInfo.terbaca || !ttdInfo.terbaca)) {
     const sebab = [
       fotoHilang.length ? fotoHilang.length + " file foto tidak terbaca" : "",
       kodeOwnerCustom === null ? "kode owner tidak terbaca" : "",
       !kategoriInfo.terbaca ? "nama jenis sistem CCTV tidak terbaca" : "",
       !ownerInfo.terbaca ? "data owner tidak terbaca" : "",
       !detailInfo.terbaca ? "detail alat lokasi tidak terbaca" : "",
+      !ttdInfo.terbaca ? "tanda tangan tidak terbaca" : "",
     ].filter(Boolean).join(" dan ");
     throw new Error("Backup pengaman tidak utuh (" + sebab +
       "). Proses dibatalkan, tidak ada data yang dihapus. " +
@@ -681,6 +791,7 @@ async function buatBackup(alasan) {
     data, kodeOwnerCustom,
     dataOwner: ownerInfo.daftar, dataOwnerTerbaca: ownerInfo.terbaca,
     detailLokasi: detailInfo.peta, detailLokasiTerbaca: detailInfo.terbaca,
+    tandaTangan: ttdInfo.data, tandaTanganTerbaca: ttdInfo.terbaca,
     kategoriSistem: kategoriInfo.kategori,
     kategoriSistemTerbaca: kategoriInfo.terbaca,
   };
@@ -694,6 +805,7 @@ async function buatBackup(alasan) {
     kodeOwnerTerbaca: kodeOwnerCustom !== null,
     dataOwnerTerbaca: ownerInfo.terbaca,
     detailLokasiTerbaca: detailInfo.terbaca,
+    tandaTanganTerbaca: ttdInfo.terbaca,
     kategoriSistemTerbaca: kategoriInfo.terbaca };
 }
 async function daftarBackupServer() {
@@ -814,6 +926,13 @@ function periksaIsiBackup(isiBackup) {
       return "Backup tidak lengkap: detail alat lokasi saat backup dibuat " +
         "tidak terbaca. Buat backup baru lalu restore dari backup itu.";
   }
+  if (isiBackup.tandaTangan !== undefined) {
+    const ttd = normalisasiTandaTangan(isiBackup.tandaTangan);
+    if (!ttd.data) return "Backup rusak: " + ttd.pesan;
+    if (isiBackup.tandaTanganTerbaca === false)
+      return "Backup tidak lengkap: tanda tangan saat backup dibuat tidak " +
+        "terbaca. Buat backup baru lalu restore dari backup itu.";
+  }
   if (isiBackup.kodeOwnerCustom !== null &&
       isiBackup.kodeOwnerCustom !== undefined &&
       typeof isiBackup.kodeOwnerCustom !== "object") {
@@ -851,6 +970,12 @@ async function bersihkanSemuaData() {
     await simpanKodeCustom({});
     await simpanSettingJSON(KUNCI_DATA_OWNER, []);
     await simpanSettingJSON(KUNCI_DETAIL_LOKASI, {});
+    // Tanda tangan owner ikut terhapus bersama datanya; tanda tangan
+    // teknisi adalah pengaturan admin, tetap disimpan (seperti nama
+    // jenis sistem CCTV) supaya tidak perlu gambar ulang.
+    const ttdInfo = await bacaTandaTangan();
+    await simpanSettingJSON(KUNCI_TANDA_TANGAN,
+      { teknisi: ttdInfo.data.teknisi, owner: {} });
   } catch { kodeOwnerDibersihkan = false; }
   const sisa = await hitungDataLaporan();
   const totalSisa = Object.values(sisa).reduce((a, b) => a + b, 0);
@@ -913,6 +1038,17 @@ async function terapkanRestore(isiBackup) {
   const detailRestore = isiBackup.detailLokasi !== undefined
     ? normalisasiDetailLokasi(isiBackup.detailLokasi).peta : {};
   await simpanSettingJSON(KUNCI_DETAIL_LOKASI, detailRestore);
+  // Backup lama tanpa bagian tanda tangan: tanda tangan owner kosong
+  // (saat itu belum ada), tanda tangan teknisi yang sekarang tetap
+  // dipakai. Backup baru mengembalikan keduanya persis.
+  if (isiBackup.tandaTangan !== undefined) {
+    await simpanSettingJSON(KUNCI_TANDA_TANGAN,
+      normalisasiTandaTangan(isiBackup.tandaTangan).data);
+  } else {
+    const ttdInfo = await bacaTandaTangan();
+    await simpanSettingJSON(KUNCI_TANDA_TANGAN,
+      { teknisi: ttdInfo.data.teknisi, owner: {} });
+  }
   const kategoriRestore = isiBackup.kategoriSistem !== undefined
     ? normalisasiKategoriSistem(isiBackup.kategoriSistem).kategori
     : kategoriSistemBawaan();
@@ -1093,9 +1229,20 @@ module.exports = async (req, res) => {
     /* --- Data laporan (hanya yang sudah login) --- */
     if (req.method === "GET" && aksi === "data") {
       if (!sesi) return kirim(res, 401, { ok: false, pesan: "Belum masuk laporan. Masuk dulu dengan kode akses." });
-      const [villa, kategoriInfo] = await Promise.all([
-        ambilData(sesi), bacaKategoriSistem(),
+      const [villa, kategoriInfo, ttdInfo] = await Promise.all([
+        ambilData(sesi), bacaKategoriSistem(), bacaTandaTangan(),
       ]);
+      // Tanda tangan teknisi tampil ke admin + owner. Tanda tangan
+      // owner: owner hanya menerima miliknya sendiri; admin menerima
+      // semua (untuk pratinjau owner + tanda dokumen terkunci).
+      const kunciTtdSaya = sesi.peran === "owner"
+        ? (sesi.ownerKey || ("villa:" + (sesi.villaId || ""))) : "";
+      const tandaTangan = { teknisi: ttdInfo.data.teknisi, owner: {} };
+      for (const [kunci, isi] of Object.entries(ttdInfo.data.owner)) {
+        if (sesi.peran === "admin" ||
+            kunci.startsWith(kunciTtdSaya + "|"))
+          tandaTangan.owner[kunci] = isi;
+      }
       let dataOwner = [];
       if (sesi.peran === "admin") {
         const [ownerInfo, petaCustom, semuaVilla] = await Promise.all([
@@ -1106,7 +1253,8 @@ module.exports = async (req, res) => {
           petaCustom || {});
       }
       return kirim(res, 200, { ok: true, villa, dataOwner,
-        kategoriSistem: kategoriInfo.kategori });
+        kategoriSistem: kategoriInfo.kategori,
+        tandaTangan, kunciTandaTanganSaya: kunciTtdSaya });
     }
 
     if (req.method !== "POST") {
@@ -1334,6 +1482,24 @@ module.exports = async (req, res) => {
           delete petaCustom[lama.ownerKey];
           await simpanKodeCustom(petaCustom).catch(() => {});
         }
+        // Tanda tangan owner ikut pindah kunci nama baru, supaya
+        // dokumen yang sudah ditandatangani tetap terkunci.
+        const ttdInfo = await bacaTandaTangan();
+        if (ttdInfo.terbaca) {
+          let pindah = false;
+          for (const kunci of Object.keys(ttdInfo.data.owner)) {
+            if (kunci.startsWith(lama.ownerKey + "|")) {
+              const kunciBaruTtd = kunciBaru + kunci.slice(lama.ownerKey.length);
+              ttdInfo.data.owner[kunciBaruTtd] = {
+                ...ttdInfo.data.owner[kunci], namaOwner: nama };
+              delete ttdInfo.data.owner[kunci];
+              pindah = true;
+            }
+          }
+          if (pindah)
+            await simpanSettingJSON(KUNCI_TANDA_TANGAN, ttdInfo.data)
+              .catch(() => {});
+        }
       }
       if (kodeBaru) {
         if (lama && lama.ownerKey !== kunciBaru)
@@ -1495,6 +1661,22 @@ module.exports = async (req, res) => {
         return kirim(res, 400, { ok: false,
           pesan: "Pilih owner dari Data Owner dulu. Bila belum ada, buat owner + kodenya di menu Data Owner." });
       }
+      // Lokasi yang dokumennya sudah ditandatangani owner tidak
+      // boleh pindah owner: tanda tangan + kunci dokumen melekat
+      // pada owner penanda tangan.
+      if (kunciOwner(ada.owner_nama) !== kunciOwner(namaOwnerEdit)) {
+        const cekVilla = await rest(
+          `laporan_cek?select=tanggal&villa_id=eq.${encodeURIComponent(villaId)}`);
+        for (const c of cekVilla) {
+          const iso = String(c.tanggal).slice(0, 10);
+          if (await tandaTanganDokumen(
+              kunciOwnerTandaTangan({ id: villaId, owner_nama: ada.owner_nama }), iso)) {
+            return kirim(res, 409, { ok: false,
+              pesan: "Lokasi ini tidak bisa pindah owner. " +
+                PESAN_DOKUMEN_TERKUNCI(iso) });
+          }
+        }
+      }
       const barisVilla = {
         nama, area: String(body.area || "Bali").trim(),
         owner_nama: namaOwnerEdit, aktif: true,
@@ -1576,8 +1758,20 @@ module.exports = async (req, res) => {
         return tolakSedangProses(res);
       }
       const [villa] = await rest(
-        `laporan_villa?select=id,nama&id=eq.${encodeURIComponent(villaId)}`);
+        `laporan_villa?select=id,nama,owner_nama&id=eq.${encodeURIComponent(villaId)}`);
       if (!villa) return kirim(res, 404, { ok: false, pesan: "Data lokasi tidak ditemukan." });
+      // Lokasi yang laporannya sudah ditandatangani owner tidak bisa
+      // dihapus: dokumen tanggal itu terkunci.
+      const cekTerkunci = await rest(
+        `laporan_cek?select=tanggal&villa_id=eq.${encodeURIComponent(villaId)}`);
+      for (const c of cekTerkunci) {
+        const iso = String(c.tanggal).slice(0, 10);
+        if (await tandaTanganDokumen(kunciOwnerTandaTangan(villa), iso)) {
+          return kirim(res, 409, { ok: false,
+            pesan: `Lokasi ini tidak bisa dihapus. ` +
+              PESAN_DOKUMEN_TERKUNCI(iso) });
+        }
+      }
       // Konfirmasi wajib: ketik DELETE atau nama lokasi persis.
       if (konfirmasi !== "DELETE" && konfirmasi !== villa.nama) {
         return kirim(res, 400, { ok: false,
@@ -1766,6 +1960,10 @@ module.exports = async (req, res) => {
             "Laporan dobel hari yang sama tidak bisa dibuat; " +
             "muat ulang form Input Laporan lalu edit laporan yang sudah ada." });
       }
+      if (await kunciDokumenUntukVilla(lap.villaId, lap.tanggalISO)) {
+        return kirim(res, 409, { ok: false,
+          pesan: PESAN_DOKUMEN_TERKUNCI(lap.tanggalISO) });
+      }
       if (!cekAda && lap.mode === "edit") {
         return kirim(res, 409, { ok: false,
           pesan: `Laporan lokasi ini tanggal ${labelTanggal(lap.tanggalISO)} ` +
@@ -1849,6 +2047,10 @@ module.exports = async (req, res) => {
         return kirim(res, 404, { ok: false,
           pesan: "Hasil pengecekan lokasi pada tanggal itu belum tersimpan." });
       }
+      if (await kunciDokumenUntukVilla(villaId, tanggalISO)) {
+        return kirim(res, 409, { ok: false,
+          pesan: PESAN_DOKUMEN_TERKUNCI(tanggalISO) });
+      }
       if (!["image/jpeg", "image/png", "image/webp"].includes(mime || "image/jpeg")) {
         return kirim(res, 400, { ok: false,
           pesan: "Format foto bukti tidak didukung. Pakai JPG, PNG, atau WebP." });
@@ -1923,6 +2125,17 @@ module.exports = async (req, res) => {
       if (!ambilKunciProses(res, "ket-foto:" + fotoId)) {
         return tolakSedangProses(res);
       }
+      const [fotoAda] = await rest(
+        `laporan_foto?select=id,cek_id&id=eq.${encodeURIComponent(fotoId)}`);
+      if (!fotoAda) {
+        return kirim(res, 404, { ok: false,
+          pesan: "Foto bukti tidak ditemukan. Muat ulang halaman lalu coba lagi." });
+      }
+      const kunciKet = await kunciDokumenUntukCek(fotoAda.cek_id);
+      if (kunciKet) {
+        return kirim(res, 409, { ok: false,
+          pesan: PESAN_DOKUMEN_TERKUNCI(kunciKet.tanggalISO) });
+      }
       const hasil = await rest(
         `laporan_foto?id=eq.${encodeURIComponent(fotoId)}`, {
           method: "PATCH",
@@ -1953,6 +2166,11 @@ module.exports = async (req, res) => {
       if (!foto) {
         return kirim(res, 404, { ok: false,
           pesan: "Foto bukti sudah tidak ada. Muat ulang halaman." });
+      }
+      const kunciHapus = await kunciDokumenUntukCek(foto.cek_id);
+      if (kunciHapus) {
+        return kirim(res, 409, { ok: false,
+          pesan: PESAN_DOKUMEN_TERKUNCI(kunciHapus.tanggalISO) });
       }
       // File di bucket privat dihapus dulu, lalu barisnya; bila baris
       // gagal terhapus, hapus ulang tetap bisa (file sudah tidak ada).
@@ -2061,6 +2279,96 @@ module.exports = async (req, res) => {
             : " Perhatian: hash kode owner buatan sendiri gagal dibersihkan dari pengaturan server.") });
     }
 
+    /* --- Tanda tangan teknisi (admin, disimpan sekali) --- */
+    if (aksi === "tanda-tangan-teknisi") {
+      if (!wajibAdmin()) return;
+      if (!ambilKunciProses(res, "tanda-tangan-teknisi")) {
+        return tolakSedangProses(res);
+      }
+      const ttdInfo = await bacaTandaTangan();
+      if (!ttdInfo.terbaca) {
+        return kirim(res, 503, { ok: false,
+          pesan: "Penyimpanan tanda tangan belum siap (tabel app_settings Supabase GTG tidak terbaca)." });
+      }
+      if (body.hapus === true) {
+        ttdInfo.data.teknisi = null;
+        await simpanSettingJSON(KUNCI_TANDA_TANGAN, ttdInfo.data);
+        return kirim(res, 200, { ok: true, teknisi: null,
+          pesan: "Tanda tangan teknisi tersimpan dihapus. Laporan yang belum ditandatangani owner tampil tanpa gambar tanda tangan teknisi; dokumen yang sudah ditandatangani owner tidak berubah." });
+      }
+      const nama = teksBersih(body.nama, 120);
+      if (!nama || !gambarTandaTanganSah(body.gambar)) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Nama teknisi dan gambar tanda tangan wajib diisi. Gambar tanda tangan di kotak yang tersedia, lalu simpan." });
+      }
+      ttdInfo.data.teknisi = { nama, gambar: body.gambar,
+        diubah: new Date().toISOString() };
+      await simpanSettingJSON(KUNCI_TANDA_TANGAN, ttdInfo.data);
+      return kirim(res, 200, { ok: true, teknisi: ttdInfo.data.teknisi,
+        pesan: `Tanda tangan teknisi ${nama} tersimpan dan tampil otomatis di laporan ringkas, detail, dan lembar A4.` });
+    }
+
+    /* --- Tanda tangan owner (hanya owner yang sudah masuk) ---
+       Satu tanda tangan untuk dokumen satu tanggal laporan miliknya.
+       Laporan tetap bisa dicek tanpa tanda tangan. Sesudah tanda
+       tangan tersimpan dokumen tanggal itu terkunci: tidak bisa
+       diedit, tanda tangan tidak bisa diganti dari tampilan mana pun. */
+    if (aksi === "tanda-tangan-owner") {
+      if (sesi.peran !== "owner") {
+        return kirim(res, 403, { ok: false,
+          pesan: "Hanya owner yang sudah masuk dengan kode aksesnya yang bisa tanda tangan laporan ini." });
+      }
+      const tanggalISO = String(body.tanggalISO || "").slice(0, 10);
+      const nama = teksBersih(body.nama, 120);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggalISO) || !nama ||
+          !gambarTandaTanganSah(body.gambar)) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Nama penanda tangan dan gambar tanda tangan wajib diisi. Gambar tanda tangan Anda di kotak yang tersedia, lalu simpan." });
+      }
+      const ownerKey = sesi.ownerKey || ("villa:" + (sesi.villaId || ""));
+      if (!ambilKunciProses(res,
+          "tanda-tangan-owner:" + ownerKey + ":" + tanggalISO)) {
+        return tolakSedangProses(res);
+      }
+      // Harus ada laporan milik owner ini pada tanggal tersebut.
+      const villas = await rest(
+        "laporan_villa?select=id,owner_nama&aktif=eq.true");
+      const milik = villaMilikOwner(villas, sesi);
+      let adaLaporan = false;
+      if (milik.length) {
+        const cek = await rest(
+          `laporan_cek?select=id&villa_id=in.(${milik.map((v) => v.id).join(",")})` +
+          `&tanggal=eq.${encodeURIComponent(tanggalISO)}`);
+        adaLaporan = cek.length > 0;
+      }
+      if (!adaLaporan) {
+        return kirim(res, 404, { ok: false,
+          pesan: `Belum ada laporan Anda tanggal ${labelTanggal(tanggalISO)}, jadi belum ada dokumen yang bisa ditandatangani.` });
+      }
+      const ttdInfo = await bacaTandaTangan();
+      if (!ttdInfo.terbaca) {
+        return kirim(res, 503, { ok: false,
+          pesan: "Penyimpanan tanda tangan belum siap. Tanda tangan belum tersimpan, coba lagi nanti atau hubungi GTG COMPUTER." });
+      }
+      const kunci = kunciTandaTanganOwner(ownerKey, tanggalISO);
+      if (ttdInfo.data.owner[kunci]) {
+        return kirim(res, 409, { ok: false,
+          pesan: PESAN_DOKUMEN_TERKUNCI(tanggalISO) });
+      }
+      const catatan = {
+        namaOwner: sesi.nama || nama, nama, gambar: body.gambar,
+        ditandatanganiPada: new Date().toISOString(),
+        // Salinan tanda tangan teknisi saat ini: dokumen terkunci
+        // tidak berubah walau tanda tangan teknisi diganti sesudahnya.
+        teknisi: ttdInfo.data.teknisi
+          ? { ...ttdInfo.data.teknisi } : null,
+      };
+      ttdInfo.data.owner[kunci] = catatan;
+      await simpanSettingJSON(KUNCI_TANDA_TANGAN, ttdInfo.data);
+      return kirim(res, 200, { ok: true, tandaTangan: catatan,
+        pesan: `Terima kasih, laporan tanggal ${labelTanggal(tanggalISO)} sudah ditandatangani ${nama} dan sekarang terkunci, tidak bisa diedit lagi.` });
+    }
+
     /* --- Owner/admin: keputusan Setuju / Ditunda --- */
     if (aksi === "keputusan") {
       const { cekId, keputusan } = body;
@@ -2082,6 +2390,11 @@ module.exports = async (req, res) => {
           return kirim(res, 404, { ok: false,
             pesan: "Laporan pengecekan tidak ditemukan." });
         }
+      }
+      const kunciKeputusan = await kunciDokumenUntukCek(cekId);
+      if (kunciKeputusan) {
+        return kirim(res, 409, { ok: false,
+          pesan: PESAN_DOKUMEN_TERKUNCI(kunciKeputusan.tanggalISO) });
       }
       const query = `laporan_cek?id=eq.${encodeURIComponent(cekId)}`;
       const hasil = await rest(query, {

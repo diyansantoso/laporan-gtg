@@ -109,3 +109,11 @@ p.hanya-cetak { display: block !important; }
 a { color: inherit; text-decoration: none; }
 
 .edit-ket-foto, .daftar-ket-foto { display: none !important; }
+
+/* Tanda tangan di lembar A4: gambar utuh, panel gambar tidak tercetak */
+.ttd-gambar {
+  display: block; max-width: 100%; max-height: 16mm; width: auto;
+  object-fit: contain; object-position: left center; margin: 2px 0;
+}
+.ttd-kosong { min-height: 12mm; }
+.panel-ttd, .pad-ttd { display: none !important; }

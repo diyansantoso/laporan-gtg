@@ -1304,3 +1304,36 @@ body.lightbox-terbuka { overflow: hidden; }
 /* Tombol unduh ringkasan: judul + keterangan tanggal/PDF kecil */
 .tombol-unduh-ringkas { flex-direction: column; gap: 1px; line-height: 1.2; }
 .tombol-unduh-ringkas small { font-size: 12.5px; font-weight: 700; opacity: .85; }
+
+/* ---------- Tanda tangan teknisi + owner, dokumen terkunci ---------- */
+.ttd-gambar {
+  display: block; max-width: 100%; max-height: 64px; width: auto;
+  object-fit: contain; object-position: left center; margin: 4px 0;
+}
+.ttd-kosong { min-height: 48px; }
+.ttd-pratinjau { max-height: 84px; border: 1px dashed #b9cbdd;
+  border-radius: 12px; background: #fbfdff; padding: 8px; }
+.panel-ttd { margin-top: 18px; }
+.pad-ttd-label { font-weight: 700; color: var(--navy); margin: 14px 0 8px; }
+.pad-ttd {
+  display: block; width: 100%; height: 180px; box-sizing: border-box;
+  border: 2px dashed #8fb3cc; border-radius: 16px; background: #fbfdff;
+  touch-action: none; cursor: crosshair;
+}
+.cek-setuju-ttd {
+  display: flex; gap: 10px; align-items: flex-start; margin-top: 14px;
+  line-height: 1.5; cursor: pointer;
+}
+.cek-setuju-ttd input {
+  width: 24px; height: 24px; flex: 0 0 auto; margin-top: 1px;
+  accent-color: var(--teal);
+}
+.owner-ttd-terkunci {
+  background: rgba(20, 184, 166, .16); border-color: rgba(94, 234, 212, .6);
+  color: #e6fffb;
+}
+.owner-ttd-terkunci strong { color: #99f6e4; }
+@media (max-width: 760px) {
+  .pad-ttd { height: 200px; }
+  .ttd-gambar { max-height: 72px; }
+}

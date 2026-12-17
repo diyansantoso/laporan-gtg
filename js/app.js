@@ -339,6 +339,8 @@ let villaServer = [];     // lokasi asli dari database (setelah login)
 let dataOwnerServer = []; // Data Owner (admin saja): owner dibuat dulu,
                           // lokasi memilih owner, kamera mengikuti lokasi
 let statusServer = null;  // {database, adminSiap}
+let tandaTanganServer = { teknisi: null, owner: {} }; // dari API "data"
+let kunciTandaTanganSaya = ""; // kunci owner sesi ini (owner saja)
 async function api(aksi, body, batasMs) {
   // Di HP jaringan bisa menggantung: beri batas waktu supaya tombol
   // tidak mati selamanya dan admin dapat pesan yang jelas.
@@ -428,11 +430,15 @@ async function muatServer() {
       const hasilData = await api("data");
       villaServer = hasilData.villa;
       dataOwnerServer = hasilData.dataOwner || [];
+      tandaTanganServer = hasilData.tandaTangan || { teknisi: null, owner: {} };
+      kunciTandaTanganSaya = hasilData.kunciTandaTanganSaya || "";
       // Nama jenis sistem CCTV hasil rename admin berlaku untuk
       // admin + owner di semua tampilan laporan.
       terapkanKategoriSistem(hasilData.kategoriSistem);
-    } else { villaServer = []; dataOwnerServer = []; }
-  } catch { statusServer = null; sesi = null; villaServer = []; dataOwnerServer = []; }
+    } else { villaServer = []; dataOwnerServer = [];
+      tandaTanganServer = { teknisi: null, owner: {} }; kunciTandaTanganSaya = ""; }
+  } catch { statusServer = null; sesi = null; villaServer = []; dataOwnerServer = [];
+    tandaTanganServer = { teknisi: null, owner: {} }; kunciTandaTanganSaya = ""; }
   perbaruiMenuMasuk();
 }
 function adaContoh() {
@@ -700,6 +706,244 @@ function rekomendasiTampil(lap) {
   }));
 }
 
+/* ---------- Tanda tangan teknisi + owner, dokumen terkunci ----------
+   Teknisi: tanda tangan disimpan sekali oleh admin (dashboard
+   Ringkasan Admin), tampil otomatis di ringkas/detail/A4. Owner:
+   hanya owner yang sudah masuk yang bisa tanda tangan (gambar
+   langsung di HP) untuk dokumen satu tanggal laporannya, dari
+   lembar A4 atau detail lokasi. Laporan tetap bisa dicek tanpa
+   tanda tangan. Sesudah owner tanda tangan, dokumen tanggal itu
+   terkunci: laporan, foto, keterangan foto, dan keputusan tidak
+   bisa diedit lagi (server juga menolak). */
+function kunciOwnerJS(namaOwner) {
+  return String(namaOwner || "")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+    .replace(/\s+/g, " ");
+}
+function kunciTtdUntukVilla(villa) {
+  return kunciOwnerJS(villa?.owner) || ("villa:" + (villa?.id || ""));
+}
+function entriTandaTanganOwner(ownerKey, iso) {
+  if (!ownerKey || !iso) return null;
+  return tandaTanganServer.owner?.[ownerKey + "|" + iso] || null;
+}
+function waktuTandaTanganTampil(isoWaktu) {
+  if (!isoWaktu) return "";
+  const d = new Date(isoWaktu);
+  if (Number.isNaN(d.getTime())) return "";
+  try {
+    return d.toLocaleString("id-ID", { timeZone: "Asia/Makassar",
+      day: "numeric", month: "short", year: "numeric",
+      hour: "2-digit", minute: "2-digit" }) + " WITA";
+  } catch { return labelTanggal(String(isoWaktu).slice(0, 10)); }
+}
+// Blok tanda tangan di lembar laporan (ringkas, tindak lanjut,
+// detail, A4). Dokumen yang sudah ditandatangani owner menampilkan
+// salinan tanda tangan teknisi saat penandatanganan, jadi tidak
+// berubah walau tanda tangan teknisi diganti sesudahnya.
+function blokTandaTangan(opsi = {}) {
+  const entri = entriTandaTanganOwner(opsi.ownerKey, opsi.iso);
+  const teknisi = entri?.teknisi || tandaTanganServer.teknisi;
+  const namaTeknisi = teknisi?.nama || opsi.teknisiNama || "Diyan Santoso";
+  return `<div class="ttd">
+          <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div>
+            ${teknisi?.gambar ? `<img class="ttd-gambar" src="${esc(teknisi.gambar)}" alt="Tanda tangan teknisi ${esc(namaTeknisi)}">` : `<div class="ttd-kosong"></div>`}
+            <div class="nilai">${esc(namaTeknisi)}</div></div>
+          <div class="kotak"><div class="label">Owner / Perwakilan Lokasi</div>
+            ${entri ? `<img class="ttd-gambar" src="${esc(entri.gambar)}" alt="Tanda tangan owner ${esc(entri.nama)}">
+            <div class="nilai">${esc(entri.nama)}</div>
+            <div class="keterangan">Ditandatangani ${esc(waktuTandaTanganTampil(entri.ditandatanganiPada))} &bull; dokumen terkunci</div>`
+            : `<div class="ttd-kosong"></div><div class="nilai">Nama: ....................</div>`}</div>
+        </div>`;
+}
+// Panel tanda tangan owner (tidak ikut tercetak): pad gambar di HP
+// bila belum tanda tangan, pemberitahuan terkunci bila sudah.
+function panelTandaTanganDokumen(iso, namaOwner, pratinjau) {
+  if (!iso || !villaServer.length) return "";
+  const ownerKey = !pratinjau && sesi?.peran === "owner"
+    ? kunciTandaTanganSaya : kunciOwnerJS(namaOwner);
+  const entri = entriTandaTanganOwner(ownerKey, iso);
+  if (entri) return `<section class="kartu-form panel-ttd no-print" aria-label="Dokumen sudah ditandatangani">
+      <h2>&#128274; Dokumen Terkunci — Sudah Ditandatangani</h2>
+      <p>Laporan tanggal <strong>${labelTanggal(iso)}</strong> sudah ditandatangani
+        <strong>${esc(entri.nama)}</strong> pada ${esc(waktuTandaTanganTampil(entri.ditandatanganiPada))}.
+        Dokumen tanggal ini <strong>terkunci dan tidak bisa diedit lagi</strong>
+        (laporan, foto bukti, dan keputusan). Laporan tetap bisa dicek dan
+        diunduh seperti biasa.</p>
+    </section>`;
+  if (pratinjau || sesi?.peran !== "owner") return `<section class="kartu-form panel-ttd no-print">
+      <h2>Tanda Tangan Owner</h2>
+      <p>Dokumen tanggal <strong>${labelTanggal(iso)}</strong> belum ditandatangani owner.
+        Hanya owner yang sudah masuk dengan kode aksesnya yang bisa tanda tangan
+        (gambar langsung di HP) dari lembar ini atau detail lokasi.
+        Sesudah tanda tangan, dokumen tanggal itu terkunci dan tidak bisa diedit lagi.</p>
+    </section>`;
+  return `<section class="kartu-form panel-ttd no-print" aria-label="Tanda tangan owner">
+      <h2>Tanda Tangan Owner — Laporan ${labelTanggal(iso)}</h2>
+      <p>Laporan tetap bisa dicek tanpa tanda tangan. Tanda tangan adalah bukti
+        Anda sudah menerima laporan tanggal ini. <strong>Sesudah tanda tangan
+        tersimpan, dokumen tanggal ini terkunci dan tidak bisa diedit lagi</strong>
+        (termasuk keputusan Setuju/Ditunda), jadi pastikan isi laporan dan
+        keputusan Anda sudah benar sebelum tanda tangan.</p>
+      <label>Nama penanda tangan
+        <input id="namaTtdOwner" type="text" maxlength="120"
+          value="${esc(sesi?.nama || namaOwner || "")}"
+          placeholder="Nama owner / perwakilan lokasi"></label>
+      <p class="pad-ttd-label">Gambar tanda tangan di kotak ini (jari di HP atau mouse):</p>
+      <canvas id="padTtdOwner" class="pad-ttd" width="640" height="240"
+        aria-label="Kotak gambar tanda tangan owner"></canvas>
+      <label class="cek-setuju-ttd"><input id="setujuTtdOwner" type="checkbox">
+        Saya menyatakan sudah membaca laporan tanggal ${labelTanggal(iso)} dan
+        setuju dokumen ini dikunci sesudah saya tanda tangan.</label>
+      <p class="aksi-baris">
+        <button type="button" class="tombol utama besar"
+          onclick="simpanTandaTanganOwner('${iso}', this)">Simpan Tanda Tangan &amp; Kunci Dokumen</button>
+        <button type="button" class="tombol besar"
+          onclick="hapusPadTandaTangan('padTtdOwner')">Ulangi Gambar</button>
+      </p>
+      <p id="pesanTtdOwner" class="catatan-kecil" aria-live="polite"></p>
+    </section>`;
+}
+/* Pad gambar tanda tangan (canvas): jari di HP / mouse di komputer.
+   Hasil diekspor PNG terpotong rapi mengikuti goresan supaya kecil. */
+const padTandaTangan = new Map();
+function siapkanPadTandaTangan() {
+  document.querySelectorAll("canvas.pad-ttd").forEach((kanvas) => {
+    if (padTandaTangan.has(kanvas.id)) {
+      // Halaman digambar ulang: kanvas baru, keadaan lama dibuang.
+      if (padTandaTangan.get(kanvas.id).kanvas === kanvas) return;
+      padTandaTangan.delete(kanvas.id);
+    }
+    const ctx = kanvas.getContext("2d");
+    ctx.lineWidth = 3.2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "#12324f";
+    const keadaan = { kanvas, ctx, menggambar: false, adaGoresan: false,
+      terakhir: null };
+    padTandaTangan.set(kanvas.id, keadaan);
+    const posisi = (e) => {
+      const kotak = kanvas.getBoundingClientRect();
+      return { x: (e.clientX - kotak.left) * kanvas.width / kotak.width,
+        y: (e.clientY - kotak.top) * kanvas.height / kotak.height };
+    };
+    kanvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      kanvas.setPointerCapture?.(e.pointerId);
+      keadaan.menggambar = true;
+      keadaan.terakhir = posisi(e);
+      ctx.beginPath();
+      ctx.moveTo(keadaan.terakhir.x, keadaan.terakhir.y);
+      ctx.lineTo(keadaan.terakhir.x + 0.1, keadaan.terakhir.y + 0.1);
+      ctx.stroke();
+      keadaan.adaGoresan = true;
+    });
+    kanvas.addEventListener("pointermove", (e) => {
+      if (!keadaan.menggambar) return;
+      e.preventDefault();
+      const p = posisi(e);
+      ctx.beginPath();
+      ctx.moveTo(keadaan.terakhir.x, keadaan.terakhir.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      keadaan.terakhir = p;
+    });
+    const selesaiGambar = () => { keadaan.menggambar = false; };
+    kanvas.addEventListener("pointerup", selesaiGambar);
+    kanvas.addEventListener("pointercancel", selesaiGambar);
+  });
+}
+function hapusPadTandaTangan(id) {
+  const keadaan = padTandaTangan.get(id);
+  if (!keadaan) return;
+  keadaan.ctx.clearRect(0, 0, keadaan.kanvas.width, keadaan.kanvas.height);
+  keadaan.adaGoresan = false;
+}
+// PNG tanda tangan terpotong mengikuti goresan (lebar maks 560px).
+function gambarPadTandaTangan(id) {
+  const keadaan = padTandaTangan.get(id);
+  if (!keadaan?.adaGoresan) return "";
+  const { kanvas, ctx } = keadaan;
+  const piksel = ctx.getImageData(0, 0, kanvas.width, kanvas.height).data;
+  let minX = kanvas.width, minY = kanvas.height, maksX = -1, maksY = -1;
+  for (let y = 0; y < kanvas.height; y++) {
+    for (let x = 0; x < kanvas.width; x++) {
+      if (piksel[(y * kanvas.width + x) * 4 + 3] > 10) {
+        if (x < minX) minX = x;
+        if (x > maksX) maksX = x;
+        if (y < minY) minY = y;
+        if (y > maksY) maksY = y;
+      }
+    }
+  }
+  if (maksX < 0) return "";
+  const margin = 12;
+  minX = Math.max(0, minX - margin); minY = Math.max(0, minY - margin);
+  maksX = Math.min(kanvas.width - 1, maksX + margin);
+  maksY = Math.min(kanvas.height - 1, maksY + margin);
+  const lebar = maksX - minX + 1, tinggi = maksY - minY + 1;
+  const skala = Math.min(1, 560 / lebar);
+  const keluar = document.createElement("canvas");
+  keluar.width = Math.max(1, Math.round(lebar * skala));
+  keluar.height = Math.max(1, Math.round(tinggi * skala));
+  keluar.getContext("2d").drawImage(kanvas,
+    minX, minY, lebar, tinggi, 0, 0, keluar.width, keluar.height);
+  return keluar.toDataURL("image/png");
+}
+async function simpanTandaTanganOwner(iso, tombol) {
+  const pesan = document.getElementById("pesanTtdOwner");
+  const nama = document.getElementById("namaTtdOwner")?.value.trim() || "";
+  const gambar = gambarPadTandaTangan("padTtdOwner");
+  if (!nama) { if (pesan) pesan.textContent = "Nama penanda tangan wajib diisi."; return; }
+  if (!gambar) { if (pesan) pesan.textContent = "Gambar tanda tangan dulu di kotak yang tersedia."; return; }
+  if (!document.getElementById("setujuTtdOwner")?.checked) {
+    if (pesan) pesan.textContent = "Centang pernyataan sudah membaca laporan dulu.";
+    return;
+  }
+  if (!confirm(`Tanda tangan laporan tanggal ${labelTanggal(iso)} atas nama ${nama}?\n\nSesudah tersimpan dokumen tanggal ini terkunci dan tidak bisa diedit lagi.`))
+    return;
+  const selesai = mulaiProses("tanda-tangan-owner", tombol, "Menyimpan…");
+  if (!selesai) return;
+  try {
+    const hasil = await api("tanda-tangan-owner",
+      { tanggalISO: iso, nama, gambar }, 30000);
+    await muatServer();
+    arahkan();
+    alert(hasil.pesan);
+  } catch (e) {
+    if (pesan) pesan.textContent = "Tanda tangan gagal tersimpan: " + e.message;
+  } finally { selesai(); }
+}
+async function simpanTandaTanganTeknisi(tombol) {
+  const pesan = document.getElementById("pesanTtdTeknisi");
+  const nama = document.getElementById("namaTtdTeknisi")?.value.trim() || "";
+  const gambar = gambarPadTandaTangan("padTtdTeknisi");
+  if (!nama) { if (pesan) pesan.textContent = "Nama teknisi wajib diisi."; return; }
+  if (!gambar) { if (pesan) pesan.textContent = "Gambar tanda tangan teknisi dulu di kotak yang tersedia."; return; }
+  const selesai = mulaiProses("tanda-tangan-teknisi", tombol, "Menyimpan…");
+  if (!selesai) return;
+  try {
+    const hasil = await api("tanda-tangan-teknisi", { nama, gambar }, 30000);
+    await muatServer();
+    arahkan();
+    alert(hasil.pesan);
+  } catch (e) {
+    if (pesan) pesan.textContent = "Tanda tangan teknisi gagal tersimpan: " + e.message;
+  } finally { selesai(); }
+}
+async function hapusTandaTanganTeknisi(tombol) {
+  if (!confirm("Hapus tanda tangan teknisi tersimpan?\n\nDokumen yang sudah ditandatangani owner tidak berubah; laporan lain tampil tanpa gambar tanda tangan teknisi."))
+    return;
+  const selesai = mulaiProses("tanda-tangan-teknisi", tombol, "Menghapus…");
+  if (!selesai) return;
+  try {
+    const hasil = await api("tanda-tangan-teknisi", { hapus: true }, 30000);
+    await muatServer();
+    arahkan();
+    alert(hasil.pesan);
+  } catch (e) { alert("Hapus tanda tangan teknisi gagal: " + e.message); }
+  finally { selesai(); }
+}
+
 /* ---------- Tab Tindak Lanjut (owner + admin) ----------
    Daftar semua yang perlu ditindaklanjuti pada satu tanggal: kamera
    bermasalah DAN item sistem bermasalah (rekaman, penyimpanan,
@@ -799,10 +1043,11 @@ function lembarKameraBermasalah(villas, iso, opsi = {}) {
         <p>${rows.length
           ? `${rows.length} hal di ${lokasiBermasalah.length} lokasi (${lokasiBermasalah.map(esc).join(", ")}) perlu ditindaklanjuti. Yang berstatus ada masalah didahulukan, lalu yang perlu perhatian dicek/dipantau pada kunjungan berikutnya.`
           : `Tidak ada yang perlu ditindaklanjuti pada tanggal ini. Lanjutkan pengecekan rutin berikutnya.`}</p>
-        <div class="ttd">
-          <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div><div class="nilai">Diyan Santoso</div></div>
-          <div class="kotak"><div class="label">Owner / Perwakilan Lokasi</div><div class="nilai">Nama: ....................</div></div>
-        </div>
+        ${blokTandaTangan({ iso,
+          ownerKey: mode === "admin"
+            ? (new Set(villas.map((v) => kunciTtdUntukVilla(v))).size === 1
+              ? kunciTtdUntukVilla(villas[0]) : "")
+            : (kunciTandaTanganSaya || kunciOwnerJS(namaOwner)) })}
         <p class="catatan-kecil">Detail teknis perangkat disimpan teknisi terpisah. &bull; ${KONTAK.namaUsaha} &bull; WA: ${KONTAK.whatsappTampil}</p>
       </div>
     </article>`;
@@ -931,17 +1176,15 @@ function tautanA4Owner(iso, pratinjau, villaAcuanId) {
    4 angka ringkasan, tabel hasil per lokasi, rekomendasi, keputusan,
    kesimpulan, tanda tangan. Owner mengunduh sendiri lewat tombol
    Print A4 / Unduh PDF di atas lembar (hanya lembar yang tercetak,
-   bersih tanpa header/footer browser). Lokasi owner yang belum dicek
-   tanggal itu tetap masuk tabel yang sama, ditandai jelas. */
+   bersih tanpa header/footer browser). Lembar HANYA menampilkan
+   lokasi yang dicek pada tanggal itu; lokasi belum dicek tidak
+   tampil di A4 (tetap terlihat di ringkasan beranda owner). */
 function lembarRingkasTanggal(villas, iso, opsi = {}) {
   const mode = opsi.mode || "admin"; // "admin" | "owner" | "pratinjau"
   const namaOwner = opsi.namaOwner || "";
   const isiT = laporanTanggal(villas, iso)
     .sort((a, b) => urutStatus(statusKeseluruhan(a.lap)) - urutStatus(statusKeseluruhan(b.lap))
       || a.villa.nama.localeCompare(b.villa.nama, "id"));
-  const belumDicek = mode === "admin" ? [] : villas
-    .filter((v) => !isiT.some((x) => x.villa.id === v.id))
-    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
   const totKam = isiT.reduce((a, x) => a + hitung(x.lap).total, 0);
   const masalah = isiT.filter((x) => statusKeseluruhan(x.lap) !== "normal");
   const tautanDetail = (villa) => mode === "pratinjau"
@@ -956,18 +1199,6 @@ function lembarRingkasTanggal(villas, iso, opsi = {}) {
       <td class="ket">${t.length ? esc(t.join(" · ")) : "Tidak ada temuan masalah."}</td>
       <td class="no-print"><a href="${tautanDetail(villa)}">Detail &rarr;</a></td></tr>`;
   }).join("");
-  const barisBelum = belumDicek.map((villa) => {
-    const terakhir = villa.laporan[0];
-    return `<tr${terakhir ? ` class="baris-klik" onclick="location.hash='${mode === "pratinjau" ? `#/lihat-owner/${villa.id}/${terakhir.tanggalISO}` : `#/villa/${villa.id}/${terakhir.tanggalISO}`}'"` : ""}>
-      <td class="lokasi">${esc(villa.nama)}<div class="ket">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div></td>
-      <td><span class="pil perhatian">Belum Dicek Tanggal Ini</span></td>
-      <td class="ket">—</td>
-      <td class="ket">${terakhir
-        ? `Cek terakhir ${esc(terakhir.tanggal)}: ${esc(ringkasanSatuKalimat(terakhir))}`
-        : "Belum pernah ada hasil pengecekan."}</td>
-      <td class="no-print">${terakhir ? `<a href="${mode === "pratinjau" ? `#/lihat-owner/${villa.id}/${terakhir.tanggalISO}` : `#/villa/${villa.id}/${terakhir.tanggalISO}`}">Detail &rarr;</a>` : ""}</td></tr>`;
-  }).join("");
-
   const rekomendasi = isiT.flatMap(({ villa, lap }) =>
     rekomendasiTampil(lap).map((r) => `<li><span class="titik">&bull;</span>
       <span class="teks"><strong>${esc(villa.nama)}:</strong> ${esc(r.teks)}</span>
@@ -979,8 +1210,8 @@ function lembarRingkasTanggal(villas, iso, opsi = {}) {
         <div class="kontak">${KONTAK.tagline} &nbsp;&bull;&nbsp; WA: ${KONTAK.whatsappTampil}</div>
         <h1>Laporan Ringkas Pengecekan CCTV — ${labelTanggal(iso)}</h1>
         <p class="sub">Ringkasan hasil pengecekan ${mode === "admin"
-          ? "semua lokasi"
-          : `semua lokasi Anda${namaOwner ? ` (${esc(namaOwner)})` : ""}`} pada tanggal ini.
+          ? "lokasi yang dicek"
+          : `lokasi Anda yang dicek${namaOwner ? ` (${esc(namaOwner)})` : ""}`} pada tanggal ini.
           <span class="no-print">Klik nama lokasi untuk melihat detailnya.</span><span class="hanya-cetak">Detail tiap lokasi dan foto bukti bisa dilihat melalui tautan laporan dari GTG COMPUTER.</span></p>
         ${labelContoh()}
       </div>
@@ -994,19 +1225,19 @@ function lembarRingkasTanggal(villas, iso, opsi = {}) {
         <h2>1. Hasil Pengecekan per Lokasi</h2>
         <div class="tabel-bungkus"><table class="tabel-kamera">
           <thead><tr><th>Lokasi yang Dicek</th><th>Kondisi Keseluruhan</th><th>Kamera Berfungsi</th><th>Temuan Penting</th><th class="no-print"></th></tr></thead>
-          <tbody>${baris}${barisBelum}</tbody></table></div>
+          <tbody>${baris}</tbody></table></div>
         <h2>2. Rekomendasi Perbaikan &amp; Tindak Lanjut</h2>
         <ul class="rekomendasi">${rekomendasi || `<li><span class="titik">&bull;</span><span class="teks">Tidak ada rekomendasi perbaikan pada tanggal ini.</span></li>`}</ul>
         <p>Keputusan owner atas rekomendasi: &#9744; Setuju ditindaklanjuti &nbsp; &#9744; Ditunda</p>
         <h2>3. Kesimpulan Hasil Pengecekan</h2>
         <p>${masalah.length
           ? `${masalah.length} dari ${isiT.length} lokasi perlu ditindaklanjuti: ${masalah.map((x) => esc(x.villa.nama)).join(", ")}. Lokasi lainnya normal, kamera tampil dan rekaman berjalan.`
-          : `Semua ${isiT.length} lokasi normal: kamera tampil, rekaman berjalan, dan pantauan dari HP tidak ada masalah.`}${belumDicek.length
-          ? ` ${belumDicek.length} lokasi belum dicek tanggal ini: ${belumDicek.map((v) => esc(v.nama)).join(", ")}.` : ""}</p>
-        <div class="ttd">
-          <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div><div class="nilai">Diyan Santoso</div></div>
-          <div class="kotak"><div class="label">Owner / Perwakilan Lokasi</div><div class="nilai">Nama: ....................</div></div>
-        </div>
+          : `Semua ${isiT.length} lokasi normal: kamera tampil, rekaman berjalan, dan pantauan dari HP tidak ada masalah.`}</p>
+        ${blokTandaTangan({ iso,
+          ownerKey: mode === "admin"
+            ? (new Set(isiT.map((x) => kunciTtdUntukVilla(x.villa))).size === 1
+              ? kunciTtdUntukVilla(isiT[0].villa) : "")
+            : (kunciTandaTanganSaya || kunciOwnerJS(namaOwner)) })}
         <p class="catatan-kecil">Detail teknis perangkat disimpan teknisi terpisah. &bull; ${KONTAK.namaUsaha} &bull; WA: ${KONTAK.whatsappTampil}</p>
       </div>
     </article>`;
@@ -1054,8 +1285,10 @@ function halamanOwnerA4(villas, isoPilihan, opsi = {}) {
       </div></div>` : ""}
     ${lembarRingkasTanggal(villas, iso, {
       mode: pratinjau ? "pratinjau" : "owner", namaOwner,
-    })}`;
+    })}
+    ${panelTandaTanganDokumen(iso, namaOwner, pratinjau)}`;
   document.title = `Laporan Ringkas Pengecekan CCTV ${labelTanggal(iso)} — GTG COMPUTER`;
+  siapkanPadTandaTangan();
   window.scrollTo(0, 0);
 }
 /* Beranda owner: RINGKASAN LAPORAN per tanggal tampil paling atas dan
@@ -1165,6 +1398,22 @@ function renderOwnerBeranda(villas, opsi = {}) {
           beri keputusan Setuju ditindaklanjuti atau Ditunda di detail lokasinya.</span>
         <a class="tombol kecil" href="${tautanDetailOwner(menungguKeputusan[0].villa, menungguKeputusan[0].lap, pratinjau)}">Lihat dan Beri Keputusan</a>
       </div>` : "";
+    const entriTtdBeranda = entriTandaTanganOwner(
+      pratinjau ? kunciOwnerJS(namaOwner) : kunciTandaTanganSaya,
+      tanggalDipilih);
+    const tandaTtd = entriTtdBeranda ? `
+      <div class="owner-keputusan-menunggu owner-ttd-terkunci" role="status">
+        <strong>&#128274; Dokumen tanggal ini sudah ditandatangani dan terkunci</strong>
+        <span>Ditandatangani ${esc(entriTtdBeranda.nama)} pada
+          ${esc(waktuTandaTanganTampil(entriTtdBeranda.ditandatanganiPada))}.
+          Laporan tetap bisa dicek dan diunduh.</span>
+      </div>` : `
+      <div class="owner-keputusan-menunggu" role="status">
+        <strong>Dokumen tanggal ini belum ditandatangani</strong>
+        <span>Laporan tetap bisa dicek tanpa tanda tangan. Bila sudah selesai
+          membaca, tanda tangan (gambar di HP) lewat Unduh Ringkasan Laporan
+          atau detail lokasi; sesudah tanda tangan dokumen terkunci.</span>
+      </div>`;
     kartuRingkasan = `
     <section class="owner-hero ringkasan-atas ${statusTerburuk}" aria-label="Ringkasan laporan CCTV per tanggal">
       <p class="owner-kicker">${tanggalDipilih === tanggalTerbaru ? "Ringkasan Laporan CCTV Terbaru" : "Ringkasan Laporan CCTV per Tanggal"}</p>
@@ -1175,6 +1424,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
       <p class="owner-ringkas">${esc(ringkas)}</p>
       ${berikutnya.length ? `<p class="owner-berikutnya">Pengecekan berikutnya: <strong>${esc(berikutnya.join(" / "))}</strong></p>` : ""}
       ${tandaKeputusan}
+      ${tandaTtd}
       ${pemilihTanggal}
       <p class="aksi-baris hero-aksi">
         <a class="tombol teal besar tombol-unduh-ringkas" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}"><span>Unduh Ringkasan Laporan</span><small>Tanggal ${labelTanggal(tanggalDipilih)} &bull; PDF A4</small></a>
@@ -1494,7 +1744,35 @@ function halamanDashboardAdmin() {
         <div class="baris-status"><span class="pil ${lap.keputusanOwner === "setuju" ? "normal" : "perhatian"}">
           ${lap.keputusanOwner === "setuju" ? "Setuju ditindaklanjuti" : "Ditunda"}</span></div>
         <div class="buka">Lihat detail &rarr;</div></a>`).join("")}</section>`
-      : `<p class="kartu-cara">Belum ada keputusan owner yang masuk.</p>`}`;
+      : `<p class="kartu-cara">Belum ada keputusan owner yang masuk.</p>`}
+    <section class="kartu-form panel-ttd" aria-label="Tanda tangan teknisi">
+      <h2>Tanda Tangan Teknisi</h2>
+      <p class="pengantar">Gambar tanda tangan teknisi <strong>sekali</strong> di sini
+        (jari di HP atau mouse), lalu tanda tangan tersimpan dan tampil otomatis
+        di laporan ringkas, detail lokasi, dan lembar A4. Dokumen yang sudah
+        ditandatangani owner tidak berubah walau tanda tangan teknisi diganti.</p>
+      ${tandaTanganServer.teknisi ? `<p><strong>Tanda tangan tersimpan:</strong>
+        ${esc(tandaTanganServer.teknisi.nama)}</p>
+        <img class="ttd-gambar ttd-pratinjau" src="${esc(tandaTanganServer.teknisi.gambar)}"
+          alt="Tanda tangan teknisi tersimpan">`
+        : `<p class="pengantar">Belum ada tanda tangan teknisi tersimpan.</p>`}
+      <label>Nama teknisi
+        <input id="namaTtdTeknisi" type="text" maxlength="120"
+          value="${esc(tandaTanganServer.teknisi?.nama || "Diyan Santoso")}"></label>
+      <p class="pad-ttd-label">Gambar tanda tangan baru di kotak ini:</p>
+      <canvas id="padTtdTeknisi" class="pad-ttd" width="640" height="240"
+        aria-label="Kotak gambar tanda tangan teknisi"></canvas>
+      <p class="aksi-baris">
+        <button type="button" class="tombol utama besar"
+          onclick="simpanTandaTanganTeknisi(this)">Simpan Tanda Tangan Teknisi</button>
+        <button type="button" class="tombol besar"
+          onclick="hapusPadTandaTangan('padTtdTeknisi')">Ulangi Gambar</button>
+        ${tandaTanganServer.teknisi ? `<button type="button" class="tombol besar"
+          onclick="hapusTandaTanganTeknisi(this)">Hapus Tanda Tangan Tersimpan</button>` : ""}
+      </p>
+      <p id="pesanTtdTeknisi" class="catatan-kecil" aria-live="polite"></p>
+    </section>`;
+  siapkanPadTandaTangan();
   document.title = "Ringkasan Admin — GTG COMPUTER";
   window.scrollTo(0, 0);
 }
@@ -1836,6 +2114,9 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
       : `<a class="tombol" href="/">&larr; Masuk Owner</a>`;
   const navLokasi = (pratinjauOwner || sesi?.peran === "owner")
     ? navigasiLokasiOwner(villa, lap, pratinjauOwner) : { samping: "", cepat: "" };
+  const entriTtdDetail = entriTandaTanganOwner(
+    kunciTtdUntukVilla(villa), lap.tanggalISO);
+  const dokumenTerkunci = !!entriTtdDetail;
   isi.innerHTML = `
     <div class="aksi-atas no-print">
       ${tombolKembali}
@@ -1898,12 +2179,13 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
         <ul class="rekomendasi">${rekomendasi}</ul>
         ${lap.asli && sesi?.peran === "owner" ? `<p class="no-print">Keputusan Anda atas rekomendasi di atas:
           <button type="button" class="tombol ${lap.keputusanOwner === "setuju" ? "utama" : ""}"
-            data-grup-proses="keputusan-${lap.id}"
+            data-grup-proses="keputusan-${lap.id}" ${dokumenTerkunci ? "disabled" : ""}
             onclick="kirimKeputusan('${lap.id}','setuju',this)">Setuju ditindaklanjuti</button>
           <button type="button" class="tombol ${lap.keputusanOwner === "ditunda" ? "utama" : ""}"
-            data-grup-proses="keputusan-${lap.id}"
+            data-grup-proses="keputusan-${lap.id}" ${dokumenTerkunci ? "disabled" : ""}
             onclick="kirimKeputusan('${lap.id}','ditunda',this)">Ditunda</button>
-          ${lap.keputusanOwner ? `<strong>Keputusan tersimpan: ${lap.keputusanOwner === "setuju" ? "Setuju ditindaklanjuti" : "Ditunda"}</strong>` : ""}</p>
+          ${lap.keputusanOwner ? `<strong>Keputusan tersimpan: ${lap.keputusanOwner === "setuju" ? "Setuju ditindaklanjuti" : "Ditunda"}</strong>` : ""}
+          ${dokumenTerkunci ? `<strong>Dokumen sudah ditandatangani dan terkunci, keputusan tidak bisa diubah lagi.</strong>` : ""}</p>
         <p class="hanya-cetak">Keputusan owner atas rekomendasi: ${lap.keputusanOwner === "setuju" ? "&#9746; Setuju ditindaklanjuti &nbsp; &#9744; Ditunda" : lap.keputusanOwner === "ditunda" ? "&#9744; Setuju ditindaklanjuti &nbsp; &#9746; Ditunda" : "&#9744; Setuju ditindaklanjuti &nbsp; &#9744; Ditunda"}</p>`
         : lap.asli && sesi?.peran === "admin" && !pratinjauOwner
           ? `<p>Keputusan owner: <strong>${lap.keputusanOwner === "setuju" ? "Setuju ditindaklanjuti" : lap.keputusanOwner === "ditunda" ? "Ditunda" : "belum ada keputusan"}</strong></p>`
@@ -1924,7 +2206,7 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
         ${lap.foto?.length ? `<h2 id="langkah5" class="judul-langkah">5. Foto Bukti Pengecekan di Lokasi (${lap.foto.length} foto)</h2>
         <div class="foto-grid">${lap.foto.map((f, i) =>
           `<figure class="foto">${tombolFotoBukti(f, i)}
-           <figcaption>${judulKeteranganFoto(f, i)}</figcaption>${sesi?.peran === "admin" && !pratinjauOwner ? kontrolEditKeteranganFoto(f, i) : ""}</figure>`).join("")}</div>
+           <figcaption>${judulKeteranganFoto(f, i)}</figcaption>${sesi?.peran === "admin" && !pratinjauOwner ? kontrolEditKeteranganFoto(f, i, dokumenTerkunci) : ""}</figure>`).join("")}</div>
         <p class="catatan-kecil no-print">Klik foto untuk membesarkannya. Di tampilan besar, foto bisa di-zoom, digeser, dan dipindah ke foto sebelum/berikutnya.${sesi?.peran === "admin" && !pratinjauOwner ? " Keterangan tiap foto bisa diedit di bawah fotonya; hasil edit tampil ke owner dan di lembar A4." : ""}</p>`
         : adaContoh() ? `<h2>5. Foto Bukti Pengecekan di Lokasi (contoh)</h2>
         <div class="foto-grid">
@@ -1935,14 +2217,13 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
         </div>` : ""}
         <h2>${lap.foto?.length || adaContoh() ? 6 : 5}. Kesimpulan Hasil Pengecekan</h2>
         <p>${esc(lap.kesimpulan)}</p>
-        <div class="ttd">
-          <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div><div class="nilai">${esc(lap.teknisi)}</div></div>
-          <div class="kotak"><div class="label">Owner / Perwakilan Lokasi</div><div class="nilai">Nama: ....................</div></div>
-        </div>
+        ${blokTandaTangan({ iso: lap.tanggalISO,
+          ownerKey: kunciTtdUntukVilla(villa), teknisiNama: lap.teknisi })}
         <p class="catatan-kecil">Catatan admin dan data akun aplikasi disimpan teknisi terpisah dan tidak
           ditampilkan ke owner. &bull; ${KONTAK.namaUsaha} &bull; WA: ${KONTAK.whatsappTampil}</p>
       </div>
     </article>
+    ${lap.asli ? panelTandaTanganDokumen(lap.tanggalISO, villa.owner || "", pratinjauOwner) : ""}
     ${sesi?.peran === "admin" && !pratinjauOwner && villa.detailAlat &&
       (villa.detailAlat.aplikasiAkun || villa.detailAlat.catatanAdmin)
       ? `<section class="kartu-form no-print"><h2>Catatan Admin Lokasi Ini (tidak tampil ke owner)</h2>
@@ -1953,6 +2234,7 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
     ${navLokasi.samping}
     </div>`;
   document.title = `Hasil Pengecekan CCTV ${villa.nama} ${lap.tanggal} — GTG COMPUTER`;
+  siapkanPadTandaTangan();
   window.scrollTo(0, 0);
 }
 
@@ -2066,9 +2348,10 @@ function judulKeteranganFoto(f, i) {
   const ket = String(f?.keterangan || "").trim();
   return ket ? `<strong>Foto ${i + 1}</strong> — ${esc(ket)}` : `<strong>Foto ${i + 1}</strong>`;
 }
-function kontrolEditKeteranganFoto(f, i) {
+function kontrolEditKeteranganFoto(f, i, terkunci) {
   // Hanya admin (bukan pratinjau owner): edit keterangan foto tersimpan.
-  if (!f?.id) return "";
+  // Dokumen yang sudah ditandatangani owner terkunci: tanpa kontrol edit.
+  if (!f?.id || terkunci) return "";
   return `<div class="edit-ket-foto no-print">
     <label>Keterangan Foto ${i + 1}
       <input id="ket-foto-${esc(f.id)}" type="text" maxlength="160"
@@ -2149,13 +2432,17 @@ function halamanAdmin() {
   const villaDipilih = villaAdmin();
   const laporanAda = laporanSudahAdaAdmin(villaDipilih, admin.tanggalISO);
   const modeEdit = admin.modeLaporan === "edit" && !!laporanAda;
+  const entriTtdAdmin = villaDipilih
+    ? entriTandaTanganOwner(kunciTtdUntukVilla(villaDipilih), admin.tanggalISO)
+    : null;
+  const dokumenTerkunciAdmin = !!entriTtdAdmin;
   const fotoTersimpan = laporanAda?.foto || [];
   const sisaFoto = Math.max(0, FOTO_MAKS_PER_LAPORAN - fotoTersimpan.length);
   const galeriFotoAdmin = fotoTersimpan.length
     ? `<p class="pengantar"><strong>${fotoTersimpan.length} dari ${FOTO_MAKS_PER_LAPORAN} foto bukti sudah tersimpan</strong> untuk laporan ini${sisaFoto ? `, masih bisa tambah ${sisaFoto} foto lagi` : " (batas foto tercapai)"}.</p>
       <div class="foto-grid foto-grid-admin">${fotoTersimpan.map((f, i) =>
         `<figure class="foto">${tombolFotoBukti(f, i)}
-         <figcaption>${judulKeteranganFoto(f, i)}</figcaption>${kontrolEditKeteranganFoto(f, i)}</figure>`).join("")}</div>`
+         <figcaption>${judulKeteranganFoto(f, i)}</figcaption>${kontrolEditKeteranganFoto(f, i, dokumenTerkunciAdmin)}</figure>`).join("")}</div>`
     : `<p class="pengantar">Belum ada foto bukti untuk laporan ini. Bisa pilih beberapa foto sekaligus, maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi.</p>`;
   const barisItem = daftarItemAdmin().map((it) => {
     const s = admin.item[it.kunci] || { status: "normal", catatan: "" };
@@ -2203,7 +2490,7 @@ function halamanAdmin() {
       </select></label>
       <p class="status-laporan-tanggal"><strong>Status laporan ${labelTanggal(admin.tanggalISO)}:</strong>
         ${villas.map((v) => laporanSudahAdaAdmin(v, admin.tanggalISO)
-          ? `<button type="button" class="tanda-laporan sudah" onclick="admin.villaId='${v.id}';muatItemAdmin();halamanAdmin()">&#10003; ${esc(v.nama)} — sudah ada, edit</button>`
+          ? `<button type="button" class="tanda-laporan sudah" onclick="admin.villaId='${v.id}';muatItemAdmin();halamanAdmin()">&#10003; ${esc(v.nama)} — ${entriTandaTanganOwner(kunciTtdUntukVilla(v), admin.tanggalISO) ? "&#128274; terkunci (sudah ditandatangani owner)" : "sudah ada, edit"}</button>`
           : `<button type="button" class="tanda-laporan belum" onclick="admin.villaId='${v.id}';muatItemAdmin();halamanAdmin()">${esc(v.nama)} — belum ada</button>`).join(" ")}</p>
       ${modeEdit ? `<div class="peringatan perhatian tanda-dobel"><div class="ikon">!</div><div>
         <h3>Sudah ada laporan — ${esc(villaDipilih.nama)}, ${labelTanggal(admin.tanggalISO)}</h3>
@@ -2214,6 +2501,13 @@ function halamanAdmin() {
       : `<div class="peringatan normal tanda-dobel"><div class="ikon">&#10003;</div><div>
         <p>Belum ada laporan <strong>${esc(villaDipilih?.nama || "")}</strong> tanggal
         <strong>${labelTanggal(admin.tanggalISO)}</strong> — form ini membuat laporan baru.</p></div></div>`}
+      ${dokumenTerkunciAdmin ? `<div class="peringatan offline tanda-dobel"><div class="ikon">&#128274;</div><div>
+        <h3>Dokumen Terkunci — Sudah Ditandatangani Owner</h3>
+        <p>Laporan owner lokasi ini tanggal <strong>${labelTanggal(admin.tanggalISO)}</strong>
+        sudah ditandatangani <strong>${esc(entriTtdAdmin.nama)}</strong> pada
+        ${esc(waktuTandaTanganTampil(entriTtdAdmin.ditandatanganiPada))}, jadi
+        <strong>tidak bisa diedit lagi</strong>: hasil cek, foto bukti, keterangan
+        foto, dan keputusan terkunci. Perubahan dicatat pada laporan tanggal berikutnya.</p></div></div>` : ""}
       <p><a class="tombol" href="#/admin/villa/baru">+ Tambah Data Lokasi Baru (dibuat sekali)</a></p>
 
       <h2 id="langkah3" class="judul-langkah">3. Hasil Pengecekan di Lokasi${modeEdit ? " — Edit Laporan yang Sudah Ada" : ""} — pilih kondisi tiap item</h2>
@@ -2248,7 +2542,7 @@ function halamanAdmin() {
       <div class="simpan-melayang">
         <div class="simpan-ringkas"><strong>${esc(villaDipilih?.nama || "Pilih lokasi")}</strong>
           <small>${labelTanggal(admin.tanggalISO)} &bull; ${r.ok} OK &bull; ${r.perhatian} perhatian &bull; ${r.tidakOk} tidak OK${modeEdit ? " &bull; mode edit" : ""}</small></div>
-        <button class="tombol teal besar" type="button" onclick="simpanLaporanAdmin(this)">${modeEdit ? "Simpan Perubahan" : "Simpan Laporan"}</button>
+        <button class="tombol teal besar" type="button" ${dokumenTerkunciAdmin ? "disabled" : ""} onclick="simpanLaporanAdmin(this)">${dokumenTerkunciAdmin ? "&#128274; Terkunci — Sudah Ditandatangani" : modeEdit ? "Simpan Perubahan" : "Simpan Laporan"}</button>
       </div>
       <p class="catatan-kecil">${modeEdit
         ? "Satu lokasi satu tanggal hanya satu laporan: menyimpan di sini memperbarui laporan yang sudah ada, bukan membuat laporan dobel."
@@ -2267,6 +2561,7 @@ function halamanAdmin() {
         </select></label>
         <label class="label-foto-file">Pilih foto dari HP (2 foto atau lebih, langsung terunggah)
           <input id="fotoFile" class="input-foto-file" type="file" accept="image/*,.heic,.heif" multiple
+          ${dokumenTerkunciAdmin ? "disabled" : ""}
           onchange="tampilInfoFoto(this)">
           <small>Ketuk kotak di atas, pilih beberapa foto sekaligus dari galeri/kamera HP. Foto langsung tampil sebagai Foto 1, Foto 2, dan seterusnya lalu otomatis diunggah. Format JPG/PNG/WebP paling aman; foto HEIC iPhone/Samsung dicoba dikonversi otomatis.</small></label>
       </div>
@@ -2275,7 +2570,7 @@ function halamanAdmin() {
         : `Bisa pilih lebih dari 1 foto sekaligus (maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi). Tiap foto otomatis dikompres di HP/browser sebelum unggah (lebar maks 1600px, JPEG, target di bawah 500 KB, tetap terbaca) supaya hemat tempat penyimpanan. Hindari foto yang memuat tamu/pengunjung.`}</p>
       <div id="daftarKetFoto">${htmlKeteranganFotoDipilih()}</div>
       <div id="fotoPesan" aria-live="polite"></div>
-      <p class="aksi-baris"><button class="tombol besar tombol-unggah-foto" type="button" ${sisaFoto ? "" : "disabled"}
+      <p class="aksi-baris"><button class="tombol besar tombol-unggah-foto" type="button" ${sisaFoto && !dokumenTerkunciAdmin ? "" : "disabled"}
         onclick="unggahFotoAdmin(this)">${!sisaFoto ? "Batas Foto Bukti Tercapai" : fotoDipilihAdmin.length ? `Coba Unggah Lagi ${fotoDipilihAdmin.length} Foto Bukti` : "Foto Terunggah Otomatis Sesudah Dipilih"}</button></p>
       <p class="aksi-baris">
         <button class="tombol" type="button" onclick="unduhCadanganAdmin(this)">Unduh Cadangan Data Input Contoh (JSON)</button>
@@ -2290,6 +2585,14 @@ function kunjunganBerikutnyaISO(iso) {
   return `${ny}-${String(nm).padStart(2, "0")}-16`;
 }
 async function simpanLaporanAdmin(tombol) {
+  const vTerkunci = villaAdmin();
+  if (vTerkunci && entriTandaTanganOwner(
+      kunciTtdUntukVilla(vTerkunci), admin.tanggalISO)) {
+    admin.pesan = "Dokumen tanggal ini sudah ditandatangani owner dan " +
+      "terkunci, jadi tidak bisa diedit lagi.";
+    halamanAdmin();
+    return;
+  }
   const selesai = mulaiProses("simpan-laporan", tombol, "Menyimpan…");
   if (!selesai) return; // klik kedua saat menyimpan: abaikan
   try {
@@ -3473,7 +3776,8 @@ function halamanAdminBackup() {
     <h1>Backup &amp; Restore Data Laporan CCTV</h1>
     <p class="pengantar">Backup menyimpan <strong>semua</strong> data owner, data lokasi CCTV
       (termasuk detail alat dan catatan admin/owner),
-      laporan pengecekan, foto bukti, kode owner buatan sendiri, dan nama jenis
+      laporan pengecekan, foto bukti, tanda tangan teknisi dan owner (dokumen
+      terkunci ikut kembali), kode owner buatan sendiri, dan nama jenis
       sistem CCTV hasil ubahan admin dalam satu
       file. File backup juga tersimpan di server privat, jadi bisa direstore
       kapan saja dari halaman ini.</p>
@@ -3508,7 +3812,8 @@ function halamanAdminBackup() {
   <section class="kartu-form" style="margin-top:18px">
     <h2>Restore Data dari Backup</h2>
     <p class="pengantar">Restore <strong>mengganti seluruh data sekarang</strong>
-      dengan isi backup (owner, lokasi + detail alat/catatan, laporan, foto, kode owner, dan nama jenis
+      dengan isi backup (owner, lokasi + detail alat/catatan, laporan, foto,
+      tanda tangan, kode owner, dan nama jenis
       sistem CCTV kembali seperti
       saat backup dibuat). Sebelum restore, server otomatis membuat backup
       keadaan sekarang, jadi masih bisa kembali bila salah pilih.</p>
@@ -3535,7 +3840,8 @@ function halamanAdminBackup() {
   <section class="kartu-form zona-bahaya">
     <h2>Bersihkan Semua Data (Buat Ulang dari Awal)</h2>
     <p class="pengantar">Menghapus <strong>semua</strong> data owner, data lokasi CCTV
-      (termasuk detail alat dan catatan), laporan, foto bukti, dan kode owner.
+      (termasuk detail alat dan catatan), laporan, foto bukti, tanda tangan owner,
+      dan kode owner. Tanda tangan teknisi tersimpan tetap disimpan.
       Sesudahnya data dibuat ulang dari
       awal. Kode admin tetap sama.</p>
     <div class="peringatan offline"><span class="ikon">!</span><div>
@@ -3685,6 +3991,10 @@ function halamanCara() {
         mengubah sendiri nama dan keterangan kabel, media/alat perekam, dan
         umumnya dipakai di ketiga jenis sistem; nama baru tampil sama di admin,
         owner, dan laporan.</li>
+      <li><strong>Tanda Tangan Teknisi</strong> digambar sekali di Ringkasan Admin,
+        tersimpan, dan tampil otomatis di laporan ringkas, detail, dan A4.
+        Owner tanda tangan sendiri (gambar di HP) sesudah masuk; sesudah itu
+        dokumen tanggal tersebut terkunci dan tidak bisa diedit lagi.</li>
       <li><strong>Backup &amp; Restore</strong> untuk membuat dan mengunduh backup
         seluruh data, merestore data dari backup, dan membersihkan semua data
         (wajib ketik HAPUS SEMUA; backup pengaman dibuat otomatis dulu).</li>
@@ -3704,6 +4014,10 @@ function halamanCara() {
         berfungsi, perlu dipantau atau ditindaklanjuti. Ada Masalah = tidak berfungsi dan perlu perbaikan.</li>
       <li><strong>Riwayat Laporan</strong> untuk membuka hasil pengecekan tanggal sebelumnya.</li>
       <li><strong>Setuju / Ditunda</strong> pada rekomendasi untuk memberi keputusan ke teknisi.</li>
+      <li><strong>Tanda Tangan Owner:</strong> laporan tetap bisa dicek tanpa tanda
+        tangan. Bila sudah selesai membaca, Anda bisa tanda tangan (gambar di HP)
+        pada lembar ringkasan A4 atau detail lokasi sebagai bukti menerima laporan.
+        Sesudah tanda tangan, dokumen tanggal itu terkunci dan tidak bisa diedit lagi.</li>
       <li><strong>Unduh Ringkasan Laporan</strong> untuk membuka lembar ringkasan tanggal terpilih ukuran kertas A4
         berisi seluruh lokasi CCTV Anda pada tanggal yang sama. Pada lembar tersebut,
         pilih <strong>Print A4</strong> atau <strong>Unduh PDF</strong>.</li>

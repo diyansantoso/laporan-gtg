@@ -101,8 +101,9 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   #/lihat-owner/<id>/a4/<iso>) yang SAMA PERSIS dengan laporan
   ringkas admin per tanggal (#/tanggal/<iso>): satu pembuat lembar
   lembarRingkasTanggal dipakai admin dan owner, bedanya hanya
-  cakupan lokasi (owner hanya lokasi miliknya; yang belum dicek
-  tanggal itu ditandai di tabel yang sama). Tombol "Unduh Ringkasan Laporan" (keterangan kecil tanggal terpilih + PDF A4) pada kartu ringkasan owner; owner Print A4/Unduh PDF
+  cakupan lokasi (owner hanya lokasi miliknya). Lembar A4 HANYA
+  menampilkan lokasi yang dicek pada tanggal itu; lokasi belum
+  dicek tidak tampil di A4 (tetap ditandai di ringkasan beranda). Tombol "Unduh Ringkasan Laporan" (keterangan kecil tanggal terpilih + PDF A4) pada kartu ringkasan owner; owner Print A4/Unduh PDF
   sendiri, hanya lembar itu yang tercetak bersih. Tautan laporan
   yang dibuka tamu (#/a4/<iso>, #/tanggal/<iso>, detail, bermasalah)
   diingat dan sesudah kode owner benar owner langsung dibawa ke
@@ -190,6 +191,20 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   semua WAJIB membuat backup pengaman utuh dulu di server; backup
   gagal/tidak utuh (foto/kode owner tidak terbaca) = proses batal,
   tidak ada data terhapus. Kode admin env tidak pernah ikut terhapus.
+  Tanda tangan: teknisi digambar sekali oleh admin di Ringkasan
+  Admin, tersimpan di app_settings kunci laporan_tanda_tangan
+  (tanpa SQL baru), tampil otomatis di ringkas/detail/A4. Hanya
+  owner yang sudah masuk yang bisa tanda tangan (gambar di HP) untuk
+  dokumen satu tanggal laporannya, dari lembar A4/detail; laporan
+  tetap bisa dicek tanpa tanda tangan. Sesudah owner tanda tangan
+  dokumen tanggal itu TERKUNCI: server menolak edit laporan, unggah/
+  edit keterangan/hapus foto, keputusan owner, hapus lokasi, dan
+  pindah owner lokasi tersebut; tanda tangan tidak bisa diganti dari
+  tampilan mana pun. Salinan tanda tangan teknisi saat penandatanganan
+  ikut tersimpan supaya dokumen terkunci tidak berubah. Backup ikut
+  menyimpan tanda tangan (backup lama = tanda tangan owner kosong,
+  teknisi sekarang tetap); bersihkan semua data menghapus tanda
+  tangan owner, tanda tangan teknisi tetap disimpan.
   localStorage hanya untuk mencoba alur data contoh.
 - Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,

@@ -48,7 +48,7 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
    sudah ada laporan pada tanggal terpilih diberi tanda ✓ di form dan
    formnya langsung mode **edit laporan yang sudah ada** (tombol Simpan
    Perubahan Laporan); server menolak membuat laporan dobel hari yang sama.
-3. **Laporan ringkas per tanggal** tersusun otomatis: satu lembar A4 berisi
+3. **Laporan ringkas per tanggal** tersusun otomatis: satu lembar A4 berisi hanya lokasi yang dicek pada tanggal itu (lokasi belum dicek tidak tampil di A4), berisi
    semua lokasi yang dicek tanggal itu, temuan penting, rekomendasi perbaikan,
    keputusan owner, kesimpulan, tanda tangan. Print A4 / Unduh PDF hanya
    lembar laporan: header/footer browser (tanggal, jam, judul, alamat situs)
@@ -110,6 +110,18 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      tanpa tautan /admin.
 
 ## Backup, restore, dan bersihkan semua data (Admin)
+**Tanda tangan teknisi + owner (dokumen terkunci):** tanda tangan
+teknisi digambar sekali oleh admin di Ringkasan Admin (jari di HP atau
+mouse), tersimpan, dan tampil otomatis di laporan ringkas, detail
+lokasi, dan lembar A4. Owner yang sudah masuk bisa tanda tangan
+(gambar langsung di HP) untuk dokumen satu tanggal laporannya dari
+lembar A4 atau detail lokasi, sebagai bukti menerima laporan; laporan
+tetap bisa dicek tanpa tanda tangan. Sesudah owner tanda tangan,
+dokumen tanggal itu **terkunci dan tidak bisa diedit lagi** (hasil cek,
+foto bukti, keterangan foto, dan keputusan Setuju/Ditunda), dan tanda
+tangan tampil di ringkasan, detail, dan PDF A4 beserta nama dan waktu
+tanda tangan.
+
 Menu **Backup & Restore** (`#/admin/backup`, hanya admin):
 - **Buat & Unduh Backup**: satu file JSON berisi semua data lokasi,
   kamera, laporan, item, rekomendasi, foto bukti (isi file foto ikut),
