@@ -182,7 +182,11 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   localStorage hanya untuk mencoba alur data contoh.
 - Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,
-  input 16px, safe-area, hormati prefers-reduced-motion.
+  input 16px, safe-area, hormati prefers-reduced-motion. Di HP teks
+  tombol/tab TIDAK boleh patah di tengah kata: aksi ringkasan owner
+  = Unduh Laporan A4 selebar kartu + Riwayat Laporan/Hubungi Kami dua
+  kolom, tab dua kolom sama lebar; jangan pakai overflow-wrap:anywhere
+  pada tombol.
   Halaman awal owner (layar kode owner + kartu ringkasan beranda)
   memakai animasi elegan halus di akhir css/style.css: background
   aurora navy-teal + grid/lingkaran lensa CCTV samar bergerak pelan,
