@@ -749,12 +749,14 @@ function blokTandaTangan(opsi = {}) {
   return `<div class="ttd">
           <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div>
             ${teknisi?.gambar ? `<img class="ttd-gambar" src="${esc(teknisi.gambar)}" alt="Tanda tangan teknisi ${esc(namaTeknisi)}">` : `<div class="ttd-kosong"></div>`}
-            <div class="nilai">${esc(namaTeknisi)}</div></div>
+            <div class="nilai">${esc(namaTeknisi)}</div>
+            <div class="keterangan" aria-hidden="true">&nbsp;</div></div>
           <div class="kotak"><div class="label">Owner / Perwakilan Lokasi</div>
             ${entri ? `<img class="ttd-gambar" src="${esc(entri.gambar)}" alt="Tanda tangan owner ${esc(entri.nama)}">
             <div class="nilai">${esc(entri.nama)}</div>
             <div class="keterangan">Ditandatangani ${esc(waktuTandaTanganTampil(entri.ditandatanganiPada))} &bull; dokumen terkunci</div>`
-            : `<div class="ttd-kosong"></div><div class="nilai">Nama: ....................</div>`}</div>
+            : `<div class="ttd-kosong"></div><div class="nilai">Nama: ....................</div>
+            <div class="keterangan" aria-hidden="true">&nbsp;</div>`}</div>
         </div>`;
 }
 // Panel tanda tangan owner (tidak ikut tercetak): pad gambar di HP

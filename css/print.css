@@ -89,8 +89,19 @@ p.hanya-cetak { display: block !important; }
 .rekomendasi { gap: 6px; }
 .rekomendasi li { gap: 8px; break-inside: avoid; }
 .rekomendasi .pil { flex: 0 0 auto; }
-.ttd { margin-top: 8px; gap: 8px; }
-.ttd .kotak { min-height: 62px; }
+/* Tanda tangan teknisi (kiri) dan owner (kanan) di PDF/print A4
+   SELALU bersebelahan dua kolom sama lebar, sama persis seperti di
+   web. Dikunci !important karena mencetak/mengunduh dari HP layar
+   sempit dulu membuat aturan HP di style.css ikut berlaku dan
+   tanda tangan jadi bertumpuk di bawah. */
+.ttd {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  align-items: stretch;
+  margin-top: 8px; gap: 8px;
+  break-inside: avoid;
+}
+.ttd .kotak { min-height: 62px; min-width: 0; }
 .catatan-kecil { font-size: 11px; margin-top: 8px; }
 /* Banyak foto bukti di lembar A4 detail: 3 kolom, foto utuh tidak
    terpotong (contain), keterangan bernomor tetap terbaca. */

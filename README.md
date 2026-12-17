@@ -122,7 +122,9 @@ tetap bisa dicek tanpa tanda tangan. Sesudah owner tanda tangan,
 dokumen tanggal itu **terkunci dan tidak bisa diedit lagi** (hasil cek,
 foto bukti, keterangan foto, dan keputusan Setuju/Ditunda), dan tanda
 tangan tampil di ringkasan, detail, dan PDF A4 beserta nama dan waktu
-tanda tangan.
+tanda tangan. Tanda tangan teknisi (kiri) dan owner (kanan) selalu
+bersebelahan dua kolom sama lebar dan sejajar rapi di web (desktop
+maupun HP) dan di hasil unduh PDF/print A4.
 
 Menu **Backup & Restore** (`#/admin/backup`, hanya admin):
 - **Buat & Unduh Backup**: satu file JSON berisi semua data lokasi,

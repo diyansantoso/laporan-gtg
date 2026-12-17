@@ -210,7 +210,12 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   ikut tersimpan supaya dokumen terkunci tidak berubah. Backup ikut
   menyimpan tanda tangan (backup lama = tanda tangan owner kosong,
   teknisi sekarang tetap); bersihkan semua data menghapus tanda
-  tangan owner, tanda tangan teknisi tetap disimpan.
+  tangan owner, tanda tangan teknisi tetap disimpan. Blok tanda
+  tangan teknisi (kiri) + owner (kanan) SELALU bersebelahan dua
+  kolom sama lebar dan sejajar rapi di web desktop, web HP, dan
+  unduh PDF/print A4 (css/print.css mengunci grid dua kolom
+  !important supaya mencetak dari HP layar sempit tidak membuatnya
+  bertumpuk di bawah); jangan kembalikan jadi satu kolom di HP.
   localStorage hanya untuk mencoba alur data contoh.
 - Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,
