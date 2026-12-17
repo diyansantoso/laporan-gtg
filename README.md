@@ -1,13 +1,13 @@
 # Laporan CCTV — GTG COMPUTER
 
-Website report pengecekan CCTV untuk owner lokasi (villa, rumah, toko, kantor, dan lokasi lain; kebanyakan villa), domain **laporan.gtg.my.id**.
+Website report pengecekan CCTV untuk owner lokasi (rumah, toko, kantor, gudang, dan lokasi lain), domain **laporan.gtg.my.id**.
 Pengecekan tiap tanggal **16 dan 30/1**; owner membuka laporan terbaru,
 lokasi bermasalah, laporan per tanggal, dan riwayat sebelumnya.
 
 ## Istilah global
-Tampilan memakai kata **lokasi** (bukan hanya villa) supaya cocok untuk
-villa, rumah, toko, kantor, gudang, dan lokasi lain; kebanyakan lokasi
-yang dipantau memang villa. Contoh: menu **Lokasi Saya** dan **Data
+Tampilan memakai kata **CCTV/lokasi** saja supaya cocok untuk
+rumah, toko, kantor, gudang, dan lokasi lain; kata generik "villa"
+tidak dipakai di teks tampil, termasuk data contoh. Contoh: menu **Lokasi Saya** dan **Data
 Lokasi**, kolom A4 **Lokasi yang Dicek**, form **Nama lokasi yang
 dipantau**. Nama internal lama (`laporan_villa`, `villa_id`, rute
 `#/admin/villa`) sengaja dipertahankan agar database dan tautan lama

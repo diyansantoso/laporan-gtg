@@ -3,7 +3,7 @@
 Aturan kerja proyek ini untuk agen coding (Hermes/Muse/dll).
 
 ## Tujuan
-Website report pengecekan CCTV untuk owner lokasi (villa, rumah, toko, kantor, dan lokasi lain; kebanyakan villa) GTG COMPUTER.
+Website report pengecekan CCTV untuk owner lokasi (rumah, toko, kantor, gudang, dan lokasi lain) GTG COMPUTER.
 Pengecekan tiap tanggal 16 dan 30/1; owner membuka laporan terbaru,
 lokasi bermasalah, laporan ringkas per tanggal A4, dan riwayat sebelumnya.
 Admin: data lokasi dibuat sekali, lalu pilih tanggal → lokasi →
@@ -12,10 +12,13 @@ OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah per item
    dari HP owner, kondisi alat perekam) + catatan temuan → simpan.
 
 ## Istilah global
-Bahasa tampil memakai **lokasi** untuk semua jenis tempat (villa,
-rumah, toko, kantor, gudang, dll.; kebanyakan villa): Lokasi Saya,
-Data Lokasi, Lokasi yang Dicek, Kamera / Posisi di Lokasi. Jangan
-kembalikan label tampil ke "villa" kecuali contoh nama lokasi/kategori.
+Bahasa tampil memakai **CCTV/lokasi** saja untuk semua jenis tempat
+(rumah, toko, kantor, gudang, dll.): Lokasi Saya, Data Lokasi,
+Lokasi yang Dicek, Kamera / Posisi di Lokasi. Jangan pakai kata
+generik "villa" di teks tampil admin/owner, termasuk meta, drawer,
+form, kategori kamera, placeholder, dan data contoh (keputusan
+Diyan 17 Des 2026). Nama lokasi asli milik pelanggan tetap ditulis
+apa adanya bila memang begitu namanya.
 Nama internal `laporan_villa`, `villa_id`, rute `#/admin/villa` dan
 identifier kode dipertahankan demi kompatibilitas database/tautan.
 

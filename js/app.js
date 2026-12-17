@@ -441,7 +441,7 @@ function halamanTamu() {
     <span class="label-contoh">LAPORAN PRIBADI OWNER</span>
     <h1>Laporan CCTV Lokasi Anda</h1>
     <p class="pengantar">Masukkan kode owner dari GTG COMPUTER.
-      <strong>Satu kode membuka semua lokasi CCTV milik Anda</strong> (villa, rumah, toko, kantor, atau lokasi lain):
+      <strong>Satu kode membuka semua lokasi CCTV milik Anda</strong> (rumah, toko, kantor, gudang, atau lokasi lain):
       kondisi kamera, hasil rekaman, pantauan dari HP, dan tindak lanjutnya.</p>
     ${tautanSesudahMasuk ? `<p class="pengantar"><strong>Anda membuka tautan laporan.</strong>
       Sesudah kode owner benar, Anda langsung dibawa ke laporan itu.</p>` : ""}
@@ -1845,11 +1845,11 @@ function formVilla(villaEdit) {
     <h1 class="judul-halaman">${villaEdit ? "Edit Data Lokasi yang Dipantau" : "Tambah Data Lokasi (dibuat sekali)"}</h1>
     <p class="pengantar">${villaEdit
       ? `Ubah data lokasi <strong>${esc(v.nama)}</strong> lalu simpan. Riwayat hasil pengecekan lokasi ini tidak berubah. Kode owner mengikuti nama owner: semua lokasi dengan nama owner sama memakai satu kode yang sama.`
-      : `Daftarkan lokasi (villa, rumah, toko, kantor, atau lokasi lain), sistem CCTV yang terpasang, dan daftar kameranya sekali saja.
+      : `Daftarkan lokasi CCTV (rumah, toko, kantor, gudang, atau lokasi lain), sistem CCTV yang terpasang, dan daftar kameranya sekali saja.
       Sesudah itu, tiap tanggal 16 dan 30/1 tinggal pilih lokasi ini saat mengisi
       hasil pengecekan.`}</p>
     <section class="kartu-form">
-      <label>Nama lokasi yang dipantau (villa/rumah/toko/kantor) <input id="vNama" type="text" placeholder="Contoh: Villa Melati / Rumah Budi / Toko Berkah"
+      <label>Nama lokasi CCTV yang dipantau (rumah/toko/kantor/gudang) <input id="vNama" type="text" placeholder="Contoh: Rumah Budi / Toko Berkah / Kantor Melati"
         value="${esc(v.nama || "")}"></label>
       <label>Area / alamat lokasi <input id="vArea" type="text" placeholder="Contoh: Canggu, Bali"
         value="${esc(v.area || "")}"></label>
