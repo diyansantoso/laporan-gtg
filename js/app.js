@@ -20,6 +20,8 @@ let tautanSesudahMasuk = ""; // tautan laporan yang dibuka tamu (mis. #/a4/<iso>
                              // sesudah kode owner benar, owner langsung
                              // dibawa ke tautan itu, bukan ke beranda.
 let villaServer = [];     // lokasi asli dari database (setelah login)
+let dataOwnerServer = []; // Data Owner (admin saja): owner dibuat dulu,
+                          // lokasi memilih owner, kamera mengikuti lokasi
 let statusServer = null;  // {database, adminSiap}
 async function api(aksi, body) {
   const resp = await fetch("/api/laporan?aksi=" + aksi, body === undefined
@@ -97,11 +99,12 @@ async function muatServer() {
     if (sesi) {
       const hasilData = await api("data");
       villaServer = hasilData.villa;
+      dataOwnerServer = hasilData.dataOwner || [];
       // Nama jenis sistem CCTV hasil rename admin berlaku untuk
       // admin + owner di semua tampilan laporan.
       terapkanKategoriSistem(hasilData.kategoriSistem);
-    } else villaServer = [];
-  } catch { statusServer = null; sesi = null; villaServer = []; }
+    } else { villaServer = []; dataOwnerServer = []; }
+  } catch { statusServer = null; sesi = null; villaServer = []; dataOwnerServer = []; }
   perbaruiMenuMasuk();
 }
 function adaContoh() {
@@ -118,7 +121,7 @@ function labelContoh() {
    - owner: Ringkasan Laporan, Riwayat Laporan, Panduan Laporan,
      Hubungi Kami, Keluar.
    - admin: Ringkasan (/admin), Input Pengecekan, Data Lokasi CCTV,
-     Laporan Pengecekan, Backup & Restore, Keluar.
+     Data Owner, Laporan Pengecekan, Backup & Restore, Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
      laporan tersimpan dan di Data Lokasi CCTV. */
 function daftarMenu() {
@@ -134,7 +137,8 @@ function daftarMenu() {
   return [
     { teks: "Ringkasan", href: "/admin", kunci: "dashboard", ikon: "\u25a6", ket: "Jadwal dan status pengecekan" },
     { teks: "Input Pengecekan", href: "#/admin", kunci: "input", ikon: "+", ket: "Catat hasil pengecekan CCTV" },
-    { teks: "Data Lokasi CCTV", href: "#/admin/villa", kunci: "villa", ikon: "\u2302", ket: "Data lokasi dan kode akses owner" },
+    { teks: "Data Lokasi CCTV", href: "#/admin/villa", kunci: "villa", ikon: "\u2302", ket: "Lokasi CCTV, detail alat, dan kamera" },
+    { teks: "Data Owner", href: "#/admin/owner", kunci: "owner-admin", ikon: "\u263a", ket: "Owner dan kode akses dibuat dulu" },
     { teks: "Laporan Pengecekan", href: "#/laporan", kunci: "laporan", ikon: "\u25a4", ket: "Arsip hasil pengecekan CCTV" },
     { teks: "Backup & Restore", href: "#/admin/backup", kunci: "backup", ikon: "\u2913", ket: "Backup, restore, dan bersihkan data" },
     { teks: "Keluar", keluar: true, ikon: "\u21aa", ket: "Keluar dari akses admin" },
@@ -145,6 +149,7 @@ function kunciMenuAktif() {
   if (sesi?.peran === "admin") {
     if (b[0] === "admin" && b[1] === "backup") return "backup";
     if (b[0] === "admin" && b[1] === "kategori-cctv") return "villa";
+    if (b[0] === "admin" && b[1] === "owner") return "owner-admin";
     if (b[0] === "admin" && b[1] === "villa") return "villa";
     if (b[0] === "admin") return "input";
     if (["laporan", "tanggal", "semua", "villa"].includes(b[0])) return "laporan";
@@ -1068,7 +1073,9 @@ function halamanDashboardAdmin() {
       <a class="admin-aksi utama" href="#/admin"><span class="admin-aksi-ikon">+</span>
         <strong>Input Pengecekan</strong><small>Isi hasil pengecekan lokasi tanggal ${labelTanggal(jadwal)}</small></a>
       <a class="admin-aksi" href="#/admin/villa"><span class="admin-aksi-ikon">&#8962;</span>
-        <strong>Data Lokasi CCTV</strong><small>Data lokasi, penambahan lokasi, dan kode akses owner</small></a>
+        <strong>Data Lokasi CCTV</strong><small>Lokasi, detail alat, catatan, dan kamera</small></a>
+      <a class="admin-aksi" href="#/admin/owner"><span class="admin-aksi-ikon">&#9786;</span>
+        <strong>Data Owner</strong><small>Owner dan kode akses dibuat dulu</small></a>
       <a class="admin-aksi" href="#/laporan"><span class="admin-aksi-ikon">&#9636;</span>
         <strong>Laporan Pengecekan</strong><small>Arsip laporan per tanggal dan per lokasi CCTV</small></a>
       <a class="admin-aksi" href="#/admin/villa/baru"><span class="admin-aksi-ikon">&#43;</span>
@@ -1424,6 +1431,14 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
           <div class="label">Kamera Terpasang</div>
           <div class="nilai">${villa.jumlahKamera || h.total} kamera</div>
         </div>`}
+        ${villa.detailAlat && (villa.detailAlat.perangkat || villa.detailAlat.penyimpanan || villa.detailAlat.catatanOwner) ? `<div class="kotak sistem-cctv detail-alat">
+          <div class="label">Detail Alat CCTV di Lokasi</div>
+          ${villa.detailAlat.perangkat ? `<div class="nilai">${esc(villa.detailAlat.perangkat)}</div>` : ""}
+          <div class="keterangan">${[
+            villa.detailAlat.penyimpanan ? "Penyimpanan: " + esc(villa.detailAlat.penyimpanan) : "",
+            villa.detailAlat.catatanOwner ? "Catatan: " + esc(villa.detailAlat.catatanOwner) : "",
+          ].filter(Boolean).join(" &bull; ")}</div>
+        </div>` : ""}
         <div class="peringatan ${st}"><div class="ikon">${ikonStatus(st)}</div>
           <div><h3>${LABEL_STATUS[st]}</h3><p>${esc(lap.ringkasan)}</p></div></div>
         <div class="grid-4">
@@ -1476,10 +1491,16 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
           <div class="kotak"><div class="label">Teknisi Pemeriksa GTG Computer</div><div class="nilai">${esc(lap.teknisi)}</div></div>
           <div class="kotak"><div class="label">Owner / Perwakilan Lokasi</div><div class="nilai">Nama: ....................</div></div>
         </div>
-        <p class="catatan-kecil">Detail teknis perangkat disimpan teknisi di lampiran terpisah, tidak ditampilkan ke owner
-          kecuali diminta. &bull; ${KONTAK.namaUsaha} &bull; WA: ${KONTAK.whatsappTampil}</p>
+        <p class="catatan-kecil">Catatan admin dan data akun aplikasi disimpan teknisi terpisah dan tidak
+          ditampilkan ke owner. &bull; ${KONTAK.namaUsaha} &bull; WA: ${KONTAK.whatsappTampil}</p>
       </div>
-    </article>`;
+    </article>
+    ${sesi?.peran === "admin" && !pratinjauOwner && villa.detailAlat &&
+      (villa.detailAlat.aplikasiAkun || villa.detailAlat.catatanAdmin)
+      ? `<section class="kartu-form no-print"><h2>Catatan Admin Lokasi Ini (tidak tampil ke owner)</h2>
+        ${villa.detailAlat.aplikasiAkun ? `<p><strong>Aplikasi / akun:</strong> ${esc(villa.detailAlat.aplikasiAkun)}</p>` : ""}
+        ${villa.detailAlat.catatanAdmin ? `<p><strong>Catatan admin:</strong> ${esc(villa.detailAlat.catatanAdmin)}</p>` : ""}
+        <p class="aksi-baris"><a class="tombol kecil" href="#/admin/villa/${villa.id}">Edit Detail Alat &amp; Catatan</a></p></section>` : ""}`;
   document.title = `Hasil Pengecekan CCTV ${villa.nama} ${lap.tanggal} — GTG COMPUTER`;
   window.scrollTo(0, 0);
 }
@@ -1987,7 +2008,7 @@ function formVilla(villaEdit) {
   return `
     <h1 class="judul-halaman">${villaEdit ? "Edit Data Lokasi yang Dipantau" : "Tambah Data Lokasi (dibuat sekali)"}</h1>
     <p class="pengantar">${villaEdit
-      ? `Ubah data lokasi <strong>${esc(v.nama)}</strong> lalu simpan. Riwayat hasil pengecekan lokasi ini tidak berubah. Kode owner mengikuti nama owner: semua lokasi dengan nama owner sama memakai satu kode yang sama.`
+      ? `Ubah data lokasi <strong>${esc(v.nama)}</strong> lalu simpan. Riwayat hasil pengecekan lokasi ini tidak berubah. Owner dipilih dari Data Owner; semua lokasi owner itu memakai satu kode akses yang sama.`
       : `Daftarkan lokasi CCTV (rumah, toko, kantor, gudang, atau lokasi lain), sistem CCTV yang terpasang, dan daftar kameranya sekali saja.
       Sesudah itu, tiap tanggal 16 dan 30/1 tinggal pilih lokasi ini saat mengisi
       hasil pengecekan.`}</p>
@@ -1996,10 +2017,40 @@ function formVilla(villaEdit) {
         value="${esc(v.nama || "")}"></label>
       <label>Area / alamat lokasi <input id="vArea" type="text" placeholder="Contoh: Canggu, Bali"
         value="${esc(v.area || "")}"></label>
-      <label>Nama owner pemilik CCTV <input id="vOwner" type="text" placeholder="Contoh: Bapak/Ibu pemilik lokasi"
-        value="${esc(v.owner || "")}">
-        <small>Satu owner bisa punya beberapa lokasi: tulis nama owner yang sama pada
-        tiap lokasinya, nanti satu kode owner membuka semua lokasi owner itu.</small></label>
+      <label>Owner pemilik CCTV (pilih dari Data Owner)
+        <select id="vOwner">${dataOwnerServer.length
+          ? dataOwnerServer.map((o) => `<option value="${esc(o.ownerKey)}"
+              ${o.nama === v.owner ? "selected" : ""}>${esc(o.nama)}${o.jumlahLokasi ? ` (${o.jumlahLokasi} lokasi)` : " (belum ada lokasi)"}</option>`).join("")
+          : `<option value="">Belum ada owner — buat dulu di Data Owner</option>`}
+        </select>
+        <small>Owner dan kodenya dibuat dulu di <a href="#/admin/owner">menu Data Owner</a>,
+        lalu lokasi ini memilih owner-nya. Kamera mengikuti lokasi, dan satu kode
+        owner membuka semua lokasi milik owner itu.</small></label>
+      <h2>Detail Alat CCTV di Lokasi</h2>
+      <div class="grid-form">
+        <label>Perangkat / alat perekam terpasang
+          <input id="vPerangkat" type="text" maxlength="160"
+            placeholder="Contoh: DVR Dahua 4 Channel / Ezviz H3C / NVR Hikvision 8 Channel"
+            value="${esc(v.detailAlat?.perangkat || "")}">
+          <small>Tampil ke owner di detail laporan.</small></label>
+        <label>Media penyimpanan rekaman
+          <input id="vPenyimpanan" type="text" maxlength="160"
+            placeholder="Contoh: HDD 1 TB / MicroSD 64 GB / Cloud"
+            value="${esc(v.detailAlat?.penyimpanan || "")}">
+          <small>Tampil ke owner di detail laporan.</small></label>
+        <label>Aplikasi / nama akun (admin saja)
+          <input id="vAplikasiAkun" type="text" maxlength="200"
+            placeholder="Contoh: Aplikasi Ezviz, akun atas nama owner"
+            value="${esc(v.detailAlat?.aplikasiAkun || "")}">
+          <small>Hanya admin yang melihat. Jangan isi password/IP perangkat di sini.</small></label>
+      </div>
+      <label>Catatan untuk owner (tampil di laporan owner)
+        <textarea id="vCatatanOwner" rows="2" maxlength="2000"
+          placeholder="Contoh: Rekaman tersimpan sekitar 14 hari, aplikasi di HP owner sudah terhubung.">${esc(v.detailAlat?.catatanOwner || "")}</textarea></label>
+      <label>Catatan admin / note teknisi (tidak tampil ke owner)
+        <textarea id="vCatatanAdmin" rows="3" maxlength="2000"
+          placeholder="Contoh: Kabel Cam 3 lewat plafon, adaptor cadangan di gudang, kunjungan berikutnya bawa konektor BNC.">${esc(v.detailAlat?.catatanAdmin || "")}</textarea>
+        <small>Note pribadi teknisi untuk lokasi ini. Jangan isi password perangkat.</small></label>
       <h2>Jenis Sistem CCTV yang Terpasang di Lokasi</h2>
       <p class="pengantar">Nama dan keterangan ketiga jenis ini bisa diubah sendiri:
         <a href="#/admin/kategori-cctv">Atur Jenis Sistem CCTV</a>. Nama baru tampil
@@ -2060,7 +2111,7 @@ function aksiVillaAdmin(v) {
   return `<p class="aksi-baris aksi-villa">
       <a class="tombol kecil" href="#/admin/villa/${v.id}">Edit</a>
       <button class="tombol kecil" type="button"
-        onclick="tampilKodeOwner('${v.id}', this)">Kode Owner</button>
+        onclick="tampilKodeOwner('${esc(dataOwnerServer.find((o) => o.nama === v.owner)?.id || "")}', this, 'kode-${v.id}')">Kode Owner</button>
       <a class="tombol kecil" href="#/lihat-owner/${v.id}">Pratinjau Owner</a>
       <button class="tombol kecil bahaya" type="button"
         onclick="bukaHapusVilla('${v.id}')">Hapus</button></p>
@@ -2072,6 +2123,8 @@ function metaVillaAdmin(v) {
   return `<div class="meta">
     ${v.owner ? `<span>Owner: <strong>${esc(v.owner)}</strong></span>` : ""}
     ${labelSistem(v) ? `<span>Sistem CCTV: ${esc(labelSistem(v))}</span>` : ""}
+    ${v.detailAlat?.perangkat ? `<span>Perangkat: ${esc(v.detailAlat.perangkat)}${v.detailAlat.penyimpanan ? ` · Penyimpanan: ${esc(v.detailAlat.penyimpanan)}` : ""}</span>` : ""}
+    ${v.detailAlat?.catatanAdmin ? `<span>Catatan admin: ${esc(v.detailAlat.catatanAdmin)}</span>` : ""}
     <span>${jumlah} kamera terpasang${(v.daftarKamera || []).length
       ? `: ${esc(v.daftarKamera.join(", "))}` : ""}</span>
     <span>${v.laporan.length} laporan pengecekan</span></div>`;
@@ -2271,12 +2324,12 @@ function gambarNamaKamera(namaAwal) {
         placeholder="Cam ${i + 1} atau lokasi, mis. Gerbang depan"></label>`;
   }).join("");
 }
-/* Panel kode owner per owner: admin bisa membuat kode sendiri yang
-   mudah diingat owner (satu kode membuka semua lokasinya), menggantinya
-   kapan saja, atau kembali ke kode otomatis GTG-XXXX. Kode buatan
-   sendiri tidak ditampilkan lagi sesudah tersimpan (server hanya
-   menyimpan hash-nya); lupa = ganti kode baru dari panel ini. */
-function panelKodeOwner(villaId, hasil, pesan) {
+/* Panel kode owner per Data Owner: kode dibuat dulu sebelum lokasi
+   ada, satu kode membuka semua lokasi owner itu. Admin bisa membuat
+   kode sendiri yang mudah diingat, menggantinya, atau kembali ke
+   kode otomatis GTG-XXXX. Kode buatan sendiri tidak ditampilkan lagi
+   sesudah tersimpan (server hanya menyimpan hash-nya). */
+function panelKodeOwner(ownerId, wadahId, hasil, pesan) {
   const namaOwner = hasil.owner ? ` <strong>${esc(hasil.owner)}</strong>` : "";
   const daftar = hasil.daftarVilla?.length
     ? ` (${hasil.daftarVilla.map(esc).join(", ")})` : "";
@@ -2289,42 +2342,46 @@ function panelKodeOwner(villaId, hasil, pesan) {
       `Satu kode ini membuka ${hasil.jumlahVilla} lokasi milik owner tersebut${daftar}. ` +
       `Kirim kode ini ke owner lewat WhatsApp, atau buat kode sendiri di bawah ` +
       `supaya owner mudah mengingatnya.`;
+  const kunci = wadahId.replace(/[^A-Za-z0-9-]/g, "-");
   return `${pesan ? `<strong>${esc(pesan)}</strong><br>` : ""}${berlaku}
     <span class="form-kode-owner">
       <label>${hasil.kodeCustomAktif ? "Ganti kode owner buatan sendiri" : "Buat kode owner sendiri (mudah diingat owner)"}
-        <input id="kodeBaru-${villaId}" type="text" autocomplete="off"
+        <input id="kodeBaru-${kunci}" type="text" autocomplete="off"
           placeholder="Contoh: LokasiBudi2026" maxlength="40">
         <small>8-40 karakter, ada huruf dan angka. Huruf besar/kecil tidak dibedakan.
         Satu kode hanya untuk owner ini dan semua lokasinya, tidak boleh sama dengan
         kode admin atau owner lain. Jangan pakai tanggal lahir/nomor HP.</small></label>
       <span class="aksi-baris">
-        <button class="tombol kecil utama" type="button" data-grup-proses="kode-owner-${villaId}"
-          onclick="simpanKodeOwner('${villaId}', this)">${hasil.kodeCustomAktif ? "Simpan Kode Baru" : "Simpan Kode Owner"}</button>
-        ${hasil.kodeCustomAktif ? `<button class="tombol kecil" type="button" data-grup-proses="kode-owner-${villaId}"
-          onclick="hapusKodeOwner('${villaId}', this)">Kembali ke Kode Otomatis</button>` : ""}
+        <button class="tombol kecil utama" type="button" data-grup-proses="kode-owner-${kunci}"
+          onclick="simpanKodeOwner('${esc(ownerId)}', this, '${wadahId}')">${hasil.kodeCustomAktif ? "Simpan Kode Baru" : "Simpan Kode Owner"}</button>
+        ${hasil.kodeCustomAktif ? `<button class="tombol kecil" type="button" data-grup-proses="kode-owner-${kunci}"
+          onclick="hapusKodeOwner('${esc(ownerId)}', this, '${wadahId}')">Kembali ke Kode Otomatis</button>` : ""}
       </span>
-      <span class="catatan-kecil" id="pesanKode-${villaId}"></span>
+      <span class="catatan-kecil" id="pesanKode-${kunci}"></span>
     </span>
     Owner membuka laporan.gtg.my.id lalu memasukkan kodenya di halaman awal.
     Jangan bagikan kode owner ke orang lain.`;
 }
-async function tampilKodeOwner(villaId, tombol) {
-  const selesai = mulaiProses("kode-owner-" + villaId, tombol, "Memuat…");
+async function tampilKodeOwner(ownerId, tombol, wadahId) {
+  const selesai = mulaiProses("kode-owner-" + wadahId, tombol, "Memuat…");
   if (!selesai) return;
-  const el = document.getElementById("kode-" + villaId);
+  const el = document.getElementById(wadahId);
   try {
-    const hasil = await api("kode-owner", { villaId });
-    el.innerHTML = panelKodeOwner(villaId, hasil);
-    document.getElementById("kodeBaru-" + villaId)?.focus();
+    if (!ownerId) throw new Error("owner lokasi ini belum ada di Data Owner. Buka menu Data Owner untuk membuat/mendaftarkannya.");
+    const hasil = await api("kode-owner", { ownerId });
+    el.innerHTML = panelKodeOwner(ownerId, wadahId, hasil);
+    document.getElementById("kodeBaru-" +
+      wadahId.replace(/[^A-Za-z0-9-]/g, "-"))?.focus();
   } catch (e) { el.textContent = "Gagal: " + e.message; }
   finally { selesai(); }
 }
-async function simpanKodeOwner(villaId, tombol) {
-  const selesai = mulaiProses("kode-owner-" + villaId, tombol, "Menyimpan…");
-  if (!selesai) return; // klik kedua saat menyimpan: abaikan
-  const el = document.getElementById("kode-" + villaId);
-  const pesan = document.getElementById("pesanKode-" + villaId);
-  const kodeBaru = document.getElementById("kodeBaru-" + villaId)?.value.trim() || "";
+async function simpanKodeOwner(ownerId, tombol, wadahId) {
+  const selesai = mulaiProses("kode-owner-" + wadahId, tombol, "Menyimpan…");
+  if (!selesai) return;
+  const el = document.getElementById(wadahId);
+  const kunci = wadahId.replace(/[^A-Za-z0-9-]/g, "-");
+  const pesan = document.getElementById("pesanKode-" + kunci);
+  const kodeBaru = document.getElementById("kodeBaru-" + kunci)?.value.trim() || "";
   try {
     if (kodeBaru.length < 8) {
       if (pesan) pesan.textContent =
@@ -2333,22 +2390,188 @@ async function simpanKodeOwner(villaId, tombol) {
     }
     if (!confirm("Simpan kode owner buatan sendiri ini? Kode owner yang lama (termasuk kode otomatis) tidak berlaku lagi, owner harus memakai kode baru ini."))
       return;
-    const hasil = await api("simpan-kode-owner", { villaId, kodeBaru });
-    el.innerHTML = panelKodeOwner(villaId, hasil, hasil.pesan);
+    const hasil = await api("simpan-kode-owner", { ownerId, kodeBaru });
+    await muatServer();
+    el.innerHTML = panelKodeOwner(ownerId, wadahId, hasil, hasil.pesan);
   } catch (e) { if (pesan) pesan.textContent = "Gagal: " + e.message; }
   finally { selesai(); }
 }
-async function hapusKodeOwner(villaId, tombol) {
-  const selesai = mulaiProses("kode-owner-" + villaId, tombol, "Memproses…");
+async function hapusKodeOwner(ownerId, tombol, wadahId) {
+  const selesai = mulaiProses("kode-owner-" + wadahId, tombol, "Memproses…");
   if (!selesai) return;
-  const el = document.getElementById("kode-" + villaId);
-  const pesan = document.getElementById("pesanKode-" + villaId);
+  const el = document.getElementById(wadahId);
+  const kunci = wadahId.replace(/[^A-Za-z0-9-]/g, "-");
+  const pesan = document.getElementById("pesanKode-" + kunci);
   try {
     if (!confirm("Hapus kode buatan sendiri dan kembali ke kode otomatis? Kode buatan sendiri yang sekarang tidak berlaku lagi."))
       return;
-    const hasil = await api("hapus-kode-owner", { villaId });
-    el.innerHTML = panelKodeOwner(villaId, hasil, hasil.pesan);
+    const hasil = await api("hapus-kode-owner", { ownerId });
+    await muatServer();
+    el.innerHTML = panelKodeOwner(ownerId, wadahId, hasil, hasil.pesan);
   } catch (e) { if (pesan) pesan.textContent = "Gagal: " + e.message; }
+  finally { selesai(); }
+}
+
+/* ---------- Admin: Data Owner (owner + kode dibuat dulu) ----------
+   Alur: buat owner + kode -> buat Data Lokasi CCTV pilih owner ->
+   kamera mengikuti lokasi -> owner masuk satu kode melihat semua
+   lokasinya. Catatan admin owner hanya tampil di halaman ini. */
+let pesanDataOwner = "";
+function halamanAdminOwner() {
+  if (sesi?.peran !== "admin") { halamanMasukAdmin(); return; }
+  const owners = dataOwnerServer;
+  isi.innerHTML = `
+    <div class="kepala-daftar-villa">
+      <div>
+        <h1 class="judul-halaman">Data Owner CCTV</h1>
+        <p class="pengantar">Owner dan kode aksesnya dibuat <strong>dulu</strong> di sini,
+          tanpa tergantung lokasi/kamera. Sesudah itu buat Data Lokasi CCTV dan
+          pilih owner-nya; kamera mengikuti lokasi, dan satu kode owner membuka
+          semua lokasi milik owner itu.</p>
+      </div>
+      <p class="aksi-baris aksi-kepala-villa">
+        <a class="tombol utama besar" href="#/admin/owner/baru">+ Tambah Owner</a>
+      </p>
+    </div>
+    ${pesanDataOwner ? `<div class="peringatan normal"><div class="ikon">&#10003;</div>
+      <div><h3>Berhasil</h3><p>${pesanDataOwner}</p></div></div>` : ""}
+    ${owners.length ? `<section class="daftar-villa">${owners.map((o) => `
+      <div class="kartu-villa">
+        <h3>${esc(o.nama)}</h3>
+        <div class="area">${o.wa ? "WhatsApp: " + esc(o.wa) : "WhatsApp belum diisi"}</div>
+        <div class="baris-status"><span class="pil ${o.kodeCustomAktif ? "normal" : "perhatian"}">${o.kodeCustomAktif ? "Kode buatan sendiri aktif" : "Kode otomatis"}</span>
+          <span class="cek-terakhir">${o.jumlahLokasi} lokasi CCTV</span></div>
+        <div class="meta">
+          <span>Lokasi: ${o.daftarLokasi?.length ? esc(o.daftarLokasi.join(", ")) : "belum ada — buat Data Lokasi CCTV lalu pilih owner ini"}</span>
+          ${o.terdaftar ? "" : "<span>Owner lama dari data lokasi — edit untuk mendaftarkan WhatsApp/catatan.</span>"}
+          ${o.catatanAdmin ? `<span>Catatan admin: ${esc(o.catatanAdmin)}</span>` : ""}
+        </div>
+        <p class="aksi-baris aksi-villa">
+          <a class="tombol kecil" href="#/admin/owner/${esc(o.id)}">Edit Owner</a>
+          <button class="tombol kecil" type="button"
+            onclick="tampilKodeOwner('${esc(o.id)}', this, 'kode-owner-${esc(o.id)}')">Kode Owner</button>
+          <a class="tombol kecil" href="#/admin/villa/baru">+ Tambah Lokasi</a>
+          ${o.jumlahLokasi ? "" : `<button class="tombol kecil bahaya" type="button"
+            onclick="bukaHapusOwner('${esc(o.id)}')">Hapus Owner</button>`}
+        </p>
+        <p class="catatan-kecil kode-owner-hasil" id="kode-owner-${esc(o.id)}"></p>
+        <div id="hapus-owner-${esc(o.id)}"></div>
+      </div>`).join("")}</section>`
+    : `<section class="kartu-cara kosong-villa">
+        <h2>Belum ada owner terdaftar</h2>
+        <p>Buat owner pertama beserta kode aksesnya, sesudah itu buat Data Lokasi
+          CCTV dan pilih owner tersebut.</p>
+        <p class="aksi-baris"><a class="tombol utama" href="#/admin/owner/baru">+ Tambah Owner</a></p>
+      </section>`}`;
+  pesanDataOwner = "";
+  document.title = "Data Owner CCTV — GTG COMPUTER";
+  window.scrollTo(0, 0);
+}
+function formOwner(ownerEdit) {
+  const o = ownerEdit || {};
+  return `
+    <h1 class="judul-halaman">${ownerEdit ? "Edit Data Owner" : "Tambah Owner + Kode Akses"}</h1>
+    <p class="pengantar">${ownerEdit
+      ? `Ubah data owner <strong>${esc(o.nama)}</strong>. Mengganti nama owner memperbarui nama owner pada semua lokasinya dan kode aksesnya tetap berlaku.`
+      : `Buat owner dulu beserta kode aksesnya, sebelum lokasi/kamera ada.
+        Sesudah tersimpan, buat Data Lokasi CCTV dan pilih owner ini.`}</p>
+    <section class="kartu-form">
+      <label>Nama owner pemilik CCTV
+        <input id="oNama" type="text" maxlength="120"
+          placeholder="Contoh: Bapak/Ibu pemilik lokasi" value="${esc(o.nama || "")}"></label>
+      <label>Nomor WhatsApp owner (untuk kirim laporan/kode)
+        <input id="oWa" type="tel" maxlength="30"
+          placeholder="Contoh: 081234567890" value="${esc(o.wa || "")}"></label>
+      <label>Catatan admin / note tentang owner (tidak tampil ke owner)
+        <textarea id="oCatatanAdmin" rows="3" maxlength="2000"
+          placeholder="Contoh: Owner minta laporan dikirim tiap sesudah pengecekan, keputusan perbaikan lewat staf lokasi.">${esc(o.catatanAdmin || "")}</textarea></label>
+      ${ownerEdit ? `<p class="catatan-kecil">Kode akses owner diatur dari tombol
+        <strong>Kode Owner</strong> pada daftar Data Owner.</p>`
+      : `<label>Buat kode owner sendiri sekarang (boleh dikosongkan = kode otomatis)
+        <input id="oKodeBaru" type="text" autocomplete="off" maxlength="40"
+          placeholder="Contoh: LokasiBudi2026">
+        <small>8-40 karakter, ada huruf dan angka, mudah diingat owner.
+        Jangan pakai tanggal lahir/nomor HP. Kode ini membuka semua lokasi
+        owner tersebut, termasuk lokasi yang ditambahkan nanti.</small></label>`}
+      <p class="aksi-baris">
+        <button class="tombol utama besar" type="button"
+          onclick="simpanOwnerAdmin('${ownerEdit ? esc(o.id) : ""}', this)">${ownerEdit ? "Simpan Perubahan Owner" : "Simpan Owner + Kode"}</button>
+        <a class="tombol" href="#/admin/owner">&larr; Daftar Owner</a>
+      </p>
+      <p id="oPesan" class="catatan-kecil"></p>
+    </section>`;
+}
+function halamanAdminOwnerBaru() {
+  if (sesi?.peran !== "admin") { halamanMasukAdmin(); return; }
+  isi.innerHTML = `<p class="aksi-baris"><a class="tombol" href="#/admin/owner">&larr; Daftar Owner</a></p>
+    ${formOwner(null)}`;
+  document.title = "Tambah Owner — GTG COMPUTER";
+  window.scrollTo(0, 0);
+}
+function halamanAdminEditOwner(id) {
+  if (sesi?.peran !== "admin") { halamanMasukAdmin(); return; }
+  const o = dataOwnerServer.find((x) => x.id === id);
+  if (!o) { halamanAdminOwner(); return; }
+  isi.innerHTML = formOwner(o);
+  document.title = `Edit Data Owner ${o.nama} — GTG COMPUTER`;
+  window.scrollTo(0, 0);
+}
+async function simpanOwnerAdmin(ownerId, tombol) {
+  const selesai = mulaiProses("simpan-owner", tombol, "Menyimpan…");
+  if (!selesai) return;
+  const pesan = document.getElementById("oPesan");
+  try {
+    const nama = document.getElementById("oNama").value.trim();
+    if (!nama) { pesan.textContent = "Nama owner wajib diisi."; return; }
+    const hasil = await api("simpan-owner", {
+      ownerId, nama,
+      wa: document.getElementById("oWa").value.trim(),
+      catatanAdmin: document.getElementById("oCatatanAdmin").value.trim(),
+      kodeBaru: document.getElementById("oKodeBaru")?.value.trim() || "",
+    });
+    await muatServer();
+    pesanDataOwner = `${esc(hasil.pesan)}` +
+      (hasil.kodeCustomAktif ? ""
+        : ` Kode otomatis owner: <strong>${esc(hasil.kodeOwner)}</strong>`) +
+      ` <a href="#/admin/villa/baru">Buat Data Lokasi CCTV untuk owner ini &rarr;</a>`;
+    location.hash = "#/admin/owner";
+    halamanAdminOwner();
+  } catch (e) { pesan.textContent = "Gagal menyimpan data owner: " + e.message; }
+  finally { selesai(); }
+}
+function bukaHapusOwner(id) {
+  const o = dataOwnerServer.find((x) => x.id === id);
+  const wadah = document.getElementById("hapus-owner-" + id);
+  if (!o || !wadah) return;
+  wadah.innerHTML = `
+    <div class="peringatan offline"><div class="ikon">!</div><div>
+      <h3>Hapus data owner ${esc(o.nama)}?</h3>
+      <p>Kode akses owner ini ikut terhapus dan tidak berlaku lagi.
+        Owner ini belum punya lokasi, jadi tidak ada laporan yang terhapus.</p>
+      <label>Ketik <strong>DELETE</strong> atau nama owner persis (<strong>${esc(o.nama)}</strong>)
+        <input id="konfirmasi-owner-${esc(o.id)}" type="text" autocomplete="off" placeholder="DELETE"></label>
+      <p class="aksi-baris">
+        <button class="tombol bahaya" type="button" data-grup-proses="hapus-owner-${esc(o.id)}"
+          onclick="hapusOwnerAdmin('${esc(o.id)}', this)">Ya, Hapus Owner</button>
+        <button class="tombol" type="button" data-grup-proses="hapus-owner-${esc(o.id)}"
+          onclick="document.getElementById('hapus-owner-${esc(o.id)}').innerHTML=''">Batal</button>
+      </p>
+      <p class="catatan-kecil" id="pesanHapusOwner-${esc(o.id)}"></p>
+    </div></div>`;
+  document.getElementById("konfirmasi-owner-" + id)?.focus();
+}
+async function hapusOwnerAdmin(id, tombol) {
+  const selesai = mulaiProses("hapus-owner-" + id, tombol, "Menghapus…");
+  if (!selesai) return;
+  const pesan = document.getElementById("pesanHapusOwner-" + id);
+  try {
+    const konfirmasi =
+      document.getElementById("konfirmasi-owner-" + id)?.value.trim() || "";
+    const hasil = await api("hapus-owner", { ownerId: id, konfirmasi });
+    await muatServer();
+    pesanDataOwner = esc(hasil.pesan);
+    halamanAdminOwner();
+  } catch (e) { if (pesan) pesan.textContent = "Gagal menghapus owner: " + e.message; }
   finally { selesai(); }
 }
 // idEdit kosong = tambah lokasi baru; terisi = edit/update lokasi itu.
@@ -2372,13 +2595,27 @@ async function simpanVilla(idEdit, tombol) {
     pesan.textContent = "Nama/lokasi kamera tidak boleh sama. Ganti yang dobel, misalnya Cam 1 dan Cam 2, atau beri nama lokasinya.";
     return;
   }
+  const ownerKey = document.getElementById("vOwner").value;
+  if (!ownerKey) {
+    pesan.innerHTML = "Pilih owner dari Data Owner dulu. " +
+      '<a href="#/admin/owner/baru">Buat owner + kode dulu &rarr;</a>';
+    return;
+  }
   const isiForm = {
     nama,
     area: document.getElementById("vArea").value.trim() || "Bali",
-    owner: document.getElementById("vOwner").value.trim(),
+    ownerKey,
+    owner: dataOwnerServer.find((o) => o.ownerKey === ownerKey)?.nama || "",
     kategoriKamera: kategori,
     jumlahKamera,
     daftarKamera,
+    detailAlat: {
+      perangkat: document.getElementById("vPerangkat").value.trim(),
+      penyimpanan: document.getElementById("vPenyimpanan").value.trim(),
+      aplikasiAkun: document.getElementById("vAplikasiAkun").value.trim(),
+      catatanOwner: document.getElementById("vCatatanOwner").value.trim(),
+      catatanAdmin: document.getElementById("vCatatanAdmin").value.trim(),
+    },
   };
   try {
     const hasil = idEdit
@@ -2392,8 +2629,8 @@ async function simpanVilla(idEdit, tombol) {
       if (el) el.innerHTML =
         `Perubahan data lokasi <strong>${esc(nama)}</strong> tersimpan. ` +
         (hasil.kodeCustomAktif
-          ? `Owner ini memakai kode buatan sendiri (satu kode untuk semua lokasinya); ganti dari Data Lokasi CCTV &rarr; Kode Owner bila perlu. `
-          : `Kode owner: <strong>${esc(hasil.kodeOwner)}</strong> (satu kode untuk semua lokasi dengan nama owner yang sama; bisa diganti kode buatan sendiri dari Data Lokasi CCTV &rarr; Kode Owner). `) +
+          ? `Owner ini memakai kode buatan sendiri (satu kode untuk semua lokasinya); ganti dari Data Owner &rarr; Kode Owner bila perlu. `
+          : `Kode owner: <strong>${esc(hasil.kodeOwner)}</strong> (satu kode untuk semua lokasi owner ini; bisa diganti kode buatan sendiri dari Data Owner &rarr; Kode Owner). `) +
         `Riwayat hasil pengecekan tidak hilang.` +
         (hasil.peringatan ? `<br><strong>${esc(hasil.peringatan)}</strong>` : "") +
         `<br><a href="#/admin">Lanjut isi hasil pengecekan &rarr;</a>`;
@@ -2403,8 +2640,8 @@ async function simpanVilla(idEdit, tombol) {
         (hasil.kodeCustomAktif
           ? `Owner ini sudah memakai kode buatan sendiri yang membuka semua lokasinya. `
           : `Kode owner: <strong>${esc(hasil.kodeOwner)}</strong> — satu kode membuka semua lokasi ` +
-            `dengan nama owner yang sama. Kirim ke owner lewat WhatsApp, atau buat kode sendiri ` +
-            `yang mudah diingat dari tombol Kode Owner. Jangan bagikan ke orang lain. `) +
+            `owner ini. Kirim ke owner lewat WhatsApp, atau buat kode sendiri ` +
+            `yang mudah diingat dari Data Owner &rarr; Kode Owner. Jangan bagikan ke orang lain. `) +
         (hasil.peringatan ? `<br><strong>${esc(hasil.peringatan)}</strong>` : "") +
         `<br><a href="#/admin">Lanjut isi hasil pengecekan pertama &rarr;</a>`;
       location.hash = "#/admin/villa";
@@ -2562,7 +2799,8 @@ function halamanAdminBackup() {
   isi.innerHTML = `
   <section class="kartu-form">
     <h1>Backup &amp; Restore Data Laporan CCTV</h1>
-    <p class="pengantar">Backup menyimpan <strong>semua</strong> data lokasi CCTV,
+    <p class="pengantar">Backup menyimpan <strong>semua</strong> data owner, data lokasi CCTV
+      (termasuk detail alat dan catatan admin/owner),
       laporan pengecekan, foto bukti, kode owner buatan sendiri, dan nama jenis
       sistem CCTV hasil ubahan admin dalam satu
       file. File backup juga tersimpan di server privat, jadi bisa direstore
@@ -2573,7 +2811,8 @@ function halamanAdminBackup() {
         jangan kirim ke owner atau orang lain.</p></div></div>
     ${backupAdmin.pesan ? `<p class="pesan-backup ${backupAdmin.gagal ? "gagal" : "sukses"}" role="status">${esc(backupAdmin.pesan)}</p>` : ""}
     <h2>Keadaan Data Sekarang</h2>
-    ${j ? `<p class="pengantar"><strong>${j.villa}</strong> lokasi CCTV ·
+    ${j ? `<p class="pengantar"><strong>${j.owner || 0}</strong> owner ·
+      <strong>${j.villa}</strong> lokasi CCTV ·
       <strong>${j.kamera}</strong> kamera · <strong>${j.cek}</strong> laporan ·
       <strong>${j.foto}</strong> foto bukti</p>`
       : `<p class="pengantar">${backupAdmin.memuat ? "Memuat keadaan data dari server…" : "Keadaan data belum terbaca dari server."}</p>`}
@@ -2597,7 +2836,7 @@ function halamanAdminBackup() {
   <section class="kartu-form" style="margin-top:18px">
     <h2>Restore Data dari Backup</h2>
     <p class="pengantar">Restore <strong>mengganti seluruh data sekarang</strong>
-      dengan isi backup (lokasi, laporan, foto, kode owner, dan nama jenis
+      dengan isi backup (owner, lokasi + detail alat/catatan, laporan, foto, kode owner, dan nama jenis
       sistem CCTV kembali seperti
       saat backup dibuat). Sebelum restore, server otomatis membuat backup
       keadaan sekarang, jadi masih bisa kembali bila salah pilih.</p>
@@ -2623,8 +2862,9 @@ function halamanAdminBackup() {
 
   <section class="kartu-form zona-bahaya">
     <h2>Bersihkan Semua Data (Buat Ulang dari Awal)</h2>
-    <p class="pengantar">Menghapus <strong>semua</strong> data lokasi CCTV,
-      laporan, foto bukti, dan kode owner. Sesudahnya data dibuat ulang dari
+    <p class="pengantar">Menghapus <strong>semua</strong> data owner, data lokasi CCTV
+      (termasuk detail alat dan catatan), laporan, foto bukti, dan kode owner.
+      Sesudahnya data dibuat ulang dari
       awal. Kode admin tetap sama.</p>
     <div class="peringatan offline"><span class="ikon">!</span><div>
       <h3>Backup pengaman dibuat otomatis dulu</h3>
@@ -2764,8 +3004,9 @@ function halamanCara() {
       <li><strong>Ringkasan</strong> menampilkan jadwal terdekat, lokasi sudah/belum dicek,
         lokasi bermasalah, dan keputusan owner yang masuk.</li>
       <li><strong>Input Pengecekan</strong> untuk mencatat hasil pengecekan tiap tanggal 16 dan 30/1.</li>
-      <li><strong>Data Lokasi CCTV</strong> menampilkan daftar lokasi terlebih dahulu (tampilan kartu/daftar/tabel bisa diganti); tombol + Tambah Lokasi untuk mendaftarkan lokasi baru, edit/hapus lokasi dan kode akses owner dari daftar itu,
-        dan tombol kecil Pratinjau Owner.</li>
+      <li><strong>Data Owner</strong> dibuat dulu: tambah owner, nomor WhatsApp, catatan admin,
+        dan kode aksesnya (otomatis atau buatan sendiri), sebelum lokasi/kamera ada.</li>
+      <li><strong>Data Lokasi CCTV</strong> menampilkan daftar lokasi terlebih dahulu (tampilan kartu/daftar/tabel bisa diganti); tombol + Tambah Lokasi untuk mendaftarkan lokasi baru dengan memilih owner dari Data Owner, jenis sistem, detail alat (perangkat, penyimpanan, aplikasi/akun), catatan untuk owner, dan catatan admin terpisah. Edit/hapus lokasi dan tombol kecil Pratinjau Owner dari daftar itu.</li>
       <li><strong>Laporan Pengecekan</strong> berisi tab Semua Laporan, Laporan per Tanggal (satu lembar
         ringkas A4 seluruh lokasi CCTV pada tanggal tersebut), Semua Lokasi CCTV, dan Kamera Bermasalah.</li>
       <li><strong>Atur Jenis Sistem CCTV</strong> (dari Data Lokasi CCTV) untuk
@@ -2879,6 +3120,9 @@ function arahkan() {
   else if (b[0] === "admin") {
     if (peran !== "admin") halamanMasukAdmin();
     else if (b[1] === "backup") halamanAdminBackup();
+    else if (b[1] === "owner" && b[2] === "baru") halamanAdminOwnerBaru();
+    else if (b[1] === "owner" && b[2]) halamanAdminEditOwner(b[2]);
+    else if (b[1] === "owner") halamanAdminOwner();
     else if (b[1] === "kategori-cctv") halamanAdminKategoriSistem();
     else if (b[1] === "villa" && b[2] === "baru") halamanAdminVillaBaru();
     else if (b[1] === "villa" && b[2]) halamanAdminEditVilla(b[2]);

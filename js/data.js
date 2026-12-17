@@ -103,6 +103,10 @@ function sistem(status, nilai, keterangan) { return { status, nilai, keterangan 
 const VILLA_CONTOH = [
   {
     id: "villa-contoh-a", nama: "Lokasi Contoh A", area: "Canggu, Bali (contoh)", owner: "Owner contoh", kategoriKamera: "analog", jumlahKamera: 8,
+    detailAlat: { perangkat: "DVR Dahua 8 Channel (contoh)", penyimpanan: "HDD 1 TB (contoh)",
+      aplikasiAkun: "Aplikasi DMSS, akun atas nama owner (contoh)",
+      catatanOwner: "Rekaman tersimpan sekitar 14 hari (contoh).",
+      catatanAdmin: "Catatan admin contoh, tidak tampil ke owner." },
     laporan: [
       {
         tanggalISO: "2026-12-16", tanggal: "16 Des 2026", jam: "10.00–11.00 WITA",

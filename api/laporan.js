@@ -213,6 +213,136 @@ async function infoKodeOwner(villa) {
 }
 
 
+/* ---------- Data Owner + detail alat lokasi ----------
+   Menu admin Data Owner: owner dibuat DULU (nama, WhatsApp, catatan
+   admin, kode owner), baru lokasi memilih owner dari daftar, jadi
+   kode tidak tergantung kamera/lokasi dan tidak ada salah tulis nama
+   owner. Tersimpan di app_settings kunci "laporan_data_owner"
+   (tanpa SQL baru): [{id, nama, wa, catatanAdmin, dibuat, diubah}].
+   Owner lama yang belum ada di daftar diturunkan dari nama owner pada
+   lokasi yang sudah ada (data lama tetap jalan, laporan/foto utuh).
+   Detail alat tiap lokasi (perangkat mis. DVR Dahua 4 Channel /
+   Ezviz H3C, penyimpanan HDD/MicroSD/Cloud, aplikasi+akun, catatan
+   untuk owner, catatan admin) tersimpan di app_settings kunci
+   "laporan_detail_lokasi" per villa_id. Catatan admin + aplikasi/akun
+   HANYA dikirim ke admin; owner hanya menerima perangkat,
+   penyimpanan, dan catatan owner lokasinya sendiri. Password/IP
+   perangkat tidak disimpan di sini. */
+const KUNCI_DATA_OWNER = "laporan_data_owner";
+const KUNCI_DETAIL_LOKASI = "laporan_detail_lokasi";
+async function bacaSettingJSON(kunci) {
+  try {
+    const baris = await rest(`app_settings?select=value&key=eq.${kunci}`);
+    if (!baris.length) return { nilai: null, terbaca: true };
+    const nilai = typeof baris[0].value === "string"
+      ? JSON.parse(baris[0].value || "null") : baris[0].value;
+    return { nilai, terbaca: true };
+  } catch { return { nilai: null, terbaca: false }; }
+}
+async function simpanSettingJSON(kunci, nilai) {
+  await rest("app_settings?on_conflict=key", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates" },
+    body: JSON.stringify({ key: kunci, value: JSON.stringify(nilai) }),
+  });
+}
+function teksBersih(nilai, maks) {
+  return String(nilai || "").trim().slice(0, maks);
+}
+// Memeriksa daftar owner (kiriman admin/backup). {daftar} sah atau {pesan}.
+function normalisasiDataOwner(daftar) {
+  if (daftar === null || daftar === undefined) return { daftar: [] };
+  if (!Array.isArray(daftar) || daftar.length > 500)
+    return { pesan: "Data owner tidak sah." };
+  const hasil = [], kunciTerpakai = new Set(), idTerpakai = new Set();
+  for (const o of daftar) {
+    const nama = teksBersih(o?.nama, 120).replace(/\s+/g, " ");
+    const kunci = kunciOwner(nama);
+    if (!nama || !kunci) return { pesan: "Nama owner wajib diisi." };
+    if (kunciTerpakai.has(kunci))
+      return { pesan: `Owner "${nama}" sudah ada di Data Owner. Satu owner cukup dibuat sekali.` };
+    const id = teksBersih(o?.id, 80) || crypto.randomUUID();
+    if (idTerpakai.has(id)) return { pesan: "Data owner rusak: id dobel." };
+    kunciTerpakai.add(kunci); idTerpakai.add(id);
+    hasil.push({ id, nama, wa: teksBersih(o?.wa, 30),
+      catatanAdmin: teksBersih(o?.catatanAdmin, 2000),
+      dibuat: teksBersih(o?.dibuat, 40), diubah: teksBersih(o?.diubah, 40) });
+  }
+  return { daftar: hasil };
+}
+async function bacaDataOwner() {
+  const { nilai, terbaca } = await bacaSettingJSON(KUNCI_DATA_OWNER);
+  if (!terbaca) return { daftar: [], terbaca: false };
+  const hasil = normalisasiDataOwner(nilai);
+  return hasil.daftar
+    ? { daftar: hasil.daftar, terbaca: true }
+    : { daftar: [], terbaca: false };
+}
+// Daftar owner lengkap untuk admin: yang terdaftar + owner lama yang
+// diturunkan dari lokasi yang sudah ada (belum terdaftar).
+function gabungDataOwner(terdaftar, villas, petaCustom) {
+  const hasil = terdaftar.map((o) => ({ ...o, terdaftar: true }));
+  const ada = new Set(hasil.map((o) => kunciOwner(o.nama)));
+  for (const v of villas) {
+    const nama = String(v.owner_nama || "").trim();
+    const kunci = kunciOwner(nama);
+    if (!kunci || ada.has(kunci)) continue;
+    ada.add(kunci);
+    hasil.push({ id: "turunan-" + sha256(kunci).toString("hex").slice(0, 16),
+      nama, wa: "", catatanAdmin: "", dibuat: "", diubah: "",
+      terdaftar: false });
+  }
+  return hasil.map((o) => {
+    const kunci = kunciOwner(o.nama);
+    const lokasi = villas.filter((v) => kunciOwner(v.owner_nama) === kunci);
+    return { ...o, ownerKey: kunci, jumlahLokasi: lokasi.length,
+      daftarLokasi: lokasi.map((v) => v.nama),
+      kodeCustomAktif: !!(petaCustom && petaCustom[kunci]) };
+  }).sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+}
+const KOLOM_DETAIL_ALAT = [
+  ["perangkat", 160], ["penyimpanan", 160], ["aplikasiAkun", 200],
+  ["catatanOwner", 2000], ["catatanAdmin", 2000],
+];
+function normalisasiDetailAlat(detail) {
+  const hasil = {};
+  for (const [kolom, maks] of KOLOM_DETAIL_ALAT)
+    hasil[kolom] = teksBersih(detail?.[kolom], maks);
+  return hasil;
+}
+function normalisasiDetailLokasi(peta) {
+  if (peta === null || peta === undefined) return { peta: {} };
+  if (typeof peta !== "object" || Array.isArray(peta))
+    return { pesan: "Detail alat lokasi tidak sah." };
+  const hasil = {};
+  for (const [villaId, detail] of Object.entries(peta)) {
+    if (!villaId || villaId.length > 80)
+      return { pesan: "Detail alat lokasi tidak sah." };
+    hasil[villaId] = normalisasiDetailAlat(detail);
+  }
+  return { peta: hasil };
+}
+async function bacaDetailLokasi() {
+  const { nilai, terbaca } = await bacaSettingJSON(KUNCI_DETAIL_LOKASI);
+  if (!terbaca) return { peta: {}, terbaca: false };
+  const hasil = normalisasiDetailLokasi(nilai);
+  return hasil.peta
+    ? { peta: hasil.peta, terbaca: true }
+    : { peta: {}, terbaca: false };
+}
+// Detail yang boleh dilihat owner (tanpa aplikasi/akun + catatan admin).
+function detailAlatUntukOwner(detail) {
+  const d = normalisasiDetailAlat(detail);
+  return { perangkat: d.perangkat, penyimpanan: d.penyimpanan,
+    catatanOwner: d.catatanOwner };
+}
+async function simpanDetailLokasi(villaId, detail) {
+  const { peta, terbaca } = await bacaDetailLokasi();
+  if (!terbaca) throw new Error("penyimpanan detail alat tidak terbaca");
+  peta[villaId] = normalisasiDetailAlat(detail);
+  await simpanSettingJSON(KUNCI_DETAIL_LOKASI, peta);
+}
+
 /* ---------- Jenis sistem CCTV yang bisa di-rename admin ----------
    Tiga jenis bawaan (analog/ip-poe/smart-wifi) nilai internalnya
    tetap, tetapi nama + keterangan kabel, media/alat perekam, dan
@@ -447,6 +577,9 @@ async function hitungDataLaporan() {
   for (const [kunci, tabel] of TABEL_BACKUP) {
     jumlah[kunci] = (await rest(`${tabel}?select=id&limit=100000`)).length;
   }
+  const villas = await rest("laporan_villa?select=owner_nama&limit=100000");
+  const ownerInfo = await bacaDataOwner();
+  jumlah.owner = gabungDataOwner(ownerInfo.daftar, villas, {}).length;
   return jumlah;
 }
 function namaFileBackup(alasan) {
@@ -478,15 +611,20 @@ async function buatBackup(alasan) {
   }
   const kodeOwnerCustom = await bacaKodeCustom(); // null = tak terbaca
   const kategoriInfo = await bacaKategoriSistem();
+  const ownerInfo = await bacaDataOwner();
+  const detailInfo = await bacaDetailLokasi();
   // Backup pengaman sebelum restore/hapus semua wajib UTUH: bila ada
   // file foto tidak terbaca atau kode owner tidak terbaca, batalkan
   // supaya tidak ada data yang terhapus tanpa jalan kembali.
   if (alasan !== "manual" &&
-      (fotoHilang.length || kodeOwnerCustom === null || !kategoriInfo.terbaca)) {
+      (fotoHilang.length || kodeOwnerCustom === null || !kategoriInfo.terbaca ||
+       !ownerInfo.terbaca || !detailInfo.terbaca)) {
     const sebab = [
       fotoHilang.length ? fotoHilang.length + " file foto tidak terbaca" : "",
       kodeOwnerCustom === null ? "kode owner tidak terbaca" : "",
       !kategoriInfo.terbaca ? "nama jenis sistem CCTV tidak terbaca" : "",
+      !ownerInfo.terbaca ? "data owner tidak terbaca" : "",
+      !detailInfo.terbaca ? "detail alat lokasi tidak terbaca" : "",
     ].filter(Boolean).join(" dan ");
     throw new Error("Backup pengaman tidak utuh (" + sebab +
       "). Proses dibatalkan, tidak ada data yang dihapus. " +
@@ -499,6 +637,8 @@ async function buatBackup(alasan) {
       TABEL_BACKUP.map(([kunci]) => [kunci, data[kunci].length])),
     fotoHilang,
     data, kodeOwnerCustom,
+    dataOwner: ownerInfo.daftar, dataOwnerTerbaca: ownerInfo.terbaca,
+    detailLokasi: detailInfo.peta, detailLokasiTerbaca: detailInfo.terbaca,
     kategoriSistem: kategoriInfo.kategori,
     kategoriSistemTerbaca: kategoriInfo.terbaca,
   };
@@ -510,6 +650,8 @@ async function buatBackup(alasan) {
   return { namaFile, jumlah: isiBackup.jumlah, fotoHilang,
     ukuran: Buffer.byteLength(teks),
     kodeOwnerTerbaca: kodeOwnerCustom !== null,
+    dataOwnerTerbaca: ownerInfo.terbaca,
+    detailLokasiTerbaca: detailInfo.terbaca,
     kategoriSistemTerbaca: kategoriInfo.terbaca };
 }
 async function daftarBackupServer() {
@@ -614,6 +756,22 @@ function periksaIsiBackup(isiBackup) {
       return "Backup tidak lengkap: nama jenis sistem CCTV saat backup " +
         "dibuat tidak terbaca. Buat backup baru lalu restore dari backup itu.";
   }
+  if (isiBackup.dataOwner !== undefined) {
+    const owner = normalisasiDataOwner(isiBackup.dataOwner);
+    if (!owner.daftar) return "Backup rusak: " + owner.pesan;
+    if (isiBackup.dataOwnerTerbaca === false)
+      return "Backup tidak lengkap: data owner saat backup dibuat tidak " +
+        "terbaca. Buat backup baru lalu restore dari backup itu.";
+  }
+  if (isiBackup.detailLokasi !== undefined) {
+    const detail = normalisasiDetailLokasi(isiBackup.detailLokasi);
+    if (!detail.peta) return "Backup rusak: " + detail.pesan;
+    if (Object.keys(detail.peta).some((id) => !villaIds.has(id)))
+      return "Backup rusak: detail alat menunjuk lokasi yang tidak ada di backup.";
+    if (isiBackup.detailLokasiTerbaca === false)
+      return "Backup tidak lengkap: detail alat lokasi saat backup dibuat " +
+        "tidak terbaca. Buat backup baru lalu restore dari backup itu.";
+  }
   if (isiBackup.kodeOwnerCustom !== null &&
       isiBackup.kodeOwnerCustom !== undefined &&
       typeof isiBackup.kodeOwnerCustom !== "object") {
@@ -643,8 +801,11 @@ async function bersihkanSemuaData() {
     await rest(`${tabel}?id=not.is.null`, { method: "DELETE" });
   }
   let kodeOwnerDibersihkan = true;
-  try { await simpanKodeCustom({}); }
-  catch { kodeOwnerDibersihkan = false; }
+  try {
+    await simpanKodeCustom({});
+    await simpanSettingJSON(KUNCI_DATA_OWNER, []);
+    await simpanSettingJSON(KUNCI_DETAIL_LOKASI, {});
+  } catch { kodeOwnerDibersihkan = false; }
   const sisa = await hitungDataLaporan();
   const totalSisa = Object.values(sisa).reduce((a, b) => a + b, 0);
   if (totalSisa > 0) {
@@ -698,6 +859,14 @@ async function terapkanRestore(isiBackup) {
   // saat itu yang berlaku nama bawaan, jadi restore mengembalikan
   // nama bawaan. Backup pengaman sebelum restore tetap menyimpan
   // nama ubahan admin bila perlu kembali.
+  // Backup lama tanpa bagian ini: owner diturunkan lagi dari nama
+  // owner pada lokasi hasil restore, detail alat kosong.
+  const ownerRestore = isiBackup.dataOwner !== undefined
+    ? normalisasiDataOwner(isiBackup.dataOwner).daftar : [];
+  await simpanSettingJSON(KUNCI_DATA_OWNER, ownerRestore);
+  const detailRestore = isiBackup.detailLokasi !== undefined
+    ? normalisasiDetailLokasi(isiBackup.detailLokasi).peta : {};
+  await simpanSettingJSON(KUNCI_DETAIL_LOKASI, detailRestore);
   const kategoriRestore = isiBackup.kategoriSistem !== undefined
     ? normalisasiKategoriSistem(isiBackup.kategoriSistem).kategori
     : kategoriSistemBawaan();
@@ -740,6 +909,7 @@ async function ambilData(sesi) {
       rest(`laporan_foto?select=*&cek_id=in.(${cekIds})&order=urutan.asc`),
     ]);
   }
+  const detailInfo = await bacaDetailLokasi();
   const fotoDenganUrl = await Promise.all(foto.map(async (f) => ({
     cek_id: f.cek_id, keterangan: f.keterangan,
     url: await urlFotoBertanda(f.storage_path),
@@ -751,6 +921,9 @@ async function ambilData(sesi) {
     jumlahKamera: v.jumlah_kamera ||
       kamera.filter((k) => k.villa_id === v.id).length,
     daftarKamera: kamera.filter((k) => k.villa_id === v.id).map((k) => k.lokasi),
+    detailAlat: sesi.peran === "admin"
+      ? normalisasiDetailAlat(detailInfo.peta[v.id])
+      : detailAlatUntukOwner(detailInfo.peta[v.id]),
     laporan: cek.filter((c) => c.villa_id === v.id).map((c) => {
       const items = item.filter((i) => i.cek_id === c.id);
       const sistem = (jenis, nilaiBawaan) => {
@@ -866,7 +1039,16 @@ module.exports = async (req, res) => {
       const [villa, kategoriInfo] = await Promise.all([
         ambilData(sesi), bacaKategoriSistem(),
       ]);
-      return kirim(res, 200, { ok: true, villa,
+      let dataOwner = [];
+      if (sesi.peran === "admin") {
+        const [ownerInfo, petaCustom, semuaVilla] = await Promise.all([
+          bacaDataOwner(), bacaKodeCustom(),
+          rest("laporan_villa?select=id,nama,owner_nama&aktif=eq.true"),
+        ]);
+        dataOwner = gabungDataOwner(ownerInfo.daftar, semuaVilla,
+          petaCustom || {});
+      }
+      return kirim(res, 200, { ok: true, villa, dataOwner,
         kategoriSistem: kategoriInfo.kategori });
     }
 
@@ -908,32 +1090,44 @@ module.exports = async (req, res) => {
       const villas = await rest(
         "laporan_villa?select=id,nama,owner_nama&aktif=eq.true");
       const petaCustom = (await bacaKodeCustom()) || {};
+      const ownerInfo = await bacaDataOwner();
+      const daftarOwner = gabungDataOwner(ownerInfo.daftar, villas, petaCustom);
       const hashMasuk = hashKodeCustom(kode);
       const ownerKeyCustom = Object.keys(petaCustom)
         .find((k) => samaAman(hashMasuk, petaCustom[k].hash));
+      // Owner bisa dibuat + diberi kode DULU sebelum punya lokasi:
+      // kode custom maupun otomatisnya tetap bisa masuk (lokasi yang
+      // nanti dipilihkan owner itu otomatis ikut terbuka).
+      let ownerCocok = ownerKeyCustom
+        ? daftarOwner.find((o) => o.ownerKey === ownerKeyCustom) : null;
       let villa = ownerKeyCustom
         ? villas.find((v) => kunciOwner(v.owner_nama) === ownerKeyCustom)
         : null;
-      if (!villa && !ownerKeyCustom) {
-        // Kode otomatis: cocokkan kelompok owner tiap lokasi aktif.
-        // Kode lama per lokasi juga diterima dan membuka semua lokasi
-        // milik owner yang sama, kecuali owner itu sudah memakai
-        // kode buatan sendiri.
+      if (!ownerCocok && !villa && !ownerKeyCustom) {
+        // Kode otomatis: cocokkan owner terdaftar + kelompok owner
+        // tiap lokasi aktif. Kode lama per lokasi juga diterima dan
+        // membuka semua lokasi milik owner yang sama, kecuali owner
+        // itu sudah memakai kode buatan sendiri.
         const kodeBersih = kode.toUpperCase();
+        ownerCocok = daftarOwner.find((o) =>
+          !petaCustom[o.ownerKey] &&
+          samaAman(kodeBersih, buatKodeOwner("owner-group:" + o.ownerKey)));
         villa = villas.find((v) =>
           !petaCustom[kunciOwner(v.owner_nama)] &&
           (samaAman(kodeBersih, kodeOwnerUntuk(v)) ||
            samaAman(kodeBersih, kodeOwnerLama(v.id))));
       }
-      if (villa) {
-        const ownerKey = kunciOwner(villa.owner_nama);
+      if (ownerCocok || villa) {
+        const ownerKey = ownerCocok?.ownerKey || kunciOwner(villa.owner_nama);
         const milikOwner = villaMilikOwner(villas,
-          { ownerKey, villaId: villa.id });
-        const namaOwner = String(villa.owner_nama || "").trim() || villa.nama;
+          { ownerKey, villaId: villa?.id || "" });
+        const namaOwner = ownerCocok?.nama ||
+          String(villa.owner_nama || "").trim() || villa.nama;
         return kirim(res, 200, { ok: true, peran: "owner",
             owner: namaOwner, jumlahVilla: milikOwner.length },
           { "Set-Cookie": buatCookieSesi(
-            { peran: "owner", nama: namaOwner, ownerKey, villaId: villa.id }) });
+            { peran: "owner", nama: namaOwner, ownerKey,
+              villaId: villa?.id || milikOwner[0]?.id || "" }) });
       }
       catatGagalLogin(ip);
       return kirim(res, 401, { ok: false, pesan: "Kode akses tidak dikenal. Periksa lagi kode dari GTG COMPUTER." });
@@ -955,6 +1149,146 @@ module.exports = async (req, res) => {
       return true;
     };
 
+    /* --- Admin: Data Owner (owner + kode dibuat dulu) ---
+       Owner dibuat sebelum lokasi/kamera ada; lokasi memilih owner
+       dari daftar ini. Edit nama owner memperbarui nama owner pada
+       semua lokasinya dan memindahkan kode custom-nya. Hapus owner
+       hanya bila sudah tidak punya lokasi. */
+    if (aksi === "simpan-owner" || aksi === "hapus-owner") {
+      if (!wajibAdmin()) return;
+      if (!ambilKunciProses(res, "data-owner")) return tolakSedangProses(res);
+      const ownerInfo = await bacaDataOwner();
+      if (!ownerInfo.terbaca) {
+        return kirim(res, 503, { ok: false,
+          pesan: "Penyimpanan Data Owner belum siap (tabel app_settings Supabase GTG tidak terbaca)." });
+      }
+      const villas = await rest(
+        "laporan_villa?select=id,nama,owner_nama&aktif=eq.true");
+      const petaCustom = await bacaKodeCustom();
+      const gabungan = gabungDataOwner(ownerInfo.daftar, villas, petaCustom || {});
+      if (aksi === "hapus-owner") {
+        const target = gabungan.find((o) =>
+          o.id === String(body.ownerId || "") ||
+          o.ownerKey === String(body.ownerKey || ""));
+        if (!target) return kirim(res, 404, { ok: false, pesan: "Data owner tidak ditemukan." });
+        if (target.jumlahLokasi > 0) {
+          return kirim(res, 409, { ok: false,
+            pesan: `Owner ${target.nama} masih punya ${target.jumlahLokasi} lokasi (${target.daftarLokasi.join(", ")}). Pindahkan lokasi itu ke owner lain dulu lewat Edit Data Lokasi, baru owner bisa dihapus.` });
+        }
+        if (String(body.konfirmasi || "").trim() !== "DELETE" &&
+            String(body.konfirmasi || "").trim() !== target.nama) {
+          return kirim(res, 400, { ok: false,
+            pesan: `Konfirmasi tidak cocok. Ketik DELETE atau nama owner persis: ${target.nama}` });
+        }
+        await simpanSettingJSON(KUNCI_DATA_OWNER,
+          ownerInfo.daftar.filter((o) => kunciOwner(o.nama) !== target.ownerKey));
+        if (petaCustom && petaCustom[target.ownerKey]) {
+          delete petaCustom[target.ownerKey];
+          await simpanKodeCustom(petaCustom).catch(() => {});
+        }
+        return kirim(res, 200, { ok: true, nama: target.nama,
+          pesan: `Data owner ${target.nama} dan kode aksesnya sudah dihapus.` });
+      }
+      const nama = teksBersih(body.nama, 120).replace(/\s+/g, " ");
+      const kunciBaru = kunciOwner(nama);
+      if (!nama || !kunciBaru)
+        return kirim(res, 400, { ok: false, pesan: "Nama owner wajib diisi." });
+      const wa = teksBersih(body.wa, 30);
+      if (wa && !/^[+0-9][0-9 .()-]*$/.test(wa))
+        return kirim(res, 400, { ok: false, pesan: "Nomor WhatsApp owner tidak sah. Isi angka saja, misalnya 081234567890." });
+      const ownerId = String(body.ownerId || "");
+      const lama = ownerId
+        ? gabungan.find((o) => o.id === ownerId) : null;
+      if (ownerId && !lama)
+        return kirim(res, 404, { ok: false, pesan: "Data owner tidak ditemukan." });
+      const bentrok = gabungan.find((o) =>
+        o.ownerKey === kunciBaru && o.id !== ownerId);
+      if (bentrok) {
+        return kirim(res, 409, { ok: false,
+          pesan: `Owner "${bentrok.nama}" sudah ada di Data Owner. Pilih owner itu dari daftar, jangan buat dobel.` });
+      }
+      // Kode buatan sendiri boleh sekalian dibuat saat owner dibuat.
+      const kodeBaru = String(body.kodeBaru || "").trim();
+      if (kodeBaru) {
+        const tidakSah = pesanKodeCustomTidakSah(kodeBaru);
+        if (tidakSah) return kirim(res, 400, { ok: false, pesan: tidakSah });
+        if (!petaCustom) {
+          return kirim(res, 503, { ok: false,
+            pesan: "Penyimpanan kode owner belum siap. Owner belum disimpan." });
+        }
+        if (KODE_ADMIN && samaAman(normalisasiKodeCustom(kodeBaru),
+            normalisasiKodeCustom(KODE_ADMIN))) {
+          return kirim(res, 400, { ok: false,
+            pesan: "Kode owner tidak boleh sama dengan kode admin GTG. Buat kode lain." });
+        }
+        const hashBaru = hashKodeCustom(kodeBaru);
+        const kunciLamaKode = lama?.ownerKey || kunciBaru;
+        if (Object.entries(petaCustom).some(([k, isi]) =>
+            k !== kunciLamaKode && k !== kunciBaru &&
+            samaAman(hashBaru, isi.hash))) {
+          return kirim(res, 409, { ok: false,
+            pesan: "Kode itu sudah dipakai owner lain. Satu kode hanya untuk satu owner, buat kode yang berbeda." });
+        }
+        const kodeBersih = normalisasiKodeCustom(kodeBaru);
+        if (gabungan.some((o) => samaAman(kodeBersih,
+              buatKodeOwner("owner-group:" + o.ownerKey))) ||
+            villas.some((v) => samaAman(kodeBersih, kodeOwnerLama(v.id)))) {
+          return kirim(res, 409, { ok: false,
+            pesan: "Kode itu sama dengan kode otomatis yang sudah ada. Buat kode buatan sendiri yang berbeda." });
+        }
+      }
+      const kini = new Date().toISOString();
+      const catatanAdmin = teksBersih(body.catatanAdmin, 2000);
+      let daftarBaru;
+      if (lama?.terdaftar) {
+        daftarBaru = ownerInfo.daftar.map((o) => o.id === lama.id
+          ? { ...o, nama, wa, catatanAdmin, diubah: kini } : o);
+      } else {
+        // Owner baru, atau owner lama turunan yang kini didaftarkan.
+        daftarBaru = [...ownerInfo.daftar.filter((o) =>
+          kunciOwner(o.nama) !== lama?.ownerKey),
+          { id: lama && !lama.id.startsWith("turunan-") ? lama.id
+              : crypto.randomUUID(),
+            nama, wa, catatanAdmin,
+            dibuat: lama?.dibuat || kini, diubah: kini }];
+      }
+      await simpanSettingJSON(KUNCI_DATA_OWNER, daftarBaru);
+      // Nama owner berubah: semua lokasinya ikut nama baru dan kode
+      // custom pindah, jadi owner tidak kehilangan aksesnya.
+      if (lama && lama.ownerKey !== kunciBaru) {
+        for (const v of villas.filter((x) =>
+            kunciOwner(x.owner_nama) === lama.ownerKey)) {
+          await rest(`laporan_villa?id=eq.${encodeURIComponent(v.id)}`, {
+            method: "PATCH", body: JSON.stringify({ owner_nama: nama }) });
+        }
+        if (petaCustom && petaCustom[lama.ownerKey] && !kodeBaru) {
+          petaCustom[kunciBaru] = { ...petaCustom[lama.ownerKey], nama };
+          delete petaCustom[lama.ownerKey];
+          await simpanKodeCustom(petaCustom).catch(() => {});
+        }
+      }
+      if (kodeBaru) {
+        if (lama && lama.ownerKey !== kunciBaru)
+          delete petaCustom[lama.ownerKey];
+        petaCustom[kunciBaru] = { hash: hashKodeCustom(kodeBaru),
+          nama, diubah: kini };
+        await simpanKodeCustom(petaCustom);
+      }
+      const tersimpan = daftarBaru.find((o) => kunciOwner(o.nama) === kunciBaru);
+      const customAktif = !!(petaCustom && petaCustom[kunciBaru]);
+      return kirim(res, 200, { ok: true, ownerId: tersimpan.id,
+        owner: nama, ownerKey: kunciBaru, kodeCustomAktif: customAktif,
+        kodeOwner: customAktif ? ""
+          : buatKodeOwner("owner-group:" + kunciBaru),
+        jumlahLokasi: lama?.jumlahLokasi || 0,
+        pesan: lama
+          ? `Data owner ${nama} tersimpan. Semua lokasinya memakai owner ini dan satu kode akses yang sama.`
+          : `Owner ${nama} dibuat. ${customAktif
+              ? "Kode buatan sendiri aktif; kirim kode itu ke owner lewat WhatsApp."
+              : "Kode otomatisnya tampil di daftar Data Owner; kirim ke owner lewat WhatsApp."} ` +
+            "Sekarang buat Data Lokasi CCTV dan pilih owner ini; kamera mengikuti lokasinya." });
+    }
+
     /* --- Admin: data lokasi baru (dibuat sekali) --- */
     if (aksi === "simpan-villa") {
       if (!wajibAdmin()) return;
@@ -974,14 +1308,30 @@ module.exports = async (req, res) => {
         return kirim(res, 400, { ok: false,
           pesan: "Nama/lokasi kamera tidak boleh sama." });
       }
+      // Owner dipilih dari Data Owner (ownerKey); teks owner lama
+      // tetap diterima. Nama yang disimpan nama owner terdaftar.
+      const ownerInfoBaru = await bacaDataOwner();
+      const villasAda = await rest(
+        "laporan_villa?select=id,nama,owner_nama&aktif=eq.true");
+      const ownerDipilih = gabungDataOwner(ownerInfoBaru.daftar, villasAda, {})
+        .find((o) => o.ownerKey === String(body.ownerKey || "") ||
+          o.id === String(body.ownerId || ""));
+      const namaOwnerBaru = ownerDipilih?.nama ||
+        String(body.owner || "").trim();
+      if (!namaOwnerBaru) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Pilih owner dari Data Owner dulu. Bila belum ada, buat owner + kodenya di menu Data Owner, baru buat lokasi ini." });
+      }
       const barisVilla = {
         nama, area: String(body.area || "Bali").trim(),
-        owner_nama: String(body.owner || "").trim(), aktif: true,
+        owner_nama: namaOwnerBaru, aktif: true,
       };
       // Idempoten: form yang sama dikirim ulang (klik dua kali /
       // respon hilang) mengembalikan lokasi yang sama, bukan dobel.
+      const detailAlatBaru = normalisasiDetailAlat(body.detailAlat);
       const hashIsi = sha256(JSON.stringify([nama, barisVilla.area,
-        barisVilla.owner_nama, kategoriKamera, jumlahKamera, daftarKamera]))
+        barisVilla.owner_nama, kategoriKamera, jumlahKamera, daftarKamera,
+        detailAlatBaru]))
         .toString("hex");
       const kunciIdempoten = String(body.kunciIdempoten || "").slice(0, 100);
       if (kunciIdempoten) {
@@ -1023,6 +1373,12 @@ module.exports = async (req, res) => {
           villa_id: villa.id, lokasi, urutan: i, aktif: true,
         }))),
       });
+      try { await simpanDetailLokasi(villa.id, detailAlatBaru); }
+      catch (e) {
+        peringatan = (peringatan ? peringatan + " " : "") +
+          "Detail alat/catatan lokasi belum tersimpan (" + e.message +
+          "). Edit lokasi ini untuk menyimpannya lagi.";
+      }
       const infoKode = await infoKodeOwner(
         { ...villa, owner_nama: barisVilla.owner_nama });
       const hasilVilla = { ok: true, villaId: villa.id,
@@ -1058,9 +1414,22 @@ module.exports = async (req, res) => {
         `laporan_villa?select=id,owner_nama&id=eq.${encodeURIComponent(villaId)}`);
       if (!ada) return kirim(res, 404, { ok: false, pesan: "Data lokasi tidak ditemukan." });
 
+      const ownerInfoEdit = await bacaDataOwner();
+      const villasAdaEdit = await rest(
+        "laporan_villa?select=id,nama,owner_nama&aktif=eq.true");
+      const ownerDipilihEdit = gabungDataOwner(ownerInfoEdit.daftar,
+        villasAdaEdit, {})
+        .find((o) => o.ownerKey === String(body.ownerKey || "") ||
+          o.id === String(body.ownerId || ""));
+      const namaOwnerEdit = ownerDipilihEdit?.nama ||
+        String(body.owner || "").trim();
+      if (!namaOwnerEdit) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Pilih owner dari Data Owner dulu. Bila belum ada, buat owner + kodenya di menu Data Owner." });
+      }
       const barisVilla = {
         nama, area: String(body.area || "Bali").trim(),
-        owner_nama: String(body.owner || "").trim(), aktif: true,
+        owner_nama: namaOwnerEdit, aktif: true,
       };
       let peringatan = "";
       try {
@@ -1113,25 +1482,15 @@ module.exports = async (req, res) => {
           });
         }
       }
-      // Nama owner diganti (mis. ejaan diperbaiki): kode buatan
-      // sendiri ikut pindah ke nama baru bila tidak ada lokasi lain
-      // yang masih memakai nama lama dan nama baru belum punya kode
-      // sendiri, jadi owner tidak kehilangan kodenya.
-      const kunciLama = kunciOwner(ada.owner_nama);
-      const kunciBaru = kunciOwner(barisVilla.owner_nama);
-      if (kunciLama && kunciBaru && kunciLama !== kunciBaru) {
-        const peta = await bacaKodeCustom();
-        if (peta && peta[kunciLama] && !peta[kunciBaru]) {
-          const sisa = await rest(
-            "laporan_villa?select=id,owner_nama&aktif=eq.true");
-          if (!sisa.some((v) => v.id !== villaId &&
-              kunciOwner(v.owner_nama) === kunciLama)) {
-            peta[kunciBaru] = { ...peta[kunciLama],
-              nama: barisVilla.owner_nama };
-            delete peta[kunciLama];
-            await simpanKodeCustom(peta).catch(() => {});
-          }
-        }
+      // Lokasi pindah owner: kode owner lama tetap milik owner lama,
+      // lokasi ini kini terbuka dengan kode owner barunya.
+      try {
+        await simpanDetailLokasi(villaId,
+          normalisasiDetailAlat(body.detailAlat));
+      } catch (e) {
+        peringatan = (peringatan ? peringatan + " " : "") +
+          "Detail alat/catatan lokasi belum tersimpan (" + e.message +
+          "). Edit lokasi ini untuk menyimpannya lagi.";
       }
       const infoKode = await infoKodeOwner(
         { id: villaId, owner_nama: barisVilla.owner_nama });
@@ -1169,6 +1528,13 @@ module.exports = async (req, res) => {
           }).catch(() => {}); // baris database tetap dihapus walau storage gagal
         }
       }
+      try {
+        const detailInfo = await bacaDetailLokasi();
+        if (detailInfo.terbaca && detailInfo.peta[villaId]) {
+          delete detailInfo.peta[villaId];
+          await simpanSettingJSON(KUNCI_DETAIL_LOKASI, detailInfo.peta);
+        }
+      } catch { /* detail alat yatim tidak menghalangi hapus lokasi */ }
       // Hapus lokasi ini saja (filter id); kamera, laporan/riwayat,
       // item, rekomendasi, dan baris foto ikut terhapus cascade.
       // Lokasi lain + kode owner-nya tidak tersentuh.
@@ -1183,38 +1549,44 @@ module.exports = async (req, res) => {
     }
 
     /* --- Admin: kode owner (otomatis / buatan sendiri) ---
-       "kode-owner" menampilkan kode yang sedang berlaku,
-       "simpan-kode-owner" membuat/mengganti kode buatan admin per
-       owner (semua lokasinya), "hapus-kode-owner" kembali ke kode
-       otomatis. Kode buatan sendiri hanya disimpan hash-nya. */
+       Per owner dari Data Owner (ownerId/ownerKey), kode bisa dibuat
+       sebelum owner punya lokasi; villaId lama tetap diterima.
+       "kode-owner" menampilkan kode yang berlaku, "simpan-kode-owner"
+       membuat/mengganti kode buatan admin, "hapus-kode-owner"
+       kembali ke kode otomatis. Hanya hash yang disimpan. */
     if (aksi === "kode-owner" || aksi === "simpan-kode-owner"
         || aksi === "hapus-kode-owner") {
       if (!wajibAdmin()) return;
-      const villaId = String(body.villaId || "");
       const villas = await rest(
         "laporan_villa?select=id,nama,owner_nama&aktif=eq.true");
-      const villa = villas.find((v) => v.id === villaId);
-      if (!villa) return kirim(res, 404, { ok: false, pesan: "Data lokasi tidak ditemukan." });
-      const ownerKey = kunciOwner(villa.owner_nama);
-      const milikOwner = villaMilikOwner(villas, { ownerKey, villaId: villa.id });
-      const dasar = { ok: true, villa: villa.nama,
-        owner: String(villa.owner_nama || "").trim(),
-        jumlahVilla: milikOwner.length,
+      const ownerInfo = await bacaDataOwner();
+      const petaAwal = await bacaKodeCustom();
+      const gabungan = gabungDataOwner(ownerInfo.daftar, villas, petaAwal || {});
+      const villaAcuan = villas.find((v) => v.id === String(body.villaId || ""));
+      const owner = gabungan.find((o) =>
+        o.id === String(body.ownerId || "") ||
+        o.ownerKey === String(body.ownerKey || "") ||
+        (villaAcuan && o.ownerKey === kunciOwner(villaAcuan.owner_nama)));
+      if (!owner) return kirim(res, 404, { ok: false,
+        pesan: "Data owner tidak ditemukan. Buat owner dulu di menu Data Owner." });
+      const ownerKey = owner.ownerKey;
+      const milikOwner = villas.filter((v) =>
+        kunciOwner(v.owner_nama) === ownerKey);
+      const dasar = { ok: true, ownerId: owner.id, ownerKey,
+        villa: villaAcuan?.nama || milikOwner[0]?.nama || "",
+        owner: owner.nama, jumlahVilla: milikOwner.length,
         daftarVilla: milikOwner.map((v) => v.nama) };
-
+      const kodeOtomatis = buatKodeOwner("owner-group:" + ownerKey);
       if (aksi === "kode-owner") {
-        const info = await infoKodeOwner(villa);
-        return kirim(res, 200, { ...dasar, kodeOwner: info.kodeOwner,
-          kodeCustomAktif: info.customAktif });
-      }
-      if (!ownerKey) {
-        return kirim(res, 400, { ok: false,
-          pesan: "Isi nama owner pada data lokasi dulu, baru kode owner buatan sendiri bisa dibuat untuk semua lokasinya." });
+        const customAktif = !!(petaAwal && petaAwal[ownerKey]);
+        return kirim(res, 200, { ...dasar,
+          kodeOwner: customAktif ? "" : kodeOtomatis,
+          kodeCustomAktif: customAktif });
       }
       if (!ambilKunciProses(res, "kode-owner:" + ownerKey)) {
         return tolakSedangProses(res);
       }
-      const peta = await bacaKodeCustom();
+      const peta = petaAwal;
       if (!peta) {
         return kirim(res, 503, { ok: false,
           pesan: "Penyimpanan kode owner belum siap (tabel app_settings Supabase GTG tidak terbaca). Kode otomatis tetap bisa dipakai." });
@@ -1223,39 +1595,39 @@ module.exports = async (req, res) => {
         delete peta[ownerKey];
         await simpanKodeCustom(peta);
         return kirim(res, 200, { ...dasar, kodeCustomAktif: false,
-          kodeOwner: kodeOwnerUntuk(villa),
+          kodeOwner: kodeOtomatis,
           pesan: "Kode buatan sendiri dihapus. Owner kembali memakai kode otomatis ini; kode buatan sendiri yang lama tidak berlaku lagi." });
       }
       const kodeBaru = String(body.kodeBaru || "");
       const tidakSah = pesanKodeCustomTidakSah(kodeBaru);
       if (tidakSah) return kirim(res, 400, { ok: false, pesan: tidakSah });
-      // Tidak boleh bentrok: kode admin, kode owner lain, dan kode
-      // otomatis lokasi mana pun.
       if (KODE_ADMIN && samaAman(normalisasiKodeCustom(kodeBaru),
           normalisasiKodeCustom(KODE_ADMIN))) {
         return kirim(res, 400, { ok: false,
           pesan: "Kode owner tidak boleh sama dengan kode admin GTG. Buat kode lain." });
       }
       const hashBaru = hashKodeCustom(kodeBaru);
-      const bentrokOwner = Object.entries(peta)
-        .find(([k, isi]) => k !== ownerKey && samaAman(hashBaru, isi.hash));
-      if (bentrokOwner) {
+      if (Object.entries(peta).some(([k, isi]) =>
+          k !== ownerKey && samaAman(hashBaru, isi.hash))) {
         return kirim(res, 409, { ok: false,
           pesan: "Kode itu sudah dipakai owner lain. Satu kode hanya untuk satu owner, buat kode yang berbeda." });
       }
       const kodeBersih = normalisasiKodeCustom(kodeBaru);
-      if (villas.some((v) => samaAman(kodeBersih, kodeOwnerUntuk(v)) ||
-          samaAman(kodeBersih, kodeOwnerLama(v.id)))) {
+      if (gabungan.some((o) => samaAman(kodeBersih,
+            buatKodeOwner("owner-group:" + o.ownerKey))) ||
+          villas.some((v) => samaAman(kodeBersih, kodeOwnerLama(v.id)))) {
         return kirim(res, 409, { ok: false,
           pesan: "Kode itu sama dengan kode otomatis yang sudah ada. Buat kode buatan sendiri yang berbeda." });
       }
-      peta[ownerKey] = { hash: hashBaru, nama: dasar.owner,
+      peta[ownerKey] = { hash: hashBaru, nama: owner.nama,
         diubah: new Date().toISOString() };
       await simpanKodeCustom(peta);
       return kirim(res, 200, { ...dasar, kodeCustomAktif: true,
         kodeOwner: "",
-        pesan: `Kode owner buatan sendiri tersimpan untuk ${dasar.owner || "owner ini"} ` +
-          `dan membuka ${milikOwner.length} lokasinya. Kode otomatis/lama owner ini tidak berlaku lagi. ` +
+        pesan: `Kode owner buatan sendiri tersimpan untuk ${owner.nama} ` +
+          `dan membuka ${milikOwner.length} lokasinya` +
+          (milikOwner.length ? "" : " (lokasi yang nanti ditambahkan untuk owner ini otomatis ikut terbuka)") +
+          ". Kode otomatis/lama owner ini tidak berlaku lagi. " +
           "Kirim kode barunya ke owner lewat WhatsApp." });
     }
 

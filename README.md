@@ -14,7 +14,15 @@ dipantau**. Nama internal lama (`laporan_villa`, `villa_id`, rute
 tidak rusak; yang berubah hanya bahasa yang tampil.
 
 ## Alur sistem
-1. **Data lokasi dibuat sekali** (Admin → Data Lokasi CCTV → tombol + Tambah Lokasi; daftar lokasi tampil dulu dan tampilannya bisa diganti kartu/daftar/tabel): nama, area, owner,
+1. **Owner dibuat dulu** (Admin → **Data Owner** → + Tambah Owner): nama owner,
+   nomor WhatsApp, catatan admin, dan kode akses (otomatis atau buatan sendiri
+   yang mudah diingat) — tanpa tergantung lokasi/kamera. **Data lokasi dibuat
+   sekali** (Admin → Data Lokasi CCTV → tombol + Tambah Lokasi; daftar lokasi
+   tampil dulu dan tampilannya bisa diganti kartu/daftar/tabel): nama, area,
+   owner dipilih dari dropdown Data Owner, detail alat terpasang (mis. DVR
+   Dahua 4 Channel, Ezviz H3C), media penyimpanan (HDD/MicroSD/Cloud),
+   aplikasi/nama akun (admin saja), catatan untuk owner (tampil di laporan
+   owner), dan catatan admin/note teknisi terpisah (tidak tampil ke owner),
    jenis sistem CCTV terpasang (bawaan: CCTV Analog/DVR, IP Camera Pro
    PoE/NVR, Smart IP Camera Wi-Fi MicroSD/Cloud), jumlah kamera terpasang,
    nama/lokasi kamera otomatis Cam 1, Cam 2,

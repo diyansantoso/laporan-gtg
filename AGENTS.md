@@ -26,7 +26,9 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
 - Bahasa sehari-hari untuk owner, tanpa singkatan teknis.
 - Status owner hanya: Normal / Perlu Perhatian / Ada Masalah.
   Label admin: OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah.
-- Detail teknis (IP, password, model alat) TIDAK tampil di laporan owner.
+- IP dan password perangkat TIDAK disimpan/ditampilkan. Detail alat
+  (perangkat mis. DVR Dahua 4 Channel / Ezviz H3C, penyimpanan, catatan
+  untuk owner) tampil ke owner; aplikasi/akun + catatan admin hanya admin.
 - Jangan mengarang data lokasi, harga, atau temuan. Data contoh wajib berlabel
   "CONTOH DATA — BUKAN PELANGGAN ASLI" sampai diganti data asli.
 - Perkiraan biaya hanya ditulis setelah survey.
@@ -40,16 +42,17 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   Login admin = env `LAPORAN_KODE_ADMIN` lewat `/admin` (hanya admin,
   kode owner ditolak server). Halaman awal sebelum masuk hanya layar
   masukkan kode owner, tanpa laporan sama sekali. Satu kode owner
-  membuka semua lokasi dengan nama owner yang sama (tulis nama owner
-  yang sama pada tiap lokasinya), dan hanya lokasi milik owner itu.
-  Admin bisa membuat kode owner sendiri yang mudah diingat (Data
-  Lokasi -> Kode Owner), menggantinya, atau kembali ke kode otomatis
+  membuka semua lokasi milik owner itu, dan hanya lokasi miliknya.
+  Owner + kode dibuat dulu di menu Data Owner sebelum lokasi/kamera
+  ada; lokasi memilih owner dari dropdown. Admin bisa membuat kode
+  owner sendiri yang mudah diingat (Data Owner -> Kode Owner),
+  menggantinya, atau kembali ke kode otomatis
   GTG-XXXX; kode custom unik per owner, tidak boleh sama kode admin,
   hanya hash HMAC yang disimpan di app_settings kunci
   laporan_owner_kode (tanpa SQL baru), dan kode otomatis/lama owner
   itu mati begitu kode custom aktif.
   Menu admin bahasa profesional: Ringkasan, Input
-  Pengecekan, Data Lokasi CCTV, Laporan Pengecekan (tab Semua Laporan /
+  Pengecekan, Data Lokasi CCTV, Data Owner, Laporan Pengecekan (tab Semua Laporan /
   Laporan per Tanggal / Semua Lokasi CCTV / Kamera Bermasalah),
   Backup & Restore, Keluar; menu tampil
   besar dengan ikon + keterangan singkat dan tanda menu aktif (drawer HP
@@ -109,7 +112,23 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   data ke admin + owner, dan nama baru tampil sama di form/daftar
   lokasi admin, ringkasan/riwayat/detail owner, detail laporan, dan
   lembar ringkas A4. Nama ketiga jenis tidak boleh sama, semua kolom
-  wajib terisi; ada tombol Kembalikan ke Nama Bawaan. Backup ikut
+  wajib terisi; ada tombol Kembalikan ke Nama Bawaan.
+  Data Owner (#/admin/owner): owner + kode dibuat DULU sebelum lokasi/
+  kamera ada (nama, WhatsApp, catatan admin, kode otomatis/custom);
+  form lokasi memilih owner dari dropdown Data Owner, kamera mengikuti
+  lokasi, satu kode membuka semua lokasi owner itu. Tersimpan di
+  app_settings kunci laporan_data_owner (tanpa SQL baru); owner lama
+  diturunkan dari nama owner pada lokasi yang sudah ada. Ganti nama
+  owner memperbarui semua lokasinya + memindahkan kode custom; hapus
+  owner hanya bila tidak punya lokasi. Detail alat per lokasi di form
+  lokasi: perangkat, penyimpanan, aplikasi/akun (admin saja), catatan
+  untuk owner (tampil di detail laporan owner), catatan admin/note
+  teknisi (tidak tampil ke owner, tampil di daftar lokasi + detail
+  admin no-print); tersimpan app_settings laporan_detail_lokasi.
+  Backup ikut menyimpan data owner + detail alat/catatan dan restore
+  mengembalikannya (backup lama = owner diturunkan, detail kosong);
+  bersihkan semua data ikut menghapus data owner + detail alat.
+  Backup ikut
   menyimpan nama jenis sistem ini dan restore mengembalikannya
   (backup lama tanpa bagian ini = nama bawaan); bersihkan semua data
   tidak menghapus nama jenis sistem (pengaturan admin, bukan data
