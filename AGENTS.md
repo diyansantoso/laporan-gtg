@@ -226,7 +226,11 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   tombol/tab TIDAK boleh patah di tengah kata: aksi ringkasan owner
   = tombol Unduh selebar kartu + Hubungi Kami di bawahnya (Riwayat Laporan cukup di menu, tidak diulang di kartu/tautan bawah)
   kolom, tab dua kolom sama lebar; jangan pakai overflow-wrap:anywhere
-  pada tombol.
+  pada tombol. Beranda owner di HP tampil ringkas rapi (blok akhir
+  css/style.css): kartu ringkasan/tanggal/tombol/tab/judul hasil
+  pengecekan dipadatkan padding-huruf-jaraknya, target sentuh tetap
+  minimal 48px, input tanggal tetap 16px; jangan kembalikan ukuran
+  besar yang membuat satu layar HP hanya memuat sedikit isi.
   Halaman awal owner (layar kode owner + kartu ringkasan beranda)
   memakai animasi elegan halus di akhir css/style.css: background
   aurora navy-teal + grid/lingkaran lensa CCTV samar bergerak pelan,

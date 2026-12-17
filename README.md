@@ -56,7 +56,11 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
    menampilkannya, matikan opsi "Header dan footer" di jendela cetak.
    Di HP tabel lembar A4 tampil sebagai kartu per lokasi bertumpuk
    berlabel (tidak terpotong, tanpa geser menyamping); desktop dan
-   cetak tetap tabel A4. Cetak ringkas: 4 kartu angka sejajar, kop/tabel/rekomendasi rapat,
+   cetak tetap tabel A4. Beranda owner di HP tampil ringkas rapi:
+   kartu ringkasan, pemilih tanggal, tombol Unduh Ringkasan Laporan/
+   Hubungi Kami, tab Ringkasan Tanggal Ini/Tindak Lanjut, dan judul
+   hasil pengecekan dipadatkan ukurannya (target sentuh tetap
+   minimal 48px) supaya tidak terlalu besar di layar HP. Cetak ringkas: 4 kartu angka sejajar, kop/tabel/rekomendasi rapat,
    badge status tidak terpotong; sampai 5-6 lokasi targetnya 1 halaman A4.
    Rekomendasi selalu sesuai status (termasuk laporan lama): lokasi
    bermasalah/perlu perhatian yang rekomendasinya kosong atau hanya "ok"
