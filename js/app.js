@@ -1413,7 +1413,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
       <div class="owner-keputusan-menunggu" role="status">
         <strong>Dokumen tanggal ini belum ditandatangani</strong>
         <span>Laporan tetap bisa dicek tanpa tanda tangan. Bila sudah selesai
-          membaca, tanda tangan (gambar di HP) lewat tombol Unduh
+          membaca, tanda tangan (gambar di HP) lewat tombol Unduh Ringkasan Laporan
           atau detail lokasi; sesudah tanda tangan dokumen terkunci.</span>
       </div>`;
     kartuRingkasan = `
@@ -1429,7 +1429,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
       ${tandaTtd}
       ${pemilihTanggal}
       <p class="aksi-baris hero-aksi">
-        <a class="tombol teal besar" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}" aria-label="Unduh ringkasan laporan tanggal ${labelTanggal(tanggalDipilih)}">Unduh</a>
+        <a class="tombol teal besar tombol-unduh-ringkasan" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}" aria-label="Unduh ringkasan laporan tanggal ${labelTanggal(tanggalDipilih)}"><span>Unduh Ringkasan Laporan</span><small>Tanggal ${labelTanggal(tanggalDipilih)} &bull; PDF A4</small></a>
         <a class="tombol besar" href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">Hubungi Kami</a>
       </p>
     </section>`;
@@ -4018,7 +4018,7 @@ function halamanCara() {
         tangan. Bila sudah selesai membaca, Anda bisa tanda tangan (gambar di HP)
         pada lembar ringkasan A4 atau detail lokasi sebagai bukti menerima laporan.
         Sesudah tanda tangan, dokumen tanggal itu terkunci dan tidak bisa diedit lagi.</li>
-      <li><strong>Unduh</strong> untuk membuka lembar ringkasan tanggal terpilih ukuran kertas A4
+      <li><strong>Unduh Ringkasan Laporan</strong> untuk membuka lembar ringkasan tanggal terpilih ukuran kertas A4
         berisi seluruh lokasi CCTV Anda pada tanggal yang sama. Pada lembar tersebut,
         pilih <strong>Print</strong> atau <strong>Unduh</strong>.</li>
     </ol>`;
