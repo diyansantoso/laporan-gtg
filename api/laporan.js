@@ -1867,6 +1867,35 @@ module.exports = async (req, res) => {
         keterangan: hasil[0].keterangan || "" });
     }
 
+    /* --- Admin: hapus satu foto bukti (file + baris) --- */
+    if (aksi === "hapus-foto") {
+      if (!wajibAdmin()) return;
+      const fotoId = String(body.fotoId || "").trim();
+      if (!/^[0-9a-f-]{36}$/i.test(fotoId)) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Foto bukti tidak dikenali. Muat ulang halaman lalu coba lagi." });
+      }
+      if (!ambilKunciProses(res, "hapus-foto:" + fotoId)) {
+        return tolakSedangProses(res);
+      }
+      const [foto] = await rest(
+        `laporan_foto?select=id,cek_id,storage_path,keterangan&id=eq.${encodeURIComponent(fotoId)}`);
+      if (!foto) {
+        return kirim(res, 404, { ok: false,
+          pesan: "Foto bukti sudah tidak ada. Muat ulang halaman." });
+      }
+      // File di bucket privat dihapus dulu, lalu barisnya; bila baris
+      // gagal terhapus, hapus ulang tetap bisa (file sudah tidak ada).
+      await hapusObjekStorage(BUCKET_FOTO, [foto.storage_path]);
+      await rest(`laporan_foto?id=eq.${encodeURIComponent(fotoId)}`,
+        { method: "DELETE" });
+      const sisa = await rest(
+        `laporan_foto?select=id&cek_id=eq.${encodeURIComponent(foto.cek_id)}`);
+      return kirim(res, 200, { ok: true, fotoId,
+        jumlahFoto: sisa.length,
+        sisaFoto: Math.max(0, FOTO_MAKS_PER_LAPORAN - sisa.length) });
+    }
+
     /* --- Admin: backup, restore, bersihkan semua data ---
        Menu admin "Backup & Restore". Semua aksi di sini hanya admin.
        Restore dan hapus semua WAJIB konfirmasi ketik persis dan

@@ -140,7 +140,9 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   pilihan (urutan tersimpan berurutan, bukan acak); foto yang sama
   tidak digandakan, satu foto gagal tidak membatalkan foto lain.
   Tiap foto bukti punya keterangan sendiri: admin mengisi/mengubahnya
-  per foto sebelum unggah dan mengedit keterangan foto tersimpan
+  per foto sebelum unggah, mengedit keterangan foto tersimpan, dan
+  menghapus foto tersimpan dengan konfirmasi (file bucket + baris ikut
+  terhapus, owner/A4 langsung tidak menampilkannya)
   (langkah 5 + detail admin, kontrol edit no-print); keterangan tampil
   ke owner di detail dan lembar A4, ikut backup/restore. Galeri foto tersimpan tampil di form admin; pilihan foto HP disimpan
   di memori halaman (tidak hilang saat Simpan Laporan menggambar ulang

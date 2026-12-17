@@ -976,3 +976,9 @@ a.baris-singkat-owner:focus-visible .buka { transform: translateX(3px); }
 .edit-ket-foto { margin-top: 8px; text-align: left; }
 .edit-ket-foto .tombol { min-height: 48px; width: 100%; justify-content: center; }
 @media print { .edit-ket-foto, .daftar-ket-foto { display: none !important; } }
+
+.tombol-hapus-foto {
+  margin-top: 8px; background: #fff; color: var(--merah);
+  border: 1px solid #f3c2c2;
+}
+.tombol-hapus-foto:hover { background: var(--merah-muda); }

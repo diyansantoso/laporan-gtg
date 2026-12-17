@@ -1644,6 +1644,8 @@ function kontrolEditKeteranganFoto(f, i) {
         placeholder="Mis. Cam 3 buram saat malam" value="${esc(f.keterangan || "")}"></label>
     <button class="tombol kecil" type="button"
       onclick="editKeteranganFotoAdmin('${esc(f.id)}', this)">Simpan Keterangan</button>
+    <button class="tombol kecil tombol-hapus-foto" type="button"
+      onclick="hapusFotoAdmin('${esc(f.id)}', ${i + 1}, this)">Hapus Foto ${i + 1}</button>
   </div>`;
 }
 async function editKeteranganFotoAdmin(fotoId, tombol) {
@@ -1662,6 +1664,29 @@ async function editKeteranganFotoAdmin(fotoId, tombol) {
     if (document.getElementById("fotoPesan"))
       pesanFotoAdmin("Gagal menyimpan keterangan foto: " + esc(e.message));
     else alert("Gagal menyimpan keterangan foto: " + e.message);
+  } finally { selesai(); }
+}
+async function hapusFotoAdmin(fotoId, nomor, tombol) {
+  const keterangan = document.getElementById("ket-foto-" + fotoId)?.value?.trim();
+  if (!confirm(`Hapus Foto ${nomor}${keterangan ? " — " + keterangan : ""}?\n\n` +
+      "Foto bukti ini akan hilang dari laporan owner dan lembar A4. " +
+      "Tindakan ini tidak bisa dibatalkan (kecuali restore dari backup)."))
+    return;
+  const selesai = mulaiProses("hapus-foto-" + fotoId, tombol, "Menghapus…");
+  if (!selesai) return;
+  try {
+    const hasil = await api("hapus-foto", { fotoId }, 30000);
+    await muatServer();
+    const pesan = `Foto ${nomor} berhasil dihapus. Sekarang ada ${hasil.jumlahFoto} foto pada laporan ini.`;
+    if (document.getElementById("langkah5") && location.hash === "#/admin") {
+      admin.pesan = pesan;
+      halamanAdmin();
+      pesanFotoAdmin(pesan, true);
+    } else arahkan();
+  } catch (e) {
+    if (document.getElementById("fotoPesan"))
+      pesanFotoAdmin("Gagal menghapus foto: " + esc(e.message));
+    else alert("Gagal menghapus foto: " + e.message);
   } finally { selesai(); }
 }
 function htmlKeteranganFotoDipilih() {
