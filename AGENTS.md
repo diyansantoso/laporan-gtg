@@ -133,6 +133,16 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   (backup lama tanpa bagian ini = nama bawaan); bersihkan semua data
   tidak menghapus nama jenis sistem (pengaturan admin, bukan data
   pelanggan), backup pengaman tetap menyimpannya.
+  Foto bukti bisa lebih dari 1 per laporan lokasi: admin memilih
+  beberapa foto sekaligus di langkah 5 Input Pengecekan (maksimal 12
+  foto per laporan, batas sama di browser + server), tiap foto
+  dikompres di browser lalu diunggah satu per satu mengikuti urutan
+  pilihan (urutan tersimpan berurutan, bukan acak); foto yang sama
+  tidak digandakan, satu foto gagal tidak membatalkan foto lain.
+  Galeri foto tersimpan tampil di form admin; detail owner/admin
+  menampilkan semua foto bernomor (klik = ukuran penuh) dan lembar
+  A4 detail mencetaknya 3 kolom utuh tidak terpotong. Backup ikut
+  menyimpan isi semua foto dan restore mengembalikannya.
   Backup & Restore (menu admin #/admin/backup, hanya admin): backup
   JSON lengkap (semua tabel laporan_* + isi file foto base64 + hash
   kode owner custom) disimpan di bucket Storage privat laporan-backup

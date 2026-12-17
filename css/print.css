@@ -92,6 +92,15 @@ p.hanya-cetak { display: block !important; }
 .ttd { margin-top: 8px; gap: 8px; }
 .ttd .kotak { min-height: 62px; }
 .catatan-kecil { font-size: 11px; margin-top: 8px; }
+/* Banyak foto bukti di lembar A4 detail: 3 kolom, foto utuh tidak
+   terpotong (contain), keterangan bernomor tetap terbaca. */
+.foto-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 8px; }
+.foto { min-height: 0; padding: 6px; }
+.foto img {
+  width: 100%; height: 38mm; object-fit: contain; display: block;
+  border-radius: 6px; background: #f4f9fc;
+}
+.foto figcaption { margin-top: 4px; font-size: 10.5px; line-height: 1.3; }
 .kotak, .angka-kartu, .peringatan, .foto, .ttd { break-inside: avoid; }
 .tabel-kamera tr { break-inside: avoid; }
 .label-contoh, .peringatan .ikon, .bar i {

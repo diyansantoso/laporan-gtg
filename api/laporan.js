@@ -25,6 +25,7 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const KODE_ADMIN = process.env.LAPORAN_KODE_ADMIN || "";
 const BUCKET_FOTO = "laporan-foto";
+const FOTO_MAKS_PER_LAPORAN = 12; // batas foto bukti per laporan lokasi
 const NAMA_COOKIE = "laporan_gtg_sesi";
 const SESI_HARI = 30;
 
@@ -1778,10 +1779,18 @@ module.exports = async (req, res) => {
         return kirim(res, 404, { ok: false,
           pesan: "Hasil pengecekan lokasi pada tanggal itu belum tersimpan." });
       }
+      if (!["image/jpeg", "image/png", "image/webp"].includes(mime || "image/jpeg")) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Format foto bukti tidak didukung. Pakai JPG, PNG, atau WebP." });
+      }
       const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
       // Nama file dari isi foto + keterangan: unggah foto yang sama
       // dua kali menunjuk file yang sama, tidak menggandakan foto.
       const isiFoto = Buffer.from(dataBase64, "base64");
+      if (!isiFoto.length || isiFoto.length > 5 * 1024 * 1024) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Foto bukti kosong atau terlalu besar sesudah kompresi (maksimal 5 MB per foto)." });
+      }
       const sidik = sha256(Buffer.concat([
         isiFoto, Buffer.from("|" + String(keterangan || "Foto bukti")),
       ])).toString("hex").slice(0, 32);
@@ -1789,10 +1798,19 @@ module.exports = async (req, res) => {
       if (!ambilKunciProses(res, "foto:" + path)) {
         return tolakSedangProses(res);
       }
-      const [fotoAda] = await rest(
-        `laporan_foto?select=id&cek_id=eq.${cek.id}` +
-        `&storage_path=eq.${encodeURIComponent(path)}`);
-      if (fotoAda) return kirim(res, 200, { ok: true, sudahAda: true });
+      const fotoLaporan = await rest(
+        `laporan_foto?select=id,storage_path,urutan&cek_id=eq.${cek.id}` +
+        `&order=urutan.asc`);
+      if (fotoLaporan.some((f) => f.storage_path === path)) {
+        return kirim(res, 200, { ok: true, sudahAda: true,
+          jumlahFoto: fotoLaporan.length,
+          sisaFoto: Math.max(0, FOTO_MAKS_PER_LAPORAN - fotoLaporan.length) });
+      }
+      if (fotoLaporan.length >= FOTO_MAKS_PER_LAPORAN) {
+        return kirim(res, 400, { ok: false,
+          pesan: `Foto bukti laporan ini sudah ${fotoLaporan.length} foto ` +
+            `(batas maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi).` });
+      }
       await pastikanBucketFoto();
       const resp = await fetch(
         `${SUPABASE_URL}/storage/v1/object/${BUCKET_FOTO}/${path}`, {
@@ -1807,12 +1825,18 @@ module.exports = async (req, res) => {
       await rest("laporan_foto", {
         method: "POST",
         body: JSON.stringify({
-          cek_id: cek.id, keterangan: String(keterangan || "Foto bukti"),
+          cek_id: cek.id,
+          keterangan: String(keterangan || "Foto bukti").slice(0, 160),
           storage_path: path,
-          urutan: parseInt(sidik.slice(0, 8), 16) % 100000,
+          // Urutan mengikuti urutan unggah (foto berikutnya sesudah
+          // foto terakhir), bukan acak dari sidik file.
+          urutan: fotoLaporan.reduce(
+            (maks, f) => Math.max(maks, Number(f.urutan) || 0), -1) + 1,
         }),
       });
-      return kirim(res, 200, { ok: true });
+      return kirim(res, 200, { ok: true,
+        jumlahFoto: fotoLaporan.length + 1,
+        sisaFoto: FOTO_MAKS_PER_LAPORAN - fotoLaporan.length - 1 });
     }
 
     /* --- Admin: backup, restore, bersihkan semua data ---

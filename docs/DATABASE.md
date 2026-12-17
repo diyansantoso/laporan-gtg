@@ -55,7 +55,10 @@ seperti tabel `bot_*`. Tidak mengganggu tabel GTG COMPUTER yang ada.
 4. **Laporan**: Admin Input → tanggal 16 / 30-1 → lokasi asli → OK /
    Perlu Perhatian / Tidak OK per item → Simpan Laporan (masuk database).
    Foto bukti diunggah dari form yang sama sesudah laporan tersimpan;
-   bucket privat `laporan-foto` dibuat otomatis server.
+   bisa beberapa foto sekaligus, maksimal 12 foto per laporan lokasi,
+   tiap foto dikompres di browser dan urutannya mengikuti urutan unggah.
+   Bucket privat `laporan-foto` dibuat otomatis server; backup/restore
+   ikut menyimpan isi semua foto.
 5. **Owner**: buka laporan.gtg.my.id → isi kode owner di halaman awal.
    Satu kode membuka semua lokasi milik owner itu (dan hanya lokasi itu),
    bisa Print A4 / Unduh PDF dan

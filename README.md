@@ -143,12 +143,18 @@ Menu **Backup & Restore** (`#/admin/backup`, hanya admin):
   Owner dikenali dari nama owner pada data lokasi: tulis nama
   owner yang sama pada tiap lokasinya, satu kode membuka semua lokasi owner itu
   dan hanya lokasi itu.
-- Foto bukti masuk bucket Storage privat `laporan-foto` (dibuat otomatis
-  server), tampil ke owner lewat tautan bertanda tangan 1 jam. Sebelum
-  unggah, foto dikompres di browser (lebar maks 1600px, JPEG kualitas
-  0,8 turun bertahap, target di bawah 500 KB) supaya hemat kuota
-  Storage gratis 1 GB; ukuran sebelum → sesudah ditampilkan sesudah
-  unggah. Foto JPEG yang sudah di bawah 500 KB tidak dikompres ulang.
+- Foto bukti bisa **lebih dari 1 per laporan lokasi** (maksimal 12 foto):
+  admin memilih beberapa foto sekaligus di langkah 5 Input Pengecekan,
+  galeri foto yang sudah tersimpan tampil di form yang sama, dan detail
+  owner/admin menampilkan semua foto bernomor (klik untuk ukuran penuh;
+  lembar A4 detail mencetaknya 3 kolom). Foto masuk bucket Storage
+  privat `laporan-foto` (dibuat otomatis server), tampil ke owner lewat
+  tautan bertanda tangan 1 jam. Sebelum unggah, tiap foto dikompres di
+  browser (lebar maks 1600px, JPEG kualitas 0,8 turun bertahap, target
+  di bawah 500 KB per foto) supaya hemat kuota Storage gratis 1 GB;
+  total ukuran sebelum → sesudah ditampilkan sesudah unggah. Foto JPEG
+  yang sudah di bawah 500 KB tidak dikompres ulang, foto yang sama
+  tidak digandakan, dan backup/restore ikut menyimpan semua foto.
 - Data lokasi asli dimasukkan admin sesudah login. Data contoh hanya tampil
   di mode admin bila belum ada data asli; tamu/owner tidak melihat contoh.
 - **Anti double klik/simpan**: semua tombol simpan (lokasi, edit, laporan,

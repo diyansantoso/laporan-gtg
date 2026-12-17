@@ -13,6 +13,7 @@
 
 const isi = document.getElementById("isi");
 const KUNCI_ADMIN = "laporanGtgAdminV1";
+const FOTO_MAKS_PER_LAPORAN = 12; // sama dengan batas server api/laporan.js
 
 /* ---------- Sesi login + data server ---------- */
 let sesi = null;          // {peran: "admin"|"owner", nama, villaId, ownerKey}
@@ -1474,10 +1475,11 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
           ${kotakSistem("Pantau CCTV dari HP Owner", "lihatHp", lap.lihatHp)}
           ${kotakSistem("Kondisi Alat Perekam (DVR/NVR)", "alatPerekam", lap.alatPerekam)}
         </div>
-        ${lap.foto?.length ? `<h2 id="langkah5" class="judul-langkah">5. Foto Bukti Pengecekan di Lokasi</h2>
-        <div class="foto-grid">${lap.foto.map((f) =>
-          `<figure class="foto"><img src="${esc(f.url)}" alt="${esc(f.keterangan)}" loading="lazy">
-           <figcaption>${esc(f.keterangan)}</figcaption></figure>`).join("")}</div>`
+        ${lap.foto?.length ? `<h2 id="langkah5" class="judul-langkah">5. Foto Bukti Pengecekan di Lokasi (${lap.foto.length} foto)</h2>
+        <div class="foto-grid">${lap.foto.map((f, i) =>
+          `<figure class="foto"><a href="${esc(f.url)}" target="_blank" rel="noopener" title="Buka Foto ${i + 1} ukuran penuh"><img src="${esc(f.url)}" alt="Foto ${i + 1} — ${esc(f.keterangan)}" loading="lazy"></a>
+           <figcaption><strong>Foto ${i + 1}</strong> — ${esc(f.keterangan)}</figcaption></figure>`).join("")}</div>
+        <p class="catatan-kecil no-print">Klik foto untuk melihat ukuran penuh.</p>`
         : adaContoh() ? `<h2>5. Foto Bukti Pengecekan di Lokasi (contoh)</h2>
         <div class="foto-grid">
           <div class="foto"><strong>Foto 1</strong>Layar monitor — semua kamera tampil</div>
@@ -1619,6 +1621,14 @@ function halamanAdmin() {
   const villaDipilih = villaAdmin();
   const laporanAda = laporanSudahAdaAdmin(villaDipilih, admin.tanggalISO);
   const modeEdit = admin.modeLaporan === "edit" && !!laporanAda;
+  const fotoTersimpan = laporanAda?.foto || [];
+  const sisaFoto = Math.max(0, FOTO_MAKS_PER_LAPORAN - fotoTersimpan.length);
+  const galeriFotoAdmin = fotoTersimpan.length
+    ? `<p class="pengantar"><strong>${fotoTersimpan.length} dari ${FOTO_MAKS_PER_LAPORAN} foto bukti sudah tersimpan</strong> untuk laporan ini${sisaFoto ? `, masih bisa tambah ${sisaFoto} foto lagi` : " (batas foto tercapai)"}.</p>
+      <div class="foto-grid foto-grid-admin">${fotoTersimpan.map((f, i) =>
+        `<figure class="foto"><a href="${esc(f.url)}" target="_blank" rel="noopener" title="Buka Foto ${i + 1} ukuran penuh"><img src="${esc(f.url)}" alt="Foto ${i + 1} — ${esc(f.keterangan)}" loading="lazy"></a>
+         <figcaption><strong>Foto ${i + 1}</strong> — ${esc(f.keterangan)}</figcaption></figure>`).join("")}</div>`
+    : `<p class="pengantar">Belum ada foto bukti untuk laporan ini. Bisa pilih beberapa foto sekaligus, maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi.</p>`;
   const barisItem = daftarItemAdmin().map((it) => {
     const s = admin.item[it.kunci] || { status: "normal", catatan: "" };
     const tombol = ["normal", "perhatian", "offline"].map((st) =>
@@ -1715,22 +1725,24 @@ function halamanAdmin() {
       <p class="catatan-kecil">${modeEdit
         ? "Satu lokasi satu tanggal hanya satu laporan: menyimpan di sini memperbarui laporan yang sudah ada, bukan membuat laporan dobel."
         : "Sesudah tersimpan, lanjutkan lokasi berikutnya yang dicek pada tanggal yang sama. Laporan ringkas semua lokasi tanggal itu tersusun otomatis."}</p>
-      <h2>5. Foto Bukti Pengecekan (lokasi asli, sesudah hasil cek tersimpan)</h2>
+      <h2 id="langkah5" class="judul-langkah">5. Foto Bukti Pengecekan (lokasi asli, sesudah hasil cek tersimpan)</h2>
+      ${galeriFotoAdmin}
       <div class="grid-form">
         <label>Jenis foto bukti <select id="fotoKet">
           <option>Layar monitor — semua kamera tampil</option>
           <option>Alat perekam &amp; area perangkat</option>
           <option>Kondisi kamera bermasalah — sebelum perbaikan</option>
           <option>Kondisi kamera bermasalah — sesudah perbaikan</option>
+          <option>Foto bukti pengecekan lainnya</option>
         </select></label>
-        <label>Pilih foto dari HP/kamera <input id="fotoFile" type="file" accept="image/*"
+        <label>Pilih beberapa foto dari HP/kamera <input id="fotoFile" type="file" accept="image/*" multiple
           onchange="tampilInfoFoto(this)"></label>
       </div>
-      <p class="catatan-kecil" id="fotoInfo">Foto bukti otomatis dikompres di HP/browser
+      <p class="catatan-kecil" id="fotoInfo">Bisa pilih lebih dari 1 foto sekaligus (maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi). Tiap foto otomatis dikompres di HP/browser
         sebelum unggah (lebar maks 1600px, JPEG, target di bawah 500 KB, tetap
         terbaca) supaya hemat tempat penyimpanan. Hindari foto yang memuat tamu/pengunjung.</p>
-      <p class="aksi-baris"><button class="tombol" type="button"
-        onclick="unggahFotoAdmin(this)">Unggah Foto Bukti Pengecekan</button></p>
+      <p class="aksi-baris"><button class="tombol" type="button" ${sisaFoto ? "" : "disabled"}
+        onclick="unggahFotoAdmin(this)">${sisaFoto ? "Unggah Semua Foto Bukti" : "Batas Foto Bukti Tercapai"}</button></p>
       <p class="aksi-baris">
         <button class="tombol" type="button" onclick="unduhCadanganAdmin(this)">Unduh Cadangan Data Input Contoh (JSON)</button>
       </p>
@@ -1846,11 +1858,14 @@ function formatUkuran(byte) {
 }
 function tampilInfoFoto(input) {
   const info = document.getElementById("fotoInfo");
-  const file = input.files?.[0];
-  if (!info || !file) return;
-  info.textContent = `Foto dipilih: ${file.name} (${formatUkuran(file.size)}). ` +
-    "Saat diunggah foto dikompres otomatis: lebar maks 1600px, JPEG, " +
-    "target di bawah 500 KB.";
+  const daftar = [...(input.files || [])];
+  if (!info || !daftar.length) return;
+  const total = daftar.reduce((n, f) => n + f.size, 0);
+  const nama = daftar.slice(0, 4).map((f) => f.name).join(", ") +
+    (daftar.length > 4 ? `, dan ${daftar.length - 4} foto lainnya` : "");
+  info.textContent = `${daftar.length} foto dipilih (${formatUkuran(total)}): ${nama}. ` +
+    "Saat diunggah tiap foto dikompres otomatis: lebar maks 1600px, JPEG, " +
+    `target di bawah 500 KB per foto. Maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi.`;
 }
 async function bacaGambar(file) {
   // createImageBitmap menghormati orientasi foto HP (EXIF).
@@ -1937,39 +1952,69 @@ async function unggahFotoAdmin(tombol) {
   if (!selesai) return; // klik kedua saat mengunggah: abaikan
   try {
     const v = villaAdmin();
-    const file = document.getElementById("fotoFile")?.files?.[0];
+    const daftarFile = [...(document.getElementById("fotoFile")?.files || [])];
     if (!v?.asli) { admin.pesan = "Foto bukti pengecekan hanya untuk lokasi asli. Daftarkan data lokasi asli dulu."; halamanAdmin(); return; }
-    if (!file) { admin.pesan = "Pilih foto bukti dari HP/kamera dulu."; halamanAdmin(); return; }
-    if (!file.type.startsWith("image/")) { admin.pesan = "File yang dipilih bukan foto bukti."; halamanAdmin(); return; }
-    if (file.size > 25 * 1024 * 1024) { admin.pesan = "Foto asli terlalu besar, maksimal 25 MB sebelum dikompres."; halamanAdmin(); return; }
-    const keterangan = document.getElementById("fotoKet").value;
-    let hasilKompres;
-    try {
-      hasilKompres = await kompresFoto(file);
-    } catch (e) {
-      admin.pesan = "Gagal mengompres foto: " + esc(e.message);
+    if (!daftarFile.length) { admin.pesan = "Pilih foto bukti dari HP/kamera dulu. Bisa pilih lebih dari 1 foto sekaligus."; halamanAdmin(); return; }
+    const laporanAda = laporanSudahAdaAdmin(v, admin.tanggalISO);
+    if (!laporanAda) {
+      admin.pesan = "Simpan hasil pengecekan dulu, lalu unggah foto bukti untuk lokasi dan tanggal itu.";
       halamanAdmin(); window.scrollTo(0, 0); return;
     }
-    if (tombol) tombol.textContent = "Mengunggah…";
-    const ukuranInfo = hasilKompres.dikompres
-      ? ` Ukuran ${formatUkuran(file.size)} → ${formatUkuran(hasilKompres.blob.size)} ` +
-        "(dikompres di browser, lebar maks 1600px)."
-      : ` Ukuran ${formatUkuran(file.size)} (sudah kecil, tidak dikompres ulang).`;
-    const dataBase64 = await new Promise((berhasil, gagal) => {
-      const r = new FileReader();
-      r.onload = () => berhasil(String(r.result).split(",")[1]);
-      r.onerror = gagal;
-      r.readAsDataURL(hasilKompres.blob);
-    });
-    try {
-      const hasil = await api("unggah-foto", { villaId: v.id, tanggalISO: admin.tanggalISO,
-        keterangan, dataBase64, mime: hasilKompres.mime });
-      await muatServer();
-      admin.pesan = (hasil.sudahAda
-        ? "Foto yang sama sudah tersimpan sebelumnya, tidak digandakan."
-        : "Foto bukti pengecekan terunggah ke penyimpanan privat. Owner lokasi ini bisa melihatnya di detail hasil pengecekan.")
-        + ukuranInfo;
-    } catch (e) { admin.pesan = "Gagal mengunggah foto bukti: " + esc(e.message); }
+    const sudahAda = laporanAda.foto?.length || 0;
+    const sisa = FOTO_MAKS_PER_LAPORAN - sudahAda;
+    if (sisa <= 0) {
+      admin.pesan = `Foto bukti laporan ini sudah ${sudahAda} foto (batas maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi).`;
+      halamanAdmin(); window.scrollTo(0, 0); return;
+    }
+    if (daftarFile.length > sisa) {
+      admin.pesan = `Terlalu banyak foto dipilih: laporan ini sudah punya ${sudahAda} foto, ` +
+        `maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi, jadi pilih paling banyak ${sisa} foto lagi.`;
+      halamanAdmin(); window.scrollTo(0, 0); return;
+    }
+    const keterangan = document.getElementById("fotoKet").value;
+    let terunggah = 0, duplikat = 0, totalAsli = 0, totalKompres = 0;
+    const gagal = [];
+    // Unggah satu per satu: tiap foto dikompres dulu, urutan foto
+    // mengikuti urutan pilihan, dan satu foto gagal tidak membatalkan
+    // foto lain yang berhasil.
+    for (let i = 0; i < daftarFile.length; i++) {
+      const file = daftarFile[i];
+      if (tombol) tombol.textContent =
+        `Mengunggah foto ${i + 1} dari ${daftarFile.length}…`;
+      try {
+        if (!file.type.startsWith("image/"))
+          throw new Error("file yang dipilih bukan foto");
+        if (file.size > 25 * 1024 * 1024)
+          throw new Error("foto asli terlalu besar, maksimal 25 MB sebelum dikompres");
+        const hasilKompres = await kompresFoto(file);
+        const dataBase64 = await new Promise((berhasil, gagalBaca) => {
+          const r = new FileReader();
+          r.onload = () => berhasil(String(r.result).split(",")[1]);
+          r.onerror = gagalBaca;
+          r.readAsDataURL(hasilKompres.blob);
+        });
+        const hasil = await api("unggah-foto", { villaId: v.id,
+          tanggalISO: admin.tanggalISO, keterangan, dataBase64,
+          mime: hasilKompres.mime });
+        totalAsli += file.size;
+        totalKompres += hasilKompres.blob.size;
+        if (hasil.sudahAda) duplikat += 1; else terunggah += 1;
+      } catch (e) {
+        gagal.push(`${esc(file.name)}: ${esc(e.message)}`);
+      }
+    }
+    await muatServer().catch(() => {});
+    const totalSekarang = laporanSudahAdaAdmin(villaAdmin(), admin.tanggalISO)?.foto?.length;
+    const bagian = [];
+    if (terunggah) bagian.push(`${terunggah} foto bukti terunggah ke penyimpanan privat`);
+    if (duplikat) bagian.push(`${duplikat} foto yang sama sudah tersimpan sebelumnya, tidak digandakan`);
+    if (totalSekarang !== undefined)
+      bagian.push(`sekarang ada ${totalSekarang} dari ${FOTO_MAKS_PER_LAPORAN} foto pada laporan ini`);
+    if (terunggah || duplikat)
+      bagian.push(`ukuran ${formatUkuran(totalAsli)} → ${formatUkuran(totalKompres)} sesudah kompresi di browser`);
+    admin.pesan = (bagian.length ? bagian.join("; ") + ". " : "") +
+      (gagal.length ? `Gagal: ${gagal.join("; ")}.` :
+        "Owner lokasi ini bisa melihat semua foto di detail hasil pengecekan.");
     halamanAdmin();
     window.scrollTo(0, 0);
   } finally { selesai(); }
