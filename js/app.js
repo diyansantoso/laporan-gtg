@@ -19,6 +19,7 @@ const FOTO_MAKS_PER_LAPORAN = 12; // sama dengan batas server api/laporan.js
 // dulu pilihan foto ikut hilang, sehingga unggah terasa "tidak bisa".
 let fotoDipilihAdmin = [];
 let fotoKetAdmin = "Layar monitor — semua kamera tampil";
+let fotoKetDipilihAdmin = []; // keterangan per foto terpilih, sejajar fotoDipilihAdmin
 
 /* ---------- Sesi login + data server ---------- */
 let sesi = null;          // {peran: "admin"|"owner", nama, villaId, ownerKey}
@@ -1494,9 +1495,9 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
         </div>
         ${lap.foto?.length ? `<h2 id="langkah5" class="judul-langkah">5. Foto Bukti Pengecekan di Lokasi (${lap.foto.length} foto)</h2>
         <div class="foto-grid">${lap.foto.map((f, i) =>
-          `<figure class="foto"><a href="${esc(f.url)}" target="_blank" rel="noopener" title="Buka Foto ${i + 1} ukuran penuh"><img src="${esc(f.url)}" alt="Foto ${i + 1} — ${esc(f.keterangan)}" loading="lazy"></a>
-           <figcaption><strong>Foto ${i + 1}</strong> — ${esc(f.keterangan)}</figcaption></figure>`).join("")}</div>
-        <p class="catatan-kecil no-print">Klik foto untuk melihat ukuran penuh.</p>`
+          `<figure class="foto"><a href="${esc(f.url)}" target="_blank" rel="noopener" title="Buka Foto ${i + 1} ukuran penuh"><img src="${esc(f.url)}" alt="Foto ${i + 1} — ${esc(f.keterangan || "")}" loading="lazy"></a>
+           <figcaption>${judulKeteranganFoto(f, i)}</figcaption>${sesi?.peran === "admin" && !pratinjauOwner ? kontrolEditKeteranganFoto(f, i) : ""}</figure>`).join("")}</div>
+        <p class="catatan-kecil no-print">Klik foto untuk melihat ukuran penuh.${sesi?.peran === "admin" && !pratinjauOwner ? " Keterangan tiap foto bisa diedit di bawah fotonya; hasil edit tampil ke owner dan di lembar A4." : ""}</p>`
         : adaContoh() ? `<h2>5. Foto Bukti Pengecekan di Lokasi (contoh)</h2>
         <div class="foto-grid">
           <div class="foto"><strong>Foto 1</strong>Layar monitor — semua kamera tampil</div>
@@ -1630,6 +1631,47 @@ function inputVillaAdmin(villaId, tanggalISO) {
 function keLangkahAdmin(id) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
+function judulKeteranganFoto(f, i) {
+  const ket = String(f?.keterangan || "").trim();
+  return ket ? `<strong>Foto ${i + 1}</strong> — ${esc(ket)}` : `<strong>Foto ${i + 1}</strong>`;
+}
+function kontrolEditKeteranganFoto(f, i) {
+  // Hanya admin (bukan pratinjau owner): edit keterangan foto tersimpan.
+  if (!f?.id) return "";
+  return `<div class="edit-ket-foto no-print">
+    <label>Keterangan Foto ${i + 1}
+      <input id="ket-foto-${esc(f.id)}" type="text" maxlength="160"
+        placeholder="Mis. Cam 3 buram saat malam" value="${esc(f.keterangan || "")}"></label>
+    <button class="tombol kecil" type="button"
+      onclick="editKeteranganFotoAdmin('${esc(f.id)}', this)">Simpan Keterangan</button>
+  </div>`;
+}
+async function editKeteranganFotoAdmin(fotoId, tombol) {
+  const selesai = mulaiProses("ket-foto-" + fotoId, tombol, "Menyimpan…");
+  if (!selesai) return;
+  try {
+    const keterangan = document.getElementById("ket-foto-" + fotoId)?.value || "";
+    await api("edit-keterangan-foto", { fotoId, keterangan }, 30000);
+    await muatServer();
+    if (document.getElementById("langkah5") && location.hash === "#/admin") {
+      admin.pesan = "Keterangan foto bukti tersimpan. Owner melihatnya di detail laporan dan lembar A4.";
+      halamanAdmin();
+      pesanFotoAdmin(admin.pesan, true);
+    } else arahkan();
+  } catch (e) {
+    if (document.getElementById("fotoPesan"))
+      pesanFotoAdmin("Gagal menyimpan keterangan foto: " + esc(e.message));
+    else alert("Gagal menyimpan keterangan foto: " + e.message);
+  } finally { selesai(); }
+}
+function htmlKeteranganFotoDipilih() {
+  if (!fotoDipilihAdmin.length) return "";
+  return `<div class="daftar-ket-foto"><p class="pengantar"><strong>Keterangan tiap foto</strong> (boleh diubah satu per satu, tampil ke owner):</p>` +
+    fotoDipilihAdmin.map((f, i) => `<label>Foto ${i + 1} — ${esc(f.name)}
+      <input type="text" maxlength="160" placeholder="Keterangan foto ini, mis. layar monitor semua kamera tampil"
+        value="${esc(fotoKetDipilihAdmin[i] ?? fotoKetAdmin)}"
+        oninput="fotoKetDipilihAdmin[${i}]=this.value"></label>`).join("") + "</div>";
+}
 function halamanAdmin() {
   if (sesi?.peran !== "admin") { halamanMasukAdmin(); return; }
   if (!admin) mulaiAdmin();
@@ -1643,8 +1685,8 @@ function halamanAdmin() {
   const galeriFotoAdmin = fotoTersimpan.length
     ? `<p class="pengantar"><strong>${fotoTersimpan.length} dari ${FOTO_MAKS_PER_LAPORAN} foto bukti sudah tersimpan</strong> untuk laporan ini${sisaFoto ? `, masih bisa tambah ${sisaFoto} foto lagi` : " (batas foto tercapai)"}.</p>
       <div class="foto-grid foto-grid-admin">${fotoTersimpan.map((f, i) =>
-        `<figure class="foto"><a href="${esc(f.url)}" target="_blank" rel="noopener" title="Buka Foto ${i + 1} ukuran penuh"><img src="${esc(f.url)}" alt="Foto ${i + 1} — ${esc(f.keterangan)}" loading="lazy"></a>
-         <figcaption><strong>Foto ${i + 1}</strong> — ${esc(f.keterangan)}</figcaption></figure>`).join("")}</div>`
+        `<figure class="foto"><a href="${esc(f.url)}" target="_blank" rel="noopener" title="Buka Foto ${i + 1} ukuran penuh"><img src="${esc(f.url)}" alt="Foto ${i + 1} — ${esc(f.keterangan || "")}" loading="lazy"></a>
+         <figcaption>${judulKeteranganFoto(f, i)}</figcaption>${kontrolEditKeteranganFoto(f, i)}</figure>`).join("")}</div>`
     : `<p class="pengantar">Belum ada foto bukti untuk laporan ini. Bisa pilih beberapa foto sekaligus, maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi.</p>`;
   const barisItem = daftarItemAdmin().map((it) => {
     const s = admin.item[it.kunci] || { status: "normal", catatan: "" };
@@ -1750,7 +1792,7 @@ function halamanAdmin() {
         ? `<div class="peringatan perhatian"><div class="ikon">!</div><div><p>Laporan <strong>${esc(villaDipilih.nama)}</strong> tanggal <strong>${labelTanggal(admin.tanggalISO)}</strong> <strong>belum tersimpan</strong>, jadi foto belum bisa diunggah. Boleh pilih fotonya dulu di bawah, lalu tekan <strong>Simpan Laporan</strong> — pilihan foto tidak hilang — sesudah itu tekan Unggah Semua Foto Bukti.</p></div></div>`
         : `<div class="peringatan normal"><div class="ikon">&#10003;</div><div><p>Laporan tanggal ini sudah tersimpan. Pilih foto dari HP, lalu tekan <strong>Unggah Semua Foto Bukti</strong>.</p></div></div>`}
       <div class="grid-form">
-        <label>Jenis foto bukti <select id="fotoKet" onchange="fotoKetAdmin=this.value">
+        <label>Jenis/keterangan awal foto bukti <select id="fotoKet" onchange="fotoKetAdmin=this.value">
           ${["Layar monitor — semua kamera tampil","Alat perekam & area perangkat","Kondisi kamera bermasalah — sebelum perbaikan","Kondisi kamera bermasalah — sesudah perbaikan","Foto bukti pengecekan lainnya"].map((k) =>
             `<option ${k === fotoKetAdmin ? "selected" : ""}>${esc(k)}</option>`).join("")}
         </select></label>
@@ -1762,6 +1804,7 @@ function halamanAdmin() {
       <p class="catatan-kecil" id="fotoInfo">${fotoDipilihAdmin.length
         ? `${fotoDipilihAdmin.length} foto sudah dipilih dan tetap tersimpan di halaman ini walau laporan disimpan dulu. Tekan Unggah Semua Foto Bukti untuk mengunggahnya.`
         : `Bisa pilih lebih dari 1 foto sekaligus (maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi). Tiap foto otomatis dikompres di HP/browser sebelum unggah (lebar maks 1600px, JPEG, target di bawah 500 KB, tetap terbaca) supaya hemat tempat penyimpanan. Hindari foto yang memuat tamu/pengunjung.`}</p>
+      <div id="daftarKetFoto">${htmlKeteranganFotoDipilih()}</div>
       <div id="fotoPesan" aria-live="polite"></div>
       <p class="aksi-baris"><button class="tombol besar tombol-unggah-foto" type="button" ${sisaFoto ? "" : "disabled"}
         onclick="unggahFotoAdmin(this)">${!sisaFoto ? "Batas Foto Bukti Tercapai" : fotoDipilihAdmin.length ? `Unggah ${fotoDipilihAdmin.length} Foto Bukti` : "Unggah Semua Foto Bukti"}</button></p>
@@ -1898,6 +1941,9 @@ function tampilInfoFoto(input) {
   const info = document.getElementById("fotoInfo");
   const daftar = [...(input.files || [])];
   fotoDipilihAdmin = daftar; // tetap ada sesudah form digambar ulang
+  fotoKetDipilihAdmin = daftar.map(() => fotoKetAdmin);
+  const wadahKet = document.getElementById("daftarKetFoto");
+  if (wadahKet) wadahKet.innerHTML = htmlKeteranganFotoDipilih();
   if (!info) return;
   if (!daftar.length) {
     info.textContent = "Belum ada foto dipilih. Ketuk kotak Pilih foto dari HP di atas.";
@@ -2046,9 +2092,9 @@ async function unggahFotoAdmin(tombol) {
         `maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi, jadi pilih paling banyak ${sisa} foto lagi.`);
       return;
     }
-    const keterangan = document.getElementById("fotoKet")?.value || fotoKetAdmin;
+    const keteranganAwal = document.getElementById("fotoKet")?.value || fotoKetAdmin;
     let terunggah = 0, duplikat = 0, totalAsli = 0, totalKompres = 0;
-    const gagal = []; const fileGagal = [];
+    const gagal = []; const fileGagal = []; const ketGagal = [];
     // Unggah satu per satu: tiap foto dikompres dulu, urutan foto
     // mengikuti urutan pilihan, dan satu foto gagal tidak membatalkan
     // foto lain yang berhasil.
@@ -2068,6 +2114,7 @@ async function unggahFotoAdmin(tombol) {
           r.onerror = gagalBaca;
           r.readAsDataURL(hasilKompres.blob);
         });
+        const keterangan = String(fotoKetDipilihAdmin[i] ?? keteranganAwal).trim() || keteranganAwal;
         const hasil = await api("unggah-foto", { villaId: v.id,
           tanggalISO: admin.tanggalISO, keterangan, dataBase64,
           mime: hasilKompres.mime }, 90000);
@@ -2075,7 +2122,7 @@ async function unggahFotoAdmin(tombol) {
         totalKompres += hasilKompres.blob.size;
         if (hasil.sudahAda) duplikat += 1; else terunggah += 1;
       } catch (e) {
-        gagal.push(`${esc(file.name)}: ${esc(e.message)}`); fileGagal.push(file);
+        gagal.push(`${esc(file.name)}: ${esc(e.message)}`); fileGagal.push(file); ketGagal.push(fotoKetDipilihAdmin[i] ?? keteranganAwal);
       }
     }
     await muatServer().catch(() => {});
@@ -2088,7 +2135,7 @@ async function unggahFotoAdmin(tombol) {
     if (terunggah || duplikat)
       bagian.push(`ukuran ${formatUkuran(totalAsli)} → ${formatUkuran(totalKompres)} sesudah kompresi di browser`);
     // Foto yang gagal tetap dipilih supaya bisa dicoba lagi tanpa memilih ulang.
-    fotoDipilihAdmin = fileGagal;
+    fotoDipilihAdmin = fileGagal; fotoKetDipilihAdmin = ketGagal;
     const sesiHabis = gagal.some((g) => /admin|masuk|sesi|401/i.test(g));
     admin.pesan = (bagian.length ? bagian.join("; ") + ". " : "") +
       (gagal.length ? `Gagal: ${gagal.join("; ")}.` +

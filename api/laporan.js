@@ -912,7 +912,7 @@ async function ambilData(sesi) {
   }
   const detailInfo = await bacaDetailLokasi();
   const fotoDenganUrl = await Promise.all(foto.map(async (f) => ({
-    cek_id: f.cek_id, keterangan: f.keterangan,
+    id: f.id, cek_id: f.cek_id, keterangan: f.keterangan || "",
     url: await urlFotoBertanda(f.storage_path),
   })));
 
@@ -1837,6 +1837,34 @@ module.exports = async (req, res) => {
       return kirim(res, 200, { ok: true,
         jumlahFoto: fotoLaporan.length + 1,
         sisaFoto: FOTO_MAKS_PER_LAPORAN - fotoLaporan.length - 1 });
+    }
+
+    /* --- Admin: edit keterangan satu foto bukti ---
+       Keterangan per foto tampil ke owner di detail + lembar A4,
+       dan ikut backup/restore (kolom keterangan laporan_foto). */
+    if (aksi === "edit-keterangan-foto") {
+      if (!wajibAdmin()) return;
+      const fotoId = String(body.fotoId || "").trim();
+      const keterangan = String(body.keterangan || "").trim().slice(0, 160);
+      if (!/^[0-9a-f-]{36}$/i.test(fotoId)) {
+        return kirim(res, 400, { ok: false,
+          pesan: "Foto bukti tidak dikenali. Muat ulang halaman lalu coba lagi." });
+      }
+      if (!ambilKunciProses(res, "ket-foto:" + fotoId)) {
+        return tolakSedangProses(res);
+      }
+      const hasil = await rest(
+        `laporan_foto?id=eq.${encodeURIComponent(fotoId)}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ keterangan }),
+        });
+      if (!Array.isArray(hasil) || !hasil.length) {
+        return kirim(res, 404, { ok: false,
+          pesan: "Foto bukti tidak ditemukan. Muat ulang halaman lalu coba lagi." });
+      }
+      return kirim(res, 200, { ok: true, fotoId,
+        keterangan: hasil[0].keterangan || "" });
     }
 
     /* --- Admin: backup, restore, bersihkan semua data ---

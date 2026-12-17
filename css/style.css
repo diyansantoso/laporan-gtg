@@ -962,3 +962,17 @@ a.baris-singkat-owner:focus-visible .buka { transform: translateX(3px); }
   .kartu-form { padding-bottom: 190px; }
   .judul-langkah { scroll-margin-top: 140px; }
 }
+
+/* Keterangan per foto bukti: daftar edit sebelum unggah + edit foto tersimpan */
+.daftar-ket-foto { display: grid; gap: 4px; margin: 10px 0; }
+.daftar-ket-foto label, .edit-ket-foto label {
+  display: grid; gap: 6px; font-weight: 700; color: var(--navy); margin-bottom: 10px;
+}
+.daftar-ket-foto input, .edit-ket-foto input {
+  min-height: 52px; font-size: 16px; padding: 11px 14px; width: 100%;
+  border: 1px solid var(--garis); border-radius: 12px; background: #fff;
+  color: var(--teks); font-family: inherit; font-weight: 400;
+}
+.edit-ket-foto { margin-top: 8px; text-align: left; }
+.edit-ket-foto .tombol { min-height: 48px; width: 100%; justify-content: center; }
+@media print { .edit-ket-foto, .daftar-ket-foto { display: none !important; } }

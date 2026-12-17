@@ -145,7 +145,8 @@ Menu **Backup & Restore** (`#/admin/backup`, hanya admin):
   dan hanya lokasi itu.
 - Foto bukti bisa **lebih dari 1 per laporan lokasi** (maksimal 12 foto):
   admin memilih beberapa foto sekaligus di langkah 5 Input Pengecekan,
-  galeri foto yang sudah tersimpan tampil di form yang sama (pilihan foto
+  tiap foto punya keterangan sendiri yang bisa diedit admin (tampil ke
+  owner + A4, ikut backup/restore), galeri foto yang sudah tersimpan tampil di form yang sama (pilihan foto
   tidak hilang saat laporan disimpan dulu; pesan unggah tampil di langkah 5), dan detail
   owner/admin menampilkan semua foto bernomor (klik untuk ukuran penuh;
   lembar A4 detail mencetaknya 3 kolom). Foto masuk bucket Storage

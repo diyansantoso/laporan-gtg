@@ -139,7 +139,10 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   dikompres di browser lalu diunggah satu per satu mengikuti urutan
   pilihan (urutan tersimpan berurutan, bukan acak); foto yang sama
   tidak digandakan, satu foto gagal tidak membatalkan foto lain.
-  Galeri foto tersimpan tampil di form admin; pilihan foto HP disimpan
+  Tiap foto bukti punya keterangan sendiri: admin mengisi/mengubahnya
+  per foto sebelum unggah dan mengedit keterangan foto tersimpan
+  (langkah 5 + detail admin, kontrol edit no-print); keterangan tampil
+  ke owner di detail dan lembar A4, ikut backup/restore. Galeri foto tersimpan tampil di form admin; pilihan foto HP disimpan
   di memori halaman (tidak hilang saat Simpan Laporan menggambar ulang
   form, foto gagal tetap dipilih untuk dicoba lagi), pesan unggah tampil
   di langkah 5, status laporan belum/sudah tersimpan dijelaskan di
