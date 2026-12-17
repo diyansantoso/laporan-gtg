@@ -144,7 +144,7 @@ Menu **Backup & Restore** (`#/admin/backup`, hanya admin):
   owner yang sama pada tiap lokasinya, satu kode membuka semua lokasi owner itu
   dan hanya lokasi itu.
 - Foto bukti bisa **lebih dari 1 per laporan lokasi** (maksimal 12 foto):
-  admin memilih beberapa foto sekaligus di langkah 5 Input Pengecekan,
+  admin memilih beberapa foto sekaligus di langkah 5 Input Pengecekan, foto langsung tampil Foto 1, Foto 2, dst. dan otomatis terunggah sekaligus (laporan belum tersimpan: otomatis ikut sesudah Simpan Laporan),
   tiap foto punya keterangan sendiri yang bisa diedit admin dan foto bisa dihapus admin dengan konfirmasi (tampil ke
   owner + A4, ikut backup/restore), galeri foto yang sudah tersimpan tampil di form yang sama (pilihan foto
   tidak hilang saat laporan disimpan dulu; pesan unggah tampil di langkah 5), dan detail

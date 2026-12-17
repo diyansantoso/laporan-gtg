@@ -982,3 +982,24 @@ a.baris-singkat-owner:focus-visible .buka { transform: translateX(3px); }
   border: 1px solid #f3c2c2;
 }
 .tombol-hapus-foto:hover { background: var(--merah-muda); }
+
+/* Pratinjau foto bukti langsung tampil (Foto 1, Foto 2, ...) lalu
+   otomatis terunggah sekaligus; keterangan di bawah tiap foto. */
+.foto-pratinjau { justify-content: flex-start; text-align: left; }
+.foto-pratinjau img {
+  width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+  border-radius: 10px; display: block; background: #e6eef5;
+}
+.foto-pratinjau-kosong {
+  width: 100%; aspect-ratio: 4 / 3; display: flex; align-items: center;
+  justify-content: center; text-align: center; padding: 12px;
+  border-radius: 10px; background: #e6eef5;
+}
+.foto-pratinjau figcaption { width: 100%; margin-top: 10px; display: grid; gap: 2px; }
+.foto-pratinjau figcaption strong { color: var(--navy); font-size: 16px; }
+.status-unggah-foto { color: var(--teal); font-weight: 700; font-size: 13px; }
+.foto-pratinjau label { width: 100%; margin-top: 8px; }
+@media (max-width: 760px) {
+  .foto-pratinjau-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media print { .foto-pratinjau-grid { display: none !important; } }

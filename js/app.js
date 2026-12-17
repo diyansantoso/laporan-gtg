@@ -20,6 +20,27 @@ const FOTO_MAKS_PER_LAPORAN = 12; // sama dengan batas server api/laporan.js
 let fotoDipilihAdmin = [];
 let fotoKetAdmin = "Layar monitor — semua kamera tampil";
 let fotoKetDipilihAdmin = []; // keterangan per foto terpilih, sejajar fotoDipilihAdmin
+let fotoPratinjauAdmin = []; // {file,url} pratinjau Foto 1, Foto 2, ... sebelum/saat unggah otomatis
+const URUTAN_KET_FOTO = ["Layar monitor — semua kamera tampil",
+  "Alat perekam & area perangkat",
+  "Kondisi kamera bermasalah — sebelum perbaikan",
+  "Kondisi kamera bermasalah — sesudah perbaikan",
+  "Foto bukti pengecekan lainnya"];
+function keteranganAwalFoto(urutan) {
+  // Seringnya unggah 2 foto: Foto 1 layar monitor, Foto 2 alat perekam.
+  // Keterangan tetap bisa diedit sesudah foto tersimpan.
+  const mulai = Math.max(0, URUTAN_KET_FOTO.indexOf(fotoKetAdmin));
+  return URUTAN_KET_FOTO[Math.min(mulai + urutan, URUTAN_KET_FOTO.length - 1)];
+}
+function sinkronPratinjauFoto() {
+  fotoPratinjauAdmin.forEach((x) => {
+    if (!fotoDipilihAdmin.includes(x.file)) URL.revokeObjectURL(x.url);
+  });
+  fotoPratinjauAdmin = fotoDipilihAdmin.map((file) =>
+    fotoPratinjauAdmin.find((x) => x.file === file) ||
+    { file, url: URL.createObjectURL(file) });
+  return fotoPratinjauAdmin;
+}
 
 /* ---------- Sesi login + data server ---------- */
 let sesi = null;          // {peran: "admin"|"owner", nama, villaId, ownerKey}
@@ -1691,11 +1712,24 @@ async function hapusFotoAdmin(fotoId, nomor, tombol) {
 }
 function htmlKeteranganFotoDipilih() {
   if (!fotoDipilihAdmin.length) return "";
-  return `<div class="daftar-ket-foto"><p class="pengantar"><strong>Keterangan tiap foto</strong> (boleh diubah satu per satu, tampil ke owner):</p>` +
-    fotoDipilihAdmin.map((f, i) => `<label>Foto ${i + 1} — ${esc(f.name)}
+  const pratinjau = sinkronPratinjauFoto();
+  let jumlahTersimpan = 0;
+  try {
+    jumlahTersimpan = laporanSudahAdaAdmin(villaAdmin(), admin.tanggalISO)?.foto?.length || 0;
+  } catch { /* pratinjau tetap tampil mulai Foto 1 */ }
+  return `<div class="daftar-ket-foto"><p class="pengantar"><strong>${fotoDipilihAdmin.length} foto dipilih</strong> — langsung tampil di bawah dan otomatis diunggah sekaligus. Keterangan tiap foto bisa diedit sesudah tersimpan:</p>
+    <div class="foto-grid foto-pratinjau-grid">` +
+    fotoDipilihAdmin.map((f, i) => `<figure class="foto foto-pratinjau">
+      <img src="${esc(pratinjau[i].url)}" alt="Pratinjau Foto ${jumlahTersimpan + i + 1} — ${esc(f.name)}"
+        onerror="this.style.display='none';this.nextElementSibling.hidden=false">
+      <div class="foto-pratinjau-kosong" hidden>Pratinjau tidak bisa ditampilkan browser ini, foto tetap diunggah.</div>
+      <figcaption><strong>Foto ${jumlahTersimpan + i + 1}</strong>
+      <span class="status-unggah-foto" id="status-unggah-foto-${i}">Siap diunggah otomatis</span></figcaption>
+      <label>Keterangan Foto ${jumlahTersimpan + i + 1}
       <input type="text" maxlength="160" placeholder="Keterangan foto ini, mis. layar monitor semua kamera tampil"
-        value="${esc(fotoKetDipilihAdmin[i] ?? fotoKetAdmin)}"
-        oninput="fotoKetDipilihAdmin[${i}]=this.value"></label>`).join("") + "</div>";
+        value="${esc(fotoKetDipilihAdmin[i] ?? keteranganAwalFoto(i))}"
+        oninput="fotoKetDipilihAdmin[${i}]=this.value"></label></figure>`).join("") +
+    "</div></div>";
 }
 function halamanAdmin() {
   if (sesi?.peran !== "admin") { halamanMasukAdmin(); return; }
@@ -1814,25 +1848,25 @@ function halamanAdmin() {
       ${!villaDipilih?.asli
         ? `<div class="peringatan perhatian"><div class="ikon">!</div><div><p>Foto bukti hanya bisa diunggah untuk <strong>lokasi asli</strong>. Daftarkan data lokasi asli dulu lewat Data Lokasi CCTV.</p></div></div>`
         : !laporanAda
-        ? `<div class="peringatan perhatian"><div class="ikon">!</div><div><p>Laporan <strong>${esc(villaDipilih.nama)}</strong> tanggal <strong>${labelTanggal(admin.tanggalISO)}</strong> <strong>belum tersimpan</strong>, jadi foto belum bisa diunggah. Boleh pilih fotonya dulu di bawah, lalu tekan <strong>Simpan Laporan</strong> — pilihan foto tidak hilang — sesudah itu tekan Unggah Semua Foto Bukti.</p></div></div>`
-        : `<div class="peringatan normal"><div class="ikon">&#10003;</div><div><p>Laporan tanggal ini sudah tersimpan. Pilih foto dari HP, lalu tekan <strong>Unggah Semua Foto Bukti</strong>.</p></div></div>`}
+        ? `<div class="peringatan perhatian"><div class="ikon">!</div><div><p>Laporan <strong>${esc(villaDipilih.nama)}</strong> tanggal <strong>${labelTanggal(admin.tanggalISO)}</strong> <strong>belum tersimpan</strong>, foto yang dipilih langsung tampil sebagai Foto 1, Foto 2, dan seterusnya. Tekan <strong>Simpan Laporan</strong> — sesudah laporan tersimpan, semua foto itu <strong>otomatis ikut terunggah sekaligus</strong>.</p></div></div>`
+        : `<div class="peringatan normal"><div class="ikon">&#10003;</div><div><p>Laporan tanggal ini sudah tersimpan. Pilih 2 foto atau lebih dari HP — foto langsung tampil dan <strong>otomatis terunggah sekaligus</strong>, tidak perlu tekan tombol unggah lagi.</p></div></div>`}
       <div class="grid-form">
         <label>Jenis/keterangan awal foto bukti <select id="fotoKet" onchange="fotoKetAdmin=this.value">
-          ${["Layar monitor — semua kamera tampil","Alat perekam & area perangkat","Kondisi kamera bermasalah — sebelum perbaikan","Kondisi kamera bermasalah — sesudah perbaikan","Foto bukti pengecekan lainnya"].map((k) =>
+          ${URUTAN_KET_FOTO.map((k) =>
             `<option ${k === fotoKetAdmin ? "selected" : ""}>${esc(k)}</option>`).join("")}
         </select></label>
-        <label class="label-foto-file">Pilih foto dari HP (boleh lebih dari 1)
+        <label class="label-foto-file">Pilih foto dari HP (2 foto atau lebih, langsung terunggah)
           <input id="fotoFile" class="input-foto-file" type="file" accept="image/*,.heic,.heif" multiple
           onchange="tampilInfoFoto(this)">
-          <small>Ketuk kotak di atas, lalu pilih foto dari galeri/kamera HP. Format JPG/PNG/WebP paling aman; foto HEIC iPhone/Samsung dicoba dikonversi otomatis.</small></label>
+          <small>Ketuk kotak di atas, pilih beberapa foto sekaligus dari galeri/kamera HP. Foto langsung tampil sebagai Foto 1, Foto 2, dan seterusnya lalu otomatis diunggah. Format JPG/PNG/WebP paling aman; foto HEIC iPhone/Samsung dicoba dikonversi otomatis.</small></label>
       </div>
       <p class="catatan-kecil" id="fotoInfo">${fotoDipilihAdmin.length
-        ? `${fotoDipilihAdmin.length} foto sudah dipilih dan tetap tersimpan di halaman ini walau laporan disimpan dulu. Tekan Unggah Semua Foto Bukti untuk mengunggahnya.`
+        ? `${fotoDipilihAdmin.length} foto sudah dipilih dan tampil di bawah. Bila laporan belum tersimpan, foto otomatis terunggah sesudah Simpan Laporan; bila unggah gagal, foto tetap tampil untuk dicoba lagi.`
         : `Bisa pilih lebih dari 1 foto sekaligus (maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi). Tiap foto otomatis dikompres di HP/browser sebelum unggah (lebar maks 1600px, JPEG, target di bawah 500 KB, tetap terbaca) supaya hemat tempat penyimpanan. Hindari foto yang memuat tamu/pengunjung.`}</p>
       <div id="daftarKetFoto">${htmlKeteranganFotoDipilih()}</div>
       <div id="fotoPesan" aria-live="polite"></div>
       <p class="aksi-baris"><button class="tombol besar tombol-unggah-foto" type="button" ${sisaFoto ? "" : "disabled"}
-        onclick="unggahFotoAdmin(this)">${!sisaFoto ? "Batas Foto Bukti Tercapai" : fotoDipilihAdmin.length ? `Unggah ${fotoDipilihAdmin.length} Foto Bukti` : "Unggah Semua Foto Bukti"}</button></p>
+        onclick="unggahFotoAdmin(this)">${!sisaFoto ? "Batas Foto Bukti Tercapai" : fotoDipilihAdmin.length ? `Coba Unggah Lagi ${fotoDipilihAdmin.length} Foto Bukti` : "Foto Terunggah Otomatis Sesudah Dipilih"}</button></p>
       <p class="aksi-baris">
         <button class="tombol" type="button" onclick="unduhCadanganAdmin(this)">Unduh Cadangan Data Input Contoh (JSON)</button>
       </p>
@@ -1892,6 +1926,7 @@ async function simpanLaporanAdmin(tombol) {
     ? "Normal. Semua kamera berfungsi, hasil rekaman bisa diputar ulang, dan pantauan dari HP owner tidak ada masalah."
     : `${LABEL_STATUS[st]}. ${t.join(" ")} Detail dan rekomendasi ada di laporan ini.`;
 
+  let laporanAsliTersimpan = false;
   if (v.asli) {
     // Lokasi asli -> database lewat API server.
     try {
@@ -1899,6 +1934,7 @@ async function simpanLaporanAdmin(tombol) {
         ...lap, mode: admin.modeLaporan,
         kunjunganBerikutnyaISO: kunjunganBerikutnyaISO(lap.tanggalISO) } });
       await muatServer();
+      laporanAsliTersimpan = true;
       admin.modeLaporan = "edit"; // laporan tanggal ini sekarang sudah ada
       admin.pesan = `${hasilSimpan.mode === "edit" ? "Perubahan laporan" : "Hasil pengecekan"} ${esc(v.nama)} tanggal ${esc(lap.tanggal)} tersimpan di database. ` +
         `<a href="#/tanggal/${lap.tanggalISO}">Lihat laporan ringkas semua lokasi tanggal ini</a>, ` +
@@ -1930,7 +1966,14 @@ async function simpanLaporanAdmin(tombol) {
     }
   }
   halamanAdmin();
-  window.scrollTo(0, 0);
+  if (laporanAsliTersimpan && fotoDipilihAdmin.length) {
+    // Foto dipilih sebelum laporan tersimpan: sekarang langsung
+    // diunggah otomatis sekaligus, tetap di langkah 5.
+    document.getElementById("langkah5")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    await unggahFotoAdmin(document.querySelector(".tombol-unggah-foto"));
+  } else {
+    window.scrollTo(0, 0);
+  }
   } finally { selesai(); }
 }
 /* ---------- Kompresi foto bukti di browser ----------
@@ -1964,29 +2007,46 @@ function pesanFotoAdmin(teks, berhasil) {
 }
 function tampilInfoFoto(input) {
   const info = document.getElementById("fotoInfo");
-  const daftar = [...(input.files || [])];
-  fotoDipilihAdmin = daftar; // tetap ada sesudah form digambar ulang
-  fotoKetDipilihAdmin = daftar.map(() => fotoKetAdmin);
-  const wadahKet = document.getElementById("daftarKetFoto");
-  if (wadahKet) wadahKet.innerHTML = htmlKeteranganFotoDipilih();
-  if (!info) return;
-  if (!daftar.length) {
-    info.textContent = "Belum ada foto dipilih. Ketuk kotak Pilih foto dari HP di atas.";
+  const dipilih = [...(input.files || [])];
+  if (!dipilih.length) {
+    if (info && !fotoDipilihAdmin.length)
+      info.textContent = "Belum ada foto dipilih. Ketuk kotak Pilih foto dari HP di atas.";
     return;
   }
+  // Pilihan baru ditambahkan ke foto yang masih menunggu/gagal,
+  // foto yang sama tidak ditampilkan dobel.
+  const kunciFile = (f) => `${f.name}|${f.size}|${f.lastModified || 0}`;
+  const sudahDipilih = new Set(fotoDipilihAdmin.map(kunciFile));
+  const baru = dipilih.filter((f) => !sudahDipilih.has(kunciFile(f)));
+  const awalBaru = fotoDipilihAdmin.length;
+  fotoDipilihAdmin = [...fotoDipilihAdmin, ...baru];
+  fotoKetDipilihAdmin = [...fotoKetDipilihAdmin,
+    ...baru.map((_, i) => keteranganAwalFoto(awalBaru + i))];
+  sinkronPratinjauFoto();
+  const wadahKet = document.getElementById("daftarKetFoto");
+  if (wadahKet) wadahKet.innerHTML = htmlKeteranganFotoDipilih();
+  const daftar = fotoDipilihAdmin;
   const total = daftar.reduce((n, f) => n + f.size, 0);
-  const nama = daftar.slice(0, 4).map((f) => f.name).join(", ") +
-    (daftar.length > 4 ? `, dan ${daftar.length - 4} foto lainnya` : "");
   const bukanFoto = daftar.filter((f) => !mimeFotoDariFile(f));
   const terlaluBesar = daftar.filter((f) => f.size > 25 * 1024 * 1024);
-  info.textContent = `${daftar.length} foto dipilih (${formatUkuran(total)}): ${nama}. ` +
+  const v = villaAdmin();
+  const laporanAda = v?.asli ? laporanSudahAdaAdmin(v, admin.tanggalISO) : null;
+  if (info) info.textContent =
+    `${daftar.length} foto tampil di bawah (${formatUkuran(total)}). ` +
     (bukanFoto.length ? `${bukanFoto.length} file bukan foto (pakai JPG/PNG/WebP). ` : "") +
     (terlaluBesar.length ? `${terlaluBesar.length} foto di atas 25 MB, perkecil dulu. ` : "") +
-    "Tekan Unggah Semua Foto Bukti; tiap foto dikompres otomatis: lebar maks 1600px, JPEG, " +
-    `target di bawah 500 KB per foto. Maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi.`;
+    (laporanAda
+      ? "Foto sedang diunggah otomatis sekaligus; tiap foto dikompres di HP/browser sebelum unggah."
+      : v?.asli
+        ? "Tekan Simpan Laporan: sesudah laporan tersimpan, semua foto ini otomatis terunggah sekaligus."
+        : "Foto bukti hanya untuk lokasi asli.") +
+    ` Maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi.`;
   const tombol = document.querySelector(".tombol-unggah-foto");
   if (tombol && !tombol.disabled)
-    tombol.textContent = `Unggah ${daftar.length} Foto Bukti`;
+    tombol.textContent = `Coba Unggah Lagi ${daftar.length} Foto Bukti`;
+  // Inti permintaan: begitu foto dipilih dan laporan sudah tersimpan,
+  // langsung unggah semuanya sekaligus tanpa tombol terpisah.
+  if (laporanAda) unggahFotoAdmin(tombol);
 }
 async function bacaGambar(file) {
   // createImageBitmap menghormati orientasi foto HP (EXIF).
@@ -2095,15 +2155,14 @@ async function unggahFotoAdmin(tombol) {
   if (!selesai) return; // klik kedua saat mengunggah: abaikan
   try {
     const v = villaAdmin();
-    const dariInput = [...(document.getElementById("fotoFile")?.files || [])];
-    const daftarFile = dariInput.length ? dariInput : fotoDipilihAdmin;
+    const daftarFile = [...fotoDipilihAdmin];
     if (!v?.asli) { pesanFotoAdmin("Foto bukti pengecekan hanya untuk <strong>lokasi asli</strong>. Daftarkan data lokasi asli dulu lewat menu Data Lokasi CCTV."); return; }
     if (!daftarFile.length) { pesanFotoAdmin("Belum ada foto dipilih. Ketuk kotak <strong>Pilih foto dari HP</strong> di atas, pilih fotonya (boleh lebih dari 1), lalu tekan Unggah."); return; }
     const laporanAda = laporanSudahAdaAdmin(v, admin.tanggalISO);
     if (!laporanAda) {
       pesanFotoAdmin(`Laporan <strong>${esc(v.nama)}</strong> tanggal <strong>${labelTanggal(admin.tanggalISO)}</strong> belum tersimpan. ` +
-        `${daftarFile.length} foto pilihan Anda <strong>tidak hilang</strong>: tekan tombol <strong>Simpan Laporan</strong> di bar bawah layar, ` +
-        "lalu kembali ke langkah 5 ini dan tekan Unggah lagi.");
+        `${daftarFile.length} foto yang tampil di bawah <strong>tidak hilang</strong>: tekan tombol <strong>Simpan Laporan</strong> di bar bawah layar, ` +
+        "sesudah itu semua foto otomatis terunggah sekaligus.");
       return;
     }
     const sudahAda = laporanAda.foto?.length || 0;
@@ -2127,6 +2186,8 @@ async function unggahFotoAdmin(tombol) {
       const file = daftarFile[i];
       if (tombol) tombol.textContent =
         `Mengunggah foto ${i + 1} dari ${daftarFile.length}…`;
+      const statusFoto = document.getElementById("status-unggah-foto-" + i);
+      if (statusFoto) statusFoto.textContent = "Sedang diunggah…";
       try {
         if (!mimeFotoDariFile(file))
           throw new Error("file yang dipilih bukan foto (pakai JPG/PNG/WebP)");
@@ -2146,8 +2207,11 @@ async function unggahFotoAdmin(tombol) {
         totalAsli += file.size;
         totalKompres += hasilKompres.blob.size;
         if (hasil.sudahAda) duplikat += 1; else terunggah += 1;
+        if (statusFoto) statusFoto.textContent = hasil.sudahAda
+          ? "Sudah tersimpan sebelumnya" : "Tersimpan ✓";
       } catch (e) {
         gagal.push(`${esc(file.name)}: ${esc(e.message)}`); fileGagal.push(file); ketGagal.push(fotoKetDipilihAdmin[i] ?? keteranganAwal);
+        if (statusFoto) statusFoto.textContent = "Gagal diunggah — tetap tampil untuk dicoba lagi";
       }
     }
     await muatServer().catch(() => {});
@@ -2161,6 +2225,7 @@ async function unggahFotoAdmin(tombol) {
       bagian.push(`ukuran ${formatUkuran(totalAsli)} → ${formatUkuran(totalKompres)} sesudah kompresi di browser`);
     // Foto yang gagal tetap dipilih supaya bisa dicoba lagi tanpa memilih ulang.
     fotoDipilihAdmin = fileGagal; fotoKetDipilihAdmin = ketGagal;
+    sinkronPratinjauFoto();
     const sesiHabis = gagal.some((g) => /admin|masuk|sesi|401/i.test(g));
     admin.pesan = (bagian.length ? bagian.join("; ") + ". " : "") +
       (gagal.length ? `Gagal: ${gagal.join("; ")}.` +

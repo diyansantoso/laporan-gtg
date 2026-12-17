@@ -134,7 +134,11 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   tidak menghapus nama jenis sistem (pengaturan admin, bukan data
   pelanggan), backup pengaman tetap menyimpannya.
   Foto bukti bisa lebih dari 1 per laporan lokasi: admin memilih
-  beberapa foto sekaligus di langkah 5 Input Pengecekan (maksimal 12
+  beberapa foto sekaligus di langkah 5 Input Pengecekan, foto langsung
+  tampil berpratinjau Foto 1, Foto 2, dst. dan otomatis terunggah
+  sekaligus tanpa tombol unggah terpisah (bila laporan belum tersimpan,
+  foto otomatis ikut terunggah sesudah Simpan Laporan; tombol yang ada
+  hanya untuk mencoba lagi foto yang gagal) (maksimal 12
   foto per laporan, batas sama di browser + server), tiap foto
   dikompres di browser lalu diunggah satu per satu mengikuti urutan
   pilihan (urutan tersimpan berurutan, bukan acak); foto yang sama
