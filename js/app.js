@@ -94,7 +94,13 @@ async function muatServer() {
   try {
     statusServer = await api("status");
     sesi = statusServer.sesi;
-    villaServer = sesi ? (await api("data")).villa : [];
+    if (sesi) {
+      const hasilData = await api("data");
+      villaServer = hasilData.villa;
+      // Nama jenis sistem CCTV hasil rename admin berlaku untuk
+      // admin + owner di semua tampilan laporan.
+      terapkanKategoriSistem(hasilData.kategoriSistem);
+    } else villaServer = [];
   } catch { statusServer = null; sesi = null; villaServer = []; }
   perbaruiMenuMasuk();
 }
@@ -138,6 +144,7 @@ function kunciMenuAktif() {
   const b = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (sesi?.peran === "admin") {
     if (b[0] === "admin" && b[1] === "backup") return "backup";
+    if (b[0] === "admin" && b[1] === "kategori-cctv") return "villa";
     if (b[0] === "admin" && b[1] === "villa") return "villa";
     if (b[0] === "admin") return "input";
     if (["laporan", "tanggal", "semua", "villa"].includes(b[0])) return "laporan";
@@ -526,7 +533,7 @@ function barisLaporanSingkatOwner({ villa, lap }, pratinjau) {
   const h = hitung(lap), t = temuan(lap);
   return `<a class="baris-villa-owner baris-singkat-owner" href="${tautanDetailOwner(villa, lap, pratinjau)}">
     <span class="baris-villa-utama"><strong>${esc(villa.nama)}</strong>
-    <span>${esc(villa.area)} &bull; ${h.normal} dari ${h.total} kamera normal</span></span>
+    <span>${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""} &bull; ${h.normal} dari ${h.total} kamera normal</span></span>
     ${pilStatus(statusKeseluruhan(lap))}
     <span class="baris-villa-meta">${t.length ? esc(t[0]) : "Tidak ada temuan masalah. Rekaman dan pantauan HP normal."}</span>
     <span class="buka">Lihat Detail Lokasi &rarr;</span></a>`;
@@ -535,7 +542,7 @@ function barisSingkatBelumDicekOwner(villa, tanggalISO, pratinjau) {
   const terakhir = villa.laporan[0];
   const isiBaris = `
     <span class="baris-villa-utama"><strong>${esc(villa.nama)}</strong>
-    <span>${esc(villa.area)} &bull; belum dicek ${labelTanggal(tanggalISO)}</span></span>
+    <span>${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""} &bull; belum dicek ${labelTanggal(tanggalISO)}</span></span>
     <span class="pil perhatian">Belum Dicek Tanggal Ini</span>
     <span class="baris-villa-meta">${terakhir
       ? `Cek terakhir ${esc(terakhir.tanggal)}: ${esc(ringkasanSatuKalimat(terakhir))}`
@@ -873,7 +880,12 @@ function riwayatOwnerTampil() {
       if (f.status && st !== f.status) return false;
       if (f.lokasi && villa.id !== f.lokasi) return false;
       if (!q) return true;
-      const teks = [villa.nama, villa.area, lap.tanggal, labelTanggal(lap.tanggalISO),
+      const teks = [villa.nama, villa.area, labelSistem(villa),
+        kategoriKamera(villa.kategoriKamera)?.nama || "",
+        kategoriKamera(villa.kategoriKamera)?.kabel || "",
+        kategoriKamera(villa.kategoriKamera)?.perekam || "",
+        kategoriKamera(villa.kategoriKamera)?.target || "",
+        lap.tanggal, labelTanggal(lap.tanggalISO),
         LABEL_STATUS[st], ringkasanSatuKalimat(lap),
         ...lap.kamera.map((k) => `${k.lokasi} ${k.keterangan}`),
         ...temuan(lap)].join(" ").toLowerCase();
@@ -887,6 +899,7 @@ function riwayatOwnerTampil() {
 function metaRiwayatOwner(villa, lap) {
   const h = hitung(lap);
   return `<div class="meta">
+    ${labelSistem(villa) ? `<span>Sistem CCTV: <strong>${esc(labelSistem(villa))}</strong></span>` : ""}
     <span><strong>${h.normal} dari ${h.total} kamera normal</strong></span>
     <span>${esc(ringkasanSatuKalimat(lap))}</span></div>`;
 }
@@ -912,7 +925,7 @@ function daftarRiwayatOwner() {
         const st = statusKeseluruhan(lap), h = hitung(lap);
         return `<tr>
           <td class="lokasi">${labelTanggal(lap.tanggalISO)}</td>
-          <td><strong>${esc(villa.nama)}</strong><div class="ket">${esc(villa.area)}</div></td>
+          <td><strong>${esc(villa.nama)}</strong><div class="ket">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div></td>
           <td>${pilStatus(st)}</td>
           <td>${h.normal} dari ${h.total}</td>
           <td class="ket">${esc(ringkasanSatuKalimat(lap))}</td>
@@ -1403,10 +1416,10 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
           <div class="kotak"><div class="label">Teknisi Pemeriksa</div><div class="nilai">${esc(lap.teknisi)}</div><div class="keterangan">${KONTAK.namaUsaha}</div></div>
           <div class="kotak"><div class="label">Pengecekan Berikutnya</div><div class="nilai">${esc(lap.kunjunganBerikutnya)}</div><div class="keterangan">Jadwal rutin tanggal 16 / 30-1</div></div>
         </div>
-        ${sesi?.peran === "admin" && !pratinjauOwner && kategoriKamera(villa.kategoriKamera) ? `<div class="kotak sistem-cctv">
-          <div class="label">Sistem CCTV yang Terpasang (admin)</div>
+        ${kategoriKamera(villa.kategoriKamera) ? `<div class="kotak sistem-cctv">
+          <div class="label">Jenis Sistem CCTV yang Terpasang di Lokasi</div>
           <div class="nilai">${esc(kategoriKamera(villa.kategoriKamera).nama)} &mdash; ${villa.jumlahKamera || h.total} kamera</div>
-          <div class="keterangan">${esc(kategoriKamera(villa.kategoriKamera).kabel)} &bull; Media/alat perekam: ${esc(kategoriKamera(villa.kategoriKamera).perekam)}</div>
+          <div class="keterangan">Kabel yang dipakai: ${esc(kategoriKamera(villa.kategoriKamera).kabel)} &bull; Media/alat perekam: ${esc(kategoriKamera(villa.kategoriKamera).perekam)} &bull; Umumnya dipakai di: ${esc(kategoriKamera(villa.kategoriKamera).target)}</div>
         </div>` : `<div class="kotak sistem-cctv">
           <div class="label">Kamera Terpasang</div>
           <div class="nilai">${villa.jumlahKamera || h.total} kamera</div>
@@ -1988,6 +2001,9 @@ function formVilla(villaEdit) {
         <small>Satu owner bisa punya beberapa lokasi: tulis nama owner yang sama pada
         tiap lokasinya, nanti satu kode owner membuka semua lokasi owner itu.</small></label>
       <h2>Jenis Sistem CCTV yang Terpasang di Lokasi</h2>
+      <p class="pengantar">Nama dan keterangan ketiga jenis ini bisa diubah sendiri:
+        <a href="#/admin/kategori-cctv">Atur Jenis Sistem CCTV</a>. Nama baru tampil
+        sama di admin, owner, dan laporan.</p>
       <div class="kategori-grid" role="radiogroup" aria-label="Jenis sistem CCTV yang terpasang">
         ${KATEGORI_KAMERA.map((k, i) => `<label class="kategori-pilih">
           <input type="radio" name="vKategori" value="${k.nilai}"
@@ -2133,7 +2149,10 @@ function halamanAdminVilla() {
           16 dan 30/1. Satu owner bisa punya beberapa lokasi; satu kode owner
           membuka semua lokasi miliknya.</p>
       </div>
-      <a class="tombol utama besar" href="#/admin/villa/baru">+ Tambah Lokasi</a>
+      <p class="aksi-baris aksi-kepala-villa">
+        <a class="tombol besar" href="#/admin/kategori-cctv">Atur Jenis Sistem CCTV</a>
+        <a class="tombol utama besar" href="#/admin/villa/baru">+ Tambah Lokasi</a>
+      </p>
     </div>
     ${labelContoh()}
     ${pesanDaftarVilla ? `<div class="peringatan normal"><div class="ikon">&#10003;</div>
@@ -2398,6 +2417,113 @@ async function simpanVilla(idEdit, tombol) {
   } finally { selesai(); }
 }
 
+/* ---------- Admin: rename jenis sistem CCTV sendiri ----------
+   Nama + keterangan kabel, media/alat perekam, dan umumnya dipakai
+   di untuk ketiga jenis bisa diubah admin. Nilai internal
+   (analog/ip-poe/smart-wifi) tetap, jadi data lokasi lama tidak
+   perlu diubah; nama baru langsung tampil di admin, owner, detail,
+   dan laporan A4 sesudah tersimpan di server. */
+let pesanKategoriSistem = "";
+let pesanKategoriSistemGagal = false;
+function halamanAdminKategoriSistem() {
+  if (sesi?.peran !== "admin") { halamanMasukAdmin(); return; }
+  isi.innerHTML = `
+    <p class="aksi-baris"><a class="tombol" href="#/admin/villa">&larr; Data Lokasi CCTV</a></p>
+    <section class="kartu-form">
+      <h1>Atur Jenis Sistem CCTV</h1>
+      <p class="pengantar">Ubah <strong>nama</strong> dan keterangan ketiga jenis
+        sistem CCTV sesuai bahasa yang ingin dipakai. Sesudah disimpan, nama baru
+        langsung tampil sama di <strong>admin</strong> (form dan daftar Data Lokasi
+        CCTV), <strong>owner</strong> (ringkasan, riwayat, dan detail lokasi), dan
+        <strong>laporan</strong> (detail + ringkas A4). Data lokasi yang sudah ada
+        tidak perlu diubah satu per satu.</p>
+      ${pesanKategoriSistem ? `<p class="pesan-backup ${pesanKategoriSistemGagal ? "gagal" : "sukses"}" role="status">${esc(pesanKategoriSistem)}</p>` : ""}
+      <div class="grid-kategori-sistem">
+      ${KATEGORI_KAMERA.map((k) => `
+        <fieldset class="kartu-kategori-sistem">
+          <legend>${esc(k.nama)}</legend>
+          <label>Nama jenis sistem CCTV
+            <input id="kategori-${k.nilai}-nama" type="text" maxlength="80"
+              value="${esc(k.nama)}" oninput="perbaruiPratinjauKategori('${k.nilai}')"></label>
+          <label>Kabel yang dipakai
+            <textarea id="kategori-${k.nilai}-kabel" rows="2" maxlength="160">${esc(k.kabel)}</textarea></label>
+          <label>Media/alat perekam
+            <input id="kategori-${k.nilai}-perekam" type="text" maxlength="120"
+              value="${esc(k.perekam)}" oninput="perbaruiPratinjauKategori('${k.nilai}')"></label>
+          <label>Umumnya dipakai di
+            <textarea id="kategori-${k.nilai}-target" rows="2" maxlength="160">${esc(k.target)}</textarea></label>
+          <p class="catatan-kecil">Label singkat di laporan:
+            <strong id="kategori-${k.nilai}-ringkas">${esc(k.ringkas)}</strong></p>
+        </fieldset>`).join("")}
+      </div>
+      <p class="pengantar">Ketiga nama tidak boleh sama dan semua kolom wajib diisi.
+        Label singkat laporan tersusun otomatis dari nama + media perekam
+        (keterangan dalam kurung tidak ikut), misalnya nama baru + DVR.</p>
+      <p class="aksi-baris">
+        <button class="tombol utama besar" type="button"
+          onclick="simpanKategoriSistemAdmin(this)">Simpan Nama Jenis Sistem CCTV</button>
+        <button class="tombol besar" type="button"
+          onclick="resetKategoriSistemAdmin(this)">Kembalikan ke Nama Bawaan</button>
+        <a class="tombol" href="#/admin/villa">Batal</a>
+      </p>
+      <p class="catatan-kecil" id="pesanKategoriSistem"></p>
+    </section>`;
+  pesanKategoriSistem = "";
+  pesanKategoriSistemGagal = false;
+  document.title = "Atur Jenis Sistem CCTV — GTG COMPUTER";
+  window.scrollTo(0, 0);
+}
+function perbaruiPratinjauKategori(nilai) {
+  const nama = document.getElementById(`kategori-${nilai}-nama`)?.value.trim() || "";
+  const perekam = document.getElementById(`kategori-${nilai}-perekam`)?.value.trim() || "";
+  const el = document.getElementById(`kategori-${nilai}-ringkas`);
+  if (el) el.textContent = ringkasKategori({ nama, perekam }) || "—";
+}
+async function kirimKategoriSistemAdmin(body, tombol, teksProses) {
+  const selesai = mulaiProses("kategori-sistem", tombol, teksProses);
+  if (!selesai) return; // klik kedua saat menyimpan: abaikan
+  const pesanEl = document.getElementById("pesanKategoriSistem");
+  try {
+    const hasil = await api("simpan-kategori-sistem", body);
+    terapkanKategoriSistem(hasil.kategoriSistem);
+    await muatServer();
+    pesanKategoriSistem = hasil.pesan;
+    pesanKategoriSistemGagal = false;
+    halamanAdminKategoriSistem();
+  } catch (e) {
+    if (pesanEl) pesanEl.textContent = "Gagal: " + e.message;
+  } finally { selesai(); }
+}
+async function simpanKategoriSistemAdmin(tombol) {
+  const kategoriSistem = KATEGORI_KAMERA.map((k) => ({
+    nilai: k.nilai,
+    nama: document.getElementById(`kategori-${k.nilai}-nama`)?.value.trim() || "",
+    kabel: document.getElementById(`kategori-${k.nilai}-kabel`)?.value.trim() || "",
+    perekam: document.getElementById(`kategori-${k.nilai}-perekam`)?.value.trim() || "",
+    target: document.getElementById(`kategori-${k.nilai}-target`)?.value.trim() || "",
+  }));
+  const pesanEl = document.getElementById("pesanKategoriSistem");
+  const kosong = kategoriSistem.find((k) =>
+    !k.nama || !k.kabel || !k.perekam || !k.target);
+  if (kosong) {
+    if (pesanEl) pesanEl.textContent =
+      "Semua kolom wajib diisi: nama, kabel yang dipakai, media/alat perekam, dan umumnya dipakai di.";
+    return;
+  }
+  const namaUnik = new Set(kategoriSistem.map((k) => k.nama.toLowerCase()));
+  if (namaUnik.size !== kategoriSistem.length) {
+    if (pesanEl) pesanEl.textContent =
+      "Nama ketiga jenis sistem CCTV tidak boleh sama. Beri nama berbeda supaya admin dan owner tidak bingung.";
+    return;
+  }
+  await kirimKategoriSistemAdmin({ kategoriSistem }, tombol, "Menyimpan…");
+}
+async function resetKategoriSistemAdmin(tombol) {
+  if (!confirm("Kembalikan nama dan keterangan ketiga jenis sistem CCTV ke bawaan? Nama ubahan sendiri akan diganti nama bawaan di admin, owner, dan laporan."))
+    return;
+  await kirimKategoriSistemAdmin({ reset: true }, tombol, "Mengembalikan…");
+}
+
 /* ---------- Admin: Backup & Restore + bersihkan semua data ----------
    Backup berisi semua data lokasi, laporan, foto bukti, dan hash
    kode owner buatan sendiri; file-nya disimpan di server privat
@@ -2437,7 +2563,8 @@ function halamanAdminBackup() {
   <section class="kartu-form">
     <h1>Backup &amp; Restore Data Laporan CCTV</h1>
     <p class="pengantar">Backup menyimpan <strong>semua</strong> data lokasi CCTV,
-      laporan pengecekan, foto bukti, dan kode owner buatan sendiri dalam satu
+      laporan pengecekan, foto bukti, kode owner buatan sendiri, dan nama jenis
+      sistem CCTV hasil ubahan admin dalam satu
       file. File backup juga tersimpan di server privat, jadi bisa direstore
       kapan saja dari halaman ini.</p>
     <div class="peringatan perhatian"><span class="ikon">!</span><div>
@@ -2470,7 +2597,8 @@ function halamanAdminBackup() {
   <section class="kartu-form" style="margin-top:18px">
     <h2>Restore Data dari Backup</h2>
     <p class="pengantar">Restore <strong>mengganti seluruh data sekarang</strong>
-      dengan isi backup (lokasi, laporan, foto, dan kode owner kembali seperti
+      dengan isi backup (lokasi, laporan, foto, kode owner, dan nama jenis
+      sistem CCTV kembali seperti
       saat backup dibuat). Sebelum restore, server otomatis membuat backup
       keadaan sekarang, jadi masih bisa kembali bila salah pilih.</p>
     <label>Backup dari server yang dipilih
@@ -2640,6 +2768,10 @@ function halamanCara() {
         dan tombol kecil Pratinjau Owner.</li>
       <li><strong>Laporan Pengecekan</strong> berisi tab Semua Laporan, Laporan per Tanggal (satu lembar
         ringkas A4 seluruh lokasi CCTV pada tanggal tersebut), Semua Lokasi CCTV, dan Kamera Bermasalah.</li>
+      <li><strong>Atur Jenis Sistem CCTV</strong> (dari Data Lokasi CCTV) untuk
+        mengubah sendiri nama dan keterangan kabel, media/alat perekam, dan
+        umumnya dipakai di ketiga jenis sistem; nama baru tampil sama di admin,
+        owner, dan laporan.</li>
       <li><strong>Backup &amp; Restore</strong> untuk membuat dan mengunduh backup
         seluruh data, merestore data dari backup, dan membersihkan semua data
         (wajib ketik HAPUS SEMUA; backup pengaman dibuat otomatis dulu).</li>
@@ -2747,6 +2879,7 @@ function arahkan() {
   else if (b[0] === "admin") {
     if (peran !== "admin") halamanMasukAdmin();
     else if (b[1] === "backup") halamanAdminBackup();
+    else if (b[1] === "kategori-cctv") halamanAdminKategoriSistem();
     else if (b[1] === "villa" && b[2] === "baru") halamanAdminVillaBaru();
     else if (b[1] === "villa" && b[2]) halamanAdminEditVilla(b[2]);
     else if (b[1] === "villa") halamanAdminVilla();

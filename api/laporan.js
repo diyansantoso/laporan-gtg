@@ -212,6 +212,101 @@ async function infoKodeOwner(villa) {
     kodeOwner: customAktif ? "" : kodeOwnerUntuk(villa) };
 }
 
+
+/* ---------- Jenis sistem CCTV yang bisa di-rename admin ----------
+   Tiga jenis bawaan (analog/ip-poe/smart-wifi) nilai internalnya
+   tetap, tetapi nama + keterangan kabel, media/alat perekam, dan
+   umumnya dipakai di bisa diubah admin sendiri dari Data Lokasi
+   CCTV -> Atur Jenis Sistem CCTV. Hasilnya disimpan di app_settings
+   Supabase GTG kunci "laporan_kategori_sistem" (tanpa SQL baru) dan
+   dikirim bersama data ke admin + owner, jadi nama baru tampil sama
+   di form lokasi, daftar lokasi, ringkasan/riwayat owner, detail,
+   dan laporan A4. Belum pernah diubah = nama bawaan di bawah. */
+const KUNCI_SETTING_KATEGORI = "laporan_kategori_sistem";
+const KATEGORI_SISTEM_BAWAAN = [
+  { nilai: "analog", nama: "CCTV Analog",
+    kabel: "Kabel Koaksial + Kabel Power", perekam: "DVR (wajib)",
+    target: "Rumah/lokasi dengan sistem lama" },
+  { nilai: "ip-poe", nama: "IP Camera Pro (PoE)",
+    kabel: "1 Kabel LAN (data + listrik)", perekam: "NVR (wajib)",
+    target: "Kantor, gudang, lokasi besar, area luas" },
+  { nilai: "smart-wifi", nama: "Smart IP Camera",
+    kabel: "Tanpa kabel data (Wi-Fi) + kabel adaptor / baterai",
+    perekam: "MicroSD / Cloud (opsional ke NVR)",
+    target: "Rumah, toko kecil, lokasi kecil" },
+];
+function ringkasKategoriSistem(k) {
+  const perekam = String(k.perekam || "").split("(")[0].trim();
+  return perekam ? `${k.nama} · ${perekam}` : k.nama;
+}
+function kategoriSistemBawaan() {
+  return KATEGORI_SISTEM_BAWAAN.map((k) =>
+    ({ ...k, ringkas: ringkasKategoriSistem(k) }));
+}
+// Memeriksa + membersihkan kiriman admin/backup. Mengembalikan
+// { kategori } bila sah, atau { pesan } bila ada yang tidak benar:
+// ketiga jenis wajib ada tepat satu kali, semua kolom terisi,
+// nama tidak boleh sama antar jenis.
+function normalisasiKategoriSistem(daftar) {
+  if (!Array.isArray(daftar) || daftar.length !== KATEGORI_SISTEM_BAWAAN.length)
+    return { pesan: "Jenis sistem CCTV harus lengkap tiga jenis. Muat ulang halaman lalu coba lagi." };
+  const kolomSah = [
+    ["nama", "Nama jenis sistem CCTV", 80],
+    ["kabel", "Keterangan kabel yang dipakai", 160],
+    ["perekam", "Media/alat perekam", 120],
+    ["target", "Umumnya dipakai di", 160],
+  ];
+  const hasil = [];
+  for (const bawaan of KATEGORI_SISTEM_BAWAAN) {
+    const cocok = daftar.filter((k) => k && k.nilai === bawaan.nilai);
+    if (cocok.length !== 1)
+      return { pesan: `Jenis sistem CCTV "${bawaan.nama}" hilang atau dobel. Muat ulang halaman lalu coba lagi.` };
+    const bersih = { nilai: bawaan.nilai };
+    for (const [kolom, label, maks] of kolomSah) {
+      const nilai = String(cocok[0][kolom] || "").trim().replace(/\s+/g, " ");
+      if (!nilai)
+        return { pesan: `${label} untuk jenis "${bawaan.nama}" wajib diisi.` };
+      if (nilai.length > maks)
+        return { pesan: `${label} untuk jenis "${bawaan.nama}" terlalu panjang (maksimal ${maks} karakter).` };
+      bersih[kolom] = nilai;
+    }
+    bersih.ringkas = ringkasKategoriSistem(bersih);
+    hasil.push(bersih);
+  }
+  const namaUnik = new Set(hasil.map((k) => k.nama.toLowerCase()));
+  if (namaUnik.size !== hasil.length)
+    return { pesan: "Nama ketiga jenis sistem CCTV tidak boleh sama. Beri nama berbeda supaya admin dan owner tidak bingung." };
+  return { kategori: hasil };
+}
+// terbaca=false: pengaturan tidak bisa dibaca/diperiksa (tabel
+// app_settings belum ada, isi rusak, atau server Supabase gagal).
+// Tampilan tetap memakai nama bawaan; simpan/backup pengaman
+// memeriksa flag ini supaya ubahan admin tidak hilang diam-diam.
+async function bacaKategoriSistem() {
+  try {
+    const baris = await rest(
+      `app_settings?select=value&key=eq.${KUNCI_SETTING_KATEGORI}`);
+    if (!baris.length)
+      return { kategori: kategoriSistemBawaan(), terbaca: true, diubah: false };
+    const nilai = typeof baris[0].value === "string"
+      ? JSON.parse(baris[0].value || "null") : baris[0].value;
+    const hasil = normalisasiKategoriSistem(nilai);
+    if (!hasil.kategori)
+      return { kategori: kategoriSistemBawaan(), terbaca: false, diubah: false };
+    return { kategori: hasil.kategori, terbaca: true, diubah: true };
+  } catch {
+    return { kategori: kategoriSistemBawaan(), terbaca: false, diubah: false };
+  }
+}
+async function simpanKategoriSistem(kategori) {
+  await rest("app_settings?on_conflict=key", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates" },
+    body: JSON.stringify({ key: KUNCI_SETTING_KATEGORI,
+      value: JSON.stringify(kategori) }),
+  });
+}
+
 /* ---------- Panggilan Supabase (service_role, server saja) ---------- */
 async function supabase(jalur, opsi = {}) {
   const resp = await fetch(SUPABASE_URL + jalur, {
@@ -382,14 +477,18 @@ async function buatBackup(alasan) {
     } catch { fotoHilang.push(f.storage_path); }
   }
   const kodeOwnerCustom = await bacaKodeCustom(); // null = tak terbaca
+  const kategoriInfo = await bacaKategoriSistem();
   // Backup pengaman sebelum restore/hapus semua wajib UTUH: bila ada
   // file foto tidak terbaca atau kode owner tidak terbaca, batalkan
   // supaya tidak ada data yang terhapus tanpa jalan kembali.
-  if (alasan !== "manual" && (fotoHilang.length || kodeOwnerCustom === null)) {
-    throw new Error("Backup pengaman tidak utuh (" +
-      (fotoHilang.length ? fotoHilang.length + " file foto tidak terbaca" : "") +
-      (fotoHilang.length && kodeOwnerCustom === null ? " dan " : "") +
-      (kodeOwnerCustom === null ? "kode owner tidak terbaca" : "") +
+  if (alasan !== "manual" &&
+      (fotoHilang.length || kodeOwnerCustom === null || !kategoriInfo.terbaca)) {
+    const sebab = [
+      fotoHilang.length ? fotoHilang.length + " file foto tidak terbaca" : "",
+      kodeOwnerCustom === null ? "kode owner tidak terbaca" : "",
+      !kategoriInfo.terbaca ? "nama jenis sistem CCTV tidak terbaca" : "",
+    ].filter(Boolean).join(" dan ");
+    throw new Error("Backup pengaman tidak utuh (" + sebab +
       "). Proses dibatalkan, tidak ada data yang dihapus. " +
       "Periksa Supabase Storage lalu coba lagi.");
   }
@@ -400,6 +499,8 @@ async function buatBackup(alasan) {
       TABEL_BACKUP.map(([kunci]) => [kunci, data[kunci].length])),
     fotoHilang,
     data, kodeOwnerCustom,
+    kategoriSistem: kategoriInfo.kategori,
+    kategoriSistemTerbaca: kategoriInfo.terbaca,
   };
   const teks = JSON.stringify(isiBackup);
   const namaFile = namaFileBackup(alasan);
@@ -408,7 +509,8 @@ async function buatBackup(alasan) {
     Buffer.from(teks), "application/json");
   return { namaFile, jumlah: isiBackup.jumlah, fotoHilang,
     ukuran: Buffer.byteLength(teks),
-    kodeOwnerTerbaca: kodeOwnerCustom !== null };
+    kodeOwnerTerbaca: kodeOwnerCustom !== null,
+    kategoriSistemTerbaca: kategoriInfo.terbaca };
 }
 async function daftarBackupServer() {
   await pastikanBucket(BUCKET_BACKUP);
@@ -503,6 +605,15 @@ function periksaIsiBackup(isiBackup) {
     if (!String(f.storage_path || "").trim())
       return "Backup rusak: foto tanpa alamat file.";
   }
+  if (isiBackup.kategoriSistem !== undefined) {
+    const kategori = normalisasiKategoriSistem(isiBackup.kategoriSistem);
+    if (!kategori.kategori)
+      return "Backup rusak: nama/keterangan jenis sistem CCTV tidak sah. " +
+        kategori.pesan;
+    if (isiBackup.kategoriSistemTerbaca === false)
+      return "Backup tidak lengkap: nama jenis sistem CCTV saat backup " +
+        "dibuat tidak terbaca. Buat backup baru lalu restore dari backup itu.";
+  }
   if (isiBackup.kodeOwnerCustom !== null &&
       isiBackup.kodeOwnerCustom !== undefined &&
       typeof isiBackup.kodeOwnerCustom !== "object") {
@@ -583,7 +694,16 @@ async function terapkanRestore(isiBackup) {
       typeof isiBackup.kodeOwnerCustom === "object") {
     await simpanKodeCustom(isiBackup.kodeOwnerCustom);
   }
-  return { jumlah: Object.fromEntries(
+  // Backup lama (sebelum fitur rename) tidak punya bagian ini:
+  // saat itu yang berlaku nama bawaan, jadi restore mengembalikan
+  // nama bawaan. Backup pengaman sebelum restore tetap menyimpan
+  // nama ubahan admin bila perlu kembali.
+  const kategoriRestore = isiBackup.kategoriSistem !== undefined
+    ? normalisasiKategoriSistem(isiBackup.kategoriSistem).kategori
+    : kategoriSistemBawaan();
+  await simpanKategoriSistem(kategoriRestore);
+  return { kategoriSistem: kategoriRestore,
+    jumlah: Object.fromEntries(
       TABEL_BACKUP.map(([kunci]) => [kunci, d[kunci].length])),
     fotoDirestore, fotoTanpaIsi };
 }
@@ -743,7 +863,11 @@ module.exports = async (req, res) => {
     /* --- Data laporan (hanya yang sudah login) --- */
     if (req.method === "GET" && aksi === "data") {
       if (!sesi) return kirim(res, 401, { ok: false, pesan: "Belum masuk laporan. Masuk dulu dengan kode akses." });
-      return kirim(res, 200, { ok: true, villa: await ambilData(sesi) });
+      const [villa, kategoriInfo] = await Promise.all([
+        ambilData(sesi), bacaKategoriSistem(),
+      ]);
+      return kirim(res, 200, { ok: true, villa,
+        kategoriSistem: kategoriInfo.kategori });
     }
 
     if (req.method !== "POST") {
@@ -1133,6 +1257,37 @@ module.exports = async (req, res) => {
         pesan: `Kode owner buatan sendiri tersimpan untuk ${dasar.owner || "owner ini"} ` +
           `dan membuka ${milikOwner.length} lokasinya. Kode otomatis/lama owner ini tidak berlaku lagi. ` +
           "Kirim kode barunya ke owner lewat WhatsApp." });
+    }
+
+    /* --- Admin: rename jenis sistem CCTV sendiri ---
+       Nama + keterangan kabel/perekam/pemakaian ketiga jenis bisa
+       diubah admin; nilai internal tetap. "reset": true mengembalikan
+       nama bawaan. Owner menerima nama baru lewat aksi "data". */
+    if (aksi === "simpan-kategori-sistem") {
+      if (!wajibAdmin()) return;
+      if (!ambilKunciProses(res, "kategori-sistem")) {
+        return tolakSedangProses(res);
+      }
+      const hasil = body.reset === true
+        ? { kategori: kategoriSistemBawaan() }
+        : normalisasiKategoriSistem(body.kategoriSistem);
+      if (!hasil.kategori)
+        return kirim(res, 400, { ok: false, pesan: hasil.pesan });
+      try {
+        await simpanKategoriSistem(hasil.kategori);
+      } catch (e) {
+        return kirim(res, 503, { ok: false,
+          pesan: "Nama jenis sistem CCTV belum tersimpan: penyimpanan " +
+            "pengaturan server (app_settings Supabase GTG) tidak siap. " +
+            "Nama yang tampil sekarang tidak berubah. (" + e.message + ")" });
+      }
+      return kirim(res, 200, { ok: true, kategoriSistem: hasil.kategori,
+        pesan: body.reset === true
+          ? "Nama dan keterangan jenis sistem CCTV dikembalikan ke bawaan. " +
+            "Tampilan admin, owner, dan laporan memakai nama bawaan lagi."
+          : "Nama dan keterangan jenis sistem CCTV tersimpan. Nama baru " +
+            "langsung tampil di Data Lokasi CCTV, tampilan owner, detail " +
+            "laporan, dan laporan ringkas A4." });
     }
 
     /* --- Admin: simpan laporan satu lokasi satu tanggal --- */

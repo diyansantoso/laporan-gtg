@@ -100,6 +100,20 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   tampilan kartu/daftar/tabel bisa diganti, pilihan tersimpan);
   form tambah lokasi dibuka lewat tombol + Tambah Lokasi
   (#/admin/villa/baru), bukan tampil duluan.
+  Jenis sistem CCTV bisa di-rename admin sendiri (Data Lokasi CCTV ->
+  Atur Jenis Sistem CCTV, #/admin/kategori-cctv): nama + keterangan
+  kabel yang dipakai, media/alat perekam, dan umumnya dipakai di
+  ketiga jenis (nilai internal analog/ip-poe/smart-wifi tetap, data
+  lokasi lama tidak diubah). Tersimpan di app_settings kunci
+  laporan_kategori_sistem (tanpa SQL baru), dikirim bersama aksi
+  data ke admin + owner, dan nama baru tampil sama di form/daftar
+  lokasi admin, ringkasan/riwayat/detail owner, detail laporan, dan
+  lembar ringkas A4. Nama ketiga jenis tidak boleh sama, semua kolom
+  wajib terisi; ada tombol Kembalikan ke Nama Bawaan. Backup ikut
+  menyimpan nama jenis sistem ini dan restore mengembalikannya
+  (backup lama tanpa bagian ini = nama bawaan); bersihkan semua data
+  tidak menghapus nama jenis sistem (pengaturan admin, bukan data
+  pelanggan), backup pengaman tetap menyimpannya.
   Backup & Restore (menu admin #/admin/backup, hanya admin): backup
   JSON lengkap (semua tabel laporan_* + isi file foto base64 + hash
   kode owner custom) disimpan di bucket Storage privat laporan-backup

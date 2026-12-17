@@ -32,9 +32,14 @@ const LABEL_KAPAN = {
   "Pantau": "Dipantau saja",
 };
 
-// Pilihan kategori kamera saat data lokasi dibuat (sekali).
-// kabel/perekam/target ditampilkan sebagai keterangan pilihan di form admin;
-// ringkas yang tampil ringkas ke owner.
+// Pilihan jenis sistem CCTV saat data lokasi dibuat (sekali).
+// Nama + keterangan kabel/perekam/pemakaian di bawah adalah bawaan;
+// admin bisa mengubahnya sendiri dari Data Lokasi CCTV -> Atur Jenis
+// Sistem CCTV. Hasil ubahan disimpan server (app_settings) dan
+// diterapkan ke daftar ini setiap data dimuat, jadi nama baru tampil
+// sama di admin, owner, detail, dan laporan A4. Nilai internal
+// (analog/ip-poe/smart-wifi) tidak berubah supaya data lokasi lama
+// tetap menunjuk jenis yang sama.
 const KATEGORI_KAMERA = [
   { nilai: "analog", nama: "CCTV Analog",
     kabel: "Kabel Koaksial + Kabel Power", perekam: "DVR (wajib)",
@@ -47,6 +52,26 @@ const KATEGORI_KAMERA = [
     perekam: "MicroSD / Cloud (opsional ke NVR)",
     target: "Rumah, toko kecil, lokasi kecil", ringkas: "Smart IP Camera \u00b7 MicroSD / Cloud" },
 ];
+const KATEGORI_KAMERA_BAWAAN = KATEGORI_KAMERA.map((k) => ({ ...k }));
+function ringkasKategori(k) {
+  // Label singkat laporan: nama + media perekam tanpa keterangan
+  // dalam kurung, mis. "CCTV Analog \u00b7 DVR".
+  const perekam = String(k.perekam || "").split("(")[0].trim();
+  return perekam ? `${k.nama} \u00b7 ${perekam}` : k.nama;
+}
+function terapkanKategoriSistem(daftar) {
+  if (!Array.isArray(daftar)) return;
+  for (const bawaan of KATEGORI_KAMERA_BAWAAN) {
+    const k = KATEGORI_KAMERA.find((x) => x.nilai === bawaan.nilai);
+    const ubahan = daftar.find((x) => x && x.nilai === bawaan.nilai);
+    const sumber = ubahan || bawaan;
+    for (const kolom of ["nama", "kabel", "perekam", "target"]) {
+      const nilai = String(sumber[kolom] || "").trim();
+      if (nilai) k[kolom] = nilai;
+    }
+    k.ringkas = ringkasKategori(k);
+  }
+}
 function kategoriKamera(nilai) {
   return KATEGORI_KAMERA.find((k) => k.nilai === nilai) || null;
 }

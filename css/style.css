@@ -298,6 +298,24 @@ figure.foto { margin: 0; }
 .sistem-cctv { margin-top: 12px; }
 @media (max-width: 760px) { .kategori-grid { grid-template-columns: 1fr; } }
 
+/* Atur Jenis Sistem CCTV (rename oleh admin) */
+.aksi-kepala-villa { flex-wrap: wrap; }
+.grid-kategori-sistem {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 14px; margin: 18px 0 6px;
+}
+.kartu-kategori-sistem {
+  border: 2px solid var(--garis); border-radius: 14px;
+  padding: 16px; margin: 0; background: #fbfdff; min-width: 0;
+}
+.kartu-kategori-sistem legend {
+  font-weight: 800; color: var(--navy); padding: 0 6px;
+}
+.kartu-kategori-sistem textarea { resize: vertical; }
+@media (max-width: 980px) {
+  .grid-kategori-sistem { grid-template-columns: 1fr; }
+}
+
 /* ---------- Edit / hapus villa (admin) ---------- */
 .tombol.bahaya { background: var(--merah); color: #fff; border-color: var(--merah); }
 .zona-bahaya { border-color: #f3c2c2; margin-top: 18px; }

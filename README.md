@@ -15,14 +15,22 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
 
 ## Alur sistem
 1. **Data lokasi dibuat sekali** (Admin → Data Lokasi CCTV → tombol + Tambah Lokasi; daftar lokasi tampil dulu dan tampilannya bisa diganti kartu/daftar/tabel): nama, area, owner,
-   jenis sistem CCTV terpasang (CCTV Analog/DVR, IP Camera Pro PoE/NVR,
-   Smart IP Camera Wi-Fi MicroSD/Cloud), jumlah kamera terpasang,
+   jenis sistem CCTV terpasang (bawaan: CCTV Analog/DVR, IP Camera Pro
+   PoE/NVR, Smart IP Camera Wi-Fi MicroSD/Cloud), jumlah kamera terpasang,
    nama/lokasi kamera otomatis Cam 1, Cam 2,
    dst. (bisa diganti nama lokasi). Admin bisa **Edit Lokasi** kapan saja
    (nama, area, owner, kategori, jumlah, nama kamera) — kode owner dan
    riwayat laporan tidak berubah — dan **Hapus Lokasi** permanen dengan
    konfirmasi ketik `DELETE` atau nama lokasi persis (riwayat + foto lokasi
-   itu ikut terhapus, lokasi lain aman).
+   itu ikut terhapus, lokasi lain aman). **Nama jenis sistem CCTV bisa
+   di-rename admin sendiri** (Data Lokasi CCTV → **Atur Jenis Sistem CCTV**):
+   nama + keterangan kabel yang dipakai, media/alat perekam, dan umumnya
+   dipakai di ketiga jenis; nilai internal tetap, tersimpan server
+   (`app_settings` kunci `laporan_kategori_sistem`, tanpa SQL baru), dan
+   nama baru tampil sama di admin, owner (ringkasan/riwayat/detail), dan
+   laporan ringkas A4. Tombol **Kembalikan ke Nama Bawaan** tersedia.
+   Backup ikut menyimpan nama jenis sistem ini; restore mengembalikannya
+   (backup lama tanpa bagian ini mengembalikan nama bawaan).
 2. **Input Pengecekan (Admin)** tiap tanggal 16 dan 30/1: pilih tanggal
    pengecekan → pilih lokasi yang dicek → tiap item (tiap kamera, putar ulang
    rekaman, lama rekaman tersimpan, pantau CCTV dari HP owner, kondisi alat
@@ -65,7 +73,9 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      Detail rapi: ringkasan → rekomendasi + keputusan
      Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →
      foto bukti asli (tanpa foto, bagian ini disembunyikan) → kesimpulan.
-     Istilah teknis kabel/DVR tidak tampil ke owner. Tombol
+     Jenis sistem CCTV yang terpasang (nama hasil rename admin + keterangan
+     kabel/perekam/pemakaian) tampil di detail owner; detail teknis lain
+     (IP, password, model alat) tidak tampil. Tombol
      **Unduh Laporan A4** pada kartu ringkasan membuka lembar ukuran kertas
      A4 yang sama persis dengan laporan ringkas admin per tanggal,
      hanya berisi semua lokasi owner itu dalam satu tanggal; owner bisa
@@ -88,7 +98,8 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
 Menu **Backup & Restore** (`#/admin/backup`, hanya admin):
 - **Buat & Unduh Backup**: satu file JSON berisi semua data lokasi,
   kamera, laporan, item, rekomendasi, foto bukti (isi file foto ikut),
-  dan hash kode owner buatan sendiri. File juga tersimpan di bucket
+  hash kode owner buatan sendiri, dan nama jenis sistem CCTV hasil
+  rename admin. File juga tersimpan di bucket
   Storage privat `laporan-backup` dan terdaftar di halaman itu untuk
   diunduh/direstore lagi. File backup bersifat pribadi (data pelanggan),
   simpan di tempat aman, jangan dibagikan.
