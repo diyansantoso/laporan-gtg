@@ -14,6 +14,11 @@
 const isi = document.getElementById("isi");
 const KUNCI_ADMIN = "laporanGtgAdminV1";
 const FOTO_MAKS_PER_LAPORAN = 12; // sama dengan batas server api/laporan.js
+// Foto yang sudah dipilih di HP disimpan di memori halaman: menekan
+// Simpan Laporan / mengganti tanggal-lokasi menggambar ulang form dan
+// dulu pilihan foto ikut hilang, sehingga unggah terasa "tidak bisa".
+let fotoDipilihAdmin = [];
+let fotoKetAdmin = "Layar monitor — semua kamera tampil";
 
 /* ---------- Sesi login + data server ---------- */
 let sesi = null;          // {peran: "admin"|"owner", nama, villaId, ownerKey}
@@ -24,12 +29,24 @@ let villaServer = [];     // lokasi asli dari database (setelah login)
 let dataOwnerServer = []; // Data Owner (admin saja): owner dibuat dulu,
                           // lokasi memilih owner, kamera mengikuti lokasi
 let statusServer = null;  // {database, adminSiap}
-async function api(aksi, body) {
-  const resp = await fetch("/api/laporan?aksi=" + aksi, body === undefined
-    ? { credentials: "same-origin" }
-    : { method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body) });
+async function api(aksi, body, batasMs) {
+  // Di HP jaringan bisa menggantung: beri batas waktu supaya tombol
+  // tidak mati selamanya dan admin dapat pesan yang jelas.
+  const pengendali = batasMs && window.AbortController ? new AbortController() : null;
+  const pewaktu = pengendali
+    ? setTimeout(() => pengendali.abort(), batasMs) : null;
+  let resp;
+  try {
+    resp = await fetch("/api/laporan?aksi=" + aksi, body === undefined
+      ? { credentials: "same-origin", signal: pengendali?.signal }
+      : { method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body), signal: pengendali?.signal });
+  } catch (e) {
+    if (e?.name === "AbortError")
+      throw new Error("jaringan HP terlalu lambat/terputus, coba lagi di sinyal/Wi-Fi yang lebih baik");
+    throw new Error("tidak bisa menghubungi server, periksa internet HP lalu coba lagi");
+  } finally { if (pewaktu) clearTimeout(pewaktu); }
   const hasil = await resp.json().catch(() => ({}));
   if (!resp.ok || hasil.ok === false)
     throw new Error(hasil.pesan || "Server tidak menjawab (" + resp.status + ").");
@@ -1727,22 +1744,27 @@ function halamanAdmin() {
         : "Sesudah tersimpan, lanjutkan lokasi berikutnya yang dicek pada tanggal yang sama. Laporan ringkas semua lokasi tanggal itu tersusun otomatis."}</p>
       <h2 id="langkah5" class="judul-langkah">5. Foto Bukti Pengecekan (lokasi asli, sesudah hasil cek tersimpan)</h2>
       ${galeriFotoAdmin}
+      ${!villaDipilih?.asli
+        ? `<div class="peringatan perhatian"><div class="ikon">!</div><div><p>Foto bukti hanya bisa diunggah untuk <strong>lokasi asli</strong>. Daftarkan data lokasi asli dulu lewat Data Lokasi CCTV.</p></div></div>`
+        : !laporanAda
+        ? `<div class="peringatan perhatian"><div class="ikon">!</div><div><p>Laporan <strong>${esc(villaDipilih.nama)}</strong> tanggal <strong>${labelTanggal(admin.tanggalISO)}</strong> <strong>belum tersimpan</strong>, jadi foto belum bisa diunggah. Boleh pilih fotonya dulu di bawah, lalu tekan <strong>Simpan Laporan</strong> — pilihan foto tidak hilang — sesudah itu tekan Unggah Semua Foto Bukti.</p></div></div>`
+        : `<div class="peringatan normal"><div class="ikon">&#10003;</div><div><p>Laporan tanggal ini sudah tersimpan. Pilih foto dari HP, lalu tekan <strong>Unggah Semua Foto Bukti</strong>.</p></div></div>`}
       <div class="grid-form">
-        <label>Jenis foto bukti <select id="fotoKet">
-          <option>Layar monitor — semua kamera tampil</option>
-          <option>Alat perekam &amp; area perangkat</option>
-          <option>Kondisi kamera bermasalah — sebelum perbaikan</option>
-          <option>Kondisi kamera bermasalah — sesudah perbaikan</option>
-          <option>Foto bukti pengecekan lainnya</option>
+        <label>Jenis foto bukti <select id="fotoKet" onchange="fotoKetAdmin=this.value">
+          ${["Layar monitor — semua kamera tampil","Alat perekam & area perangkat","Kondisi kamera bermasalah — sebelum perbaikan","Kondisi kamera bermasalah — sesudah perbaikan","Foto bukti pengecekan lainnya"].map((k) =>
+            `<option ${k === fotoKetAdmin ? "selected" : ""}>${esc(k)}</option>`).join("")}
         </select></label>
-        <label>Pilih beberapa foto dari HP/kamera <input id="fotoFile" type="file" accept="image/*" multiple
-          onchange="tampilInfoFoto(this)"></label>
+        <label class="label-foto-file">Pilih foto dari HP (boleh lebih dari 1)
+          <input id="fotoFile" class="input-foto-file" type="file" accept="image/*,.heic,.heif" multiple
+          onchange="tampilInfoFoto(this)">
+          <small>Ketuk kotak di atas, lalu pilih foto dari galeri/kamera HP. Format JPG/PNG/WebP paling aman; foto HEIC iPhone/Samsung dicoba dikonversi otomatis.</small></label>
       </div>
-      <p class="catatan-kecil" id="fotoInfo">Bisa pilih lebih dari 1 foto sekaligus (maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi). Tiap foto otomatis dikompres di HP/browser
-        sebelum unggah (lebar maks 1600px, JPEG, target di bawah 500 KB, tetap
-        terbaca) supaya hemat tempat penyimpanan. Hindari foto yang memuat tamu/pengunjung.</p>
-      <p class="aksi-baris"><button class="tombol" type="button" ${sisaFoto ? "" : "disabled"}
-        onclick="unggahFotoAdmin(this)">${sisaFoto ? "Unggah Semua Foto Bukti" : "Batas Foto Bukti Tercapai"}</button></p>
+      <p class="catatan-kecil" id="fotoInfo">${fotoDipilihAdmin.length
+        ? `${fotoDipilihAdmin.length} foto sudah dipilih dan tetap tersimpan di halaman ini walau laporan disimpan dulu. Tekan Unggah Semua Foto Bukti untuk mengunggahnya.`
+        : `Bisa pilih lebih dari 1 foto sekaligus (maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi). Tiap foto otomatis dikompres di HP/browser sebelum unggah (lebar maks 1600px, JPEG, target di bawah 500 KB, tetap terbaca) supaya hemat tempat penyimpanan. Hindari foto yang memuat tamu/pengunjung.`}</p>
+      <div id="fotoPesan" aria-live="polite"></div>
+      <p class="aksi-baris"><button class="tombol besar tombol-unggah-foto" type="button" ${sisaFoto ? "" : "disabled"}
+        onclick="unggahFotoAdmin(this)">${!sisaFoto ? "Batas Foto Bukti Tercapai" : fotoDipilihAdmin.length ? `Unggah ${fotoDipilihAdmin.length} Foto Bukti` : "Unggah Semua Foto Bukti"}</button></p>
       <p class="aksi-baris">
         <button class="tombol" type="button" onclick="unduhCadanganAdmin(this)">Unduh Cadangan Data Input Contoh (JSON)</button>
       </p>
@@ -1856,20 +1878,58 @@ function formatUkuran(byte) {
     return (byte / 1024).toFixed(0).replace(".", ",") + " KB";
   return (byte / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
 }
+function mimeFotoDariFile(file) {
+  // Sebagian HP memberi type kosong / HEIC: kenali dari akhiran nama juga.
+  const tipe = String(file?.type || "").toLowerCase();
+  if (tipe.startsWith("image/")) return tipe;
+  const akhiran = String(file?.name || "").toLowerCase().match(/\.(jpe?g|png|webp|heic|heif)$/)?.[1];
+  return { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+    webp: "image/webp", heic: "image/heic", heif: "image/heif" }[akhiran] || "";
+}
+function pesanFotoAdmin(teks, berhasil) {
+  // Pesan unggah tampil DI langkah 5 (tempat admin berada di HP),
+  // bukan hanya di atas halaman yang tidak terlihat dari bawah.
+  const kotak = document.getElementById("fotoPesan");
+  if (kotak) kotak.innerHTML =
+    `<div class="peringatan ${berhasil ? "normal" : "perhatian"}"><div class="ikon">${berhasil ? "&#10003;" : "!"}</div><div><p>${teks}</p></div></div>`;
+  document.getElementById("langkah5")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 function tampilInfoFoto(input) {
   const info = document.getElementById("fotoInfo");
   const daftar = [...(input.files || [])];
-  if (!info || !daftar.length) return;
+  fotoDipilihAdmin = daftar; // tetap ada sesudah form digambar ulang
+  if (!info) return;
+  if (!daftar.length) {
+    info.textContent = "Belum ada foto dipilih. Ketuk kotak Pilih foto dari HP di atas.";
+    return;
+  }
   const total = daftar.reduce((n, f) => n + f.size, 0);
   const nama = daftar.slice(0, 4).map((f) => f.name).join(", ") +
     (daftar.length > 4 ? `, dan ${daftar.length - 4} foto lainnya` : "");
+  const bukanFoto = daftar.filter((f) => !mimeFotoDariFile(f));
+  const terlaluBesar = daftar.filter((f) => f.size > 25 * 1024 * 1024);
   info.textContent = `${daftar.length} foto dipilih (${formatUkuran(total)}): ${nama}. ` +
-    "Saat diunggah tiap foto dikompres otomatis: lebar maks 1600px, JPEG, " +
+    (bukanFoto.length ? `${bukanFoto.length} file bukan foto (pakai JPG/PNG/WebP). ` : "") +
+    (terlaluBesar.length ? `${terlaluBesar.length} foto di atas 25 MB, perkecil dulu. ` : "") +
+    "Tekan Unggah Semua Foto Bukti; tiap foto dikompres otomatis: lebar maks 1600px, JPEG, " +
     `target di bawah 500 KB per foto. Maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi.`;
+  const tombol = document.querySelector(".tombol-unggah-foto");
+  if (tombol && !tombol.disabled)
+    tombol.textContent = `Unggah ${daftar.length} Foto Bukti`;
 }
 async function bacaGambar(file) {
   // createImageBitmap menghormati orientasi foto HP (EXIF).
   if (window.createImageBitmap) {
+    // Foto HP besar (48MP) bisa membuat browser HP kehabisan memori
+    // saat didekode penuh: untuk file besar minta hasil maks 1600px.
+    if (file.size > 2 * 1024 * 1024) {
+      try {
+        const bmp = await createImageBitmap(file,
+          { imageOrientation: "from-image", resizeWidth: FOTO_LEBAR_MAKS, resizeQuality: "high" });
+        return { sumber: bmp, lebar: bmp.width, tinggi: bmp.height,
+          tutup: () => bmp.close?.() };
+      } catch { /* coba cara biasa di bawah */ }
+    }
     try {
       const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
       return { sumber: bmp, lebar: bmp.width, tinggi: bmp.height,
@@ -1903,13 +1963,21 @@ async function kompresFoto(file) {
   try {
     gambar = await bacaGambar(file);
   } catch {
-    if (file.size <= FOTO_TARGET_BYTE)
-      return { blob: file, mime: file.type || "image/jpeg", dikompres: false };
+    const mime = mimeFotoDariFile(file);
+    // JPG/PNG/WebP yang tidak bisa didekode tapi muat batas kirim
+    // server (base64) tetap bisa diunggah apa adanya.
+    if (["image/jpeg", "image/png", "image/webp"].includes(mime) &&
+        file.size <= 3 * 1024 * 1024)
+      return { blob: file, mime, dikompres: false };
+    if (mime === "image/heic" || mime === "image/heif")
+      throw new Error("foto HEIC ini tidak bisa dibaca browser HP ini. " +
+        "Ubah pengaturan kamera HP ke format JPG (iPhone: Pengaturan > Kamera > Format > Paling Kompatibel), " +
+        "atau buka foto lalu screenshot/simpan sebagai JPG, kemudian unggah lagi.");
     throw new Error("format foto ini tidak bisa dibaca browser untuk " +
       "dikompres. Simpan/ekspor dulu sebagai JPG, lalu unggah lagi.");
   }
   try {
-    if (file.type === "image/jpeg" && file.size <= FOTO_TARGET_BYTE &&
+    if (mimeFotoDariFile(file) === "image/jpeg" && file.size <= FOTO_TARGET_BYTE &&
         gambar.lebar <= FOTO_LEBAR_MAKS)
       return { blob: file, mime: "image/jpeg", dikompres: false };
     const lebarAwal = Math.min(FOTO_LEBAR_MAKS, gambar.lebar);
@@ -1927,7 +1995,10 @@ async function kompresFoto(file) {
         : gagal(new Error("kompresi foto gagal")), "image/jpeg", kualitas);
     });
     // Mulai kualitas 0,8; turun bertahap hanya bila masih > 500 KB.
-    let blob = await buatJpeg(lebarAwal, 0.8);
+    // Canvas HP kadang gagal di ukuran besar: coba lebar lebih kecil.
+    let blob;
+    try { blob = await buatJpeg(lebarAwal, 0.8); }
+    catch { blob = await buatJpeg(Math.min(lebarAwal, 1024), 0.7); }
     const langkah = [
       [lebarAwal, 0.7], [lebarAwal, 0.6],
       [Math.min(lebarAwal, 1280), 0.65],
@@ -1940,8 +2011,9 @@ async function kompresFoto(file) {
     }
     // Hasil kompres lebih besar dari aslinya yang sudah kecil:
     // pakai file asli saja.
-    if (blob.size >= file.size && file.size <= FOTO_TARGET_BYTE)
-      return { blob: file, mime: file.type || "image/jpeg", dikompres: false };
+    if (blob.size >= file.size && file.size <= FOTO_TARGET_BYTE &&
+        ["image/jpeg", "image/png", "image/webp"].includes(mimeFotoDariFile(file)))
+      return { blob: file, mime: mimeFotoDariFile(file), dikompres: false };
     return { blob, mime: "image/jpeg", dikompres: true };
   } finally {
     gambar.tutup();
@@ -1952,28 +2024,31 @@ async function unggahFotoAdmin(tombol) {
   if (!selesai) return; // klik kedua saat mengunggah: abaikan
   try {
     const v = villaAdmin();
-    const daftarFile = [...(document.getElementById("fotoFile")?.files || [])];
-    if (!v?.asli) { admin.pesan = "Foto bukti pengecekan hanya untuk lokasi asli. Daftarkan data lokasi asli dulu."; halamanAdmin(); return; }
-    if (!daftarFile.length) { admin.pesan = "Pilih foto bukti dari HP/kamera dulu. Bisa pilih lebih dari 1 foto sekaligus."; halamanAdmin(); return; }
+    const dariInput = [...(document.getElementById("fotoFile")?.files || [])];
+    const daftarFile = dariInput.length ? dariInput : fotoDipilihAdmin;
+    if (!v?.asli) { pesanFotoAdmin("Foto bukti pengecekan hanya untuk <strong>lokasi asli</strong>. Daftarkan data lokasi asli dulu lewat menu Data Lokasi CCTV."); return; }
+    if (!daftarFile.length) { pesanFotoAdmin("Belum ada foto dipilih. Ketuk kotak <strong>Pilih foto dari HP</strong> di atas, pilih fotonya (boleh lebih dari 1), lalu tekan Unggah."); return; }
     const laporanAda = laporanSudahAdaAdmin(v, admin.tanggalISO);
     if (!laporanAda) {
-      admin.pesan = "Simpan hasil pengecekan dulu, lalu unggah foto bukti untuk lokasi dan tanggal itu.";
-      halamanAdmin(); window.scrollTo(0, 0); return;
+      pesanFotoAdmin(`Laporan <strong>${esc(v.nama)}</strong> tanggal <strong>${labelTanggal(admin.tanggalISO)}</strong> belum tersimpan. ` +
+        `${daftarFile.length} foto pilihan Anda <strong>tidak hilang</strong>: tekan tombol <strong>Simpan Laporan</strong> di bar bawah layar, ` +
+        "lalu kembali ke langkah 5 ini dan tekan Unggah lagi.");
+      return;
     }
     const sudahAda = laporanAda.foto?.length || 0;
     const sisa = FOTO_MAKS_PER_LAPORAN - sudahAda;
     if (sisa <= 0) {
-      admin.pesan = `Foto bukti laporan ini sudah ${sudahAda} foto (batas maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi).`;
-      halamanAdmin(); window.scrollTo(0, 0); return;
+      pesanFotoAdmin(`Foto bukti laporan ini sudah ${sudahAda} foto (batas maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi).`);
+      return;
     }
     if (daftarFile.length > sisa) {
-      admin.pesan = `Terlalu banyak foto dipilih: laporan ini sudah punya ${sudahAda} foto, ` +
-        `maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi, jadi pilih paling banyak ${sisa} foto lagi.`;
-      halamanAdmin(); window.scrollTo(0, 0); return;
+      pesanFotoAdmin(`Terlalu banyak foto dipilih: laporan ini sudah punya ${sudahAda} foto, ` +
+        `maksimal ${FOTO_MAKS_PER_LAPORAN} foto per laporan lokasi, jadi pilih paling banyak ${sisa} foto lagi.`);
+      return;
     }
-    const keterangan = document.getElementById("fotoKet").value;
+    const keterangan = document.getElementById("fotoKet")?.value || fotoKetAdmin;
     let terunggah = 0, duplikat = 0, totalAsli = 0, totalKompres = 0;
-    const gagal = [];
+    const gagal = []; const fileGagal = [];
     // Unggah satu per satu: tiap foto dikompres dulu, urutan foto
     // mengikuti urutan pilihan, dan satu foto gagal tidak membatalkan
     // foto lain yang berhasil.
@@ -1982,8 +2057,8 @@ async function unggahFotoAdmin(tombol) {
       if (tombol) tombol.textContent =
         `Mengunggah foto ${i + 1} dari ${daftarFile.length}…`;
       try {
-        if (!file.type.startsWith("image/"))
-          throw new Error("file yang dipilih bukan foto");
+        if (!mimeFotoDariFile(file))
+          throw new Error("file yang dipilih bukan foto (pakai JPG/PNG/WebP)");
         if (file.size > 25 * 1024 * 1024)
           throw new Error("foto asli terlalu besar, maksimal 25 MB sebelum dikompres");
         const hasilKompres = await kompresFoto(file);
@@ -1995,12 +2070,12 @@ async function unggahFotoAdmin(tombol) {
         });
         const hasil = await api("unggah-foto", { villaId: v.id,
           tanggalISO: admin.tanggalISO, keterangan, dataBase64,
-          mime: hasilKompres.mime });
+          mime: hasilKompres.mime }, 90000);
         totalAsli += file.size;
         totalKompres += hasilKompres.blob.size;
         if (hasil.sudahAda) duplikat += 1; else terunggah += 1;
       } catch (e) {
-        gagal.push(`${esc(file.name)}: ${esc(e.message)}`);
+        gagal.push(`${esc(file.name)}: ${esc(e.message)}`); fileGagal.push(file);
       }
     }
     await muatServer().catch(() => {});
@@ -2012,11 +2087,16 @@ async function unggahFotoAdmin(tombol) {
       bagian.push(`sekarang ada ${totalSekarang} dari ${FOTO_MAKS_PER_LAPORAN} foto pada laporan ini`);
     if (terunggah || duplikat)
       bagian.push(`ukuran ${formatUkuran(totalAsli)} → ${formatUkuran(totalKompres)} sesudah kompresi di browser`);
+    // Foto yang gagal tetap dipilih supaya bisa dicoba lagi tanpa memilih ulang.
+    fotoDipilihAdmin = fileGagal;
+    const sesiHabis = gagal.some((g) => /admin|masuk|sesi|401/i.test(g));
     admin.pesan = (bagian.length ? bagian.join("; ") + ". " : "") +
-      (gagal.length ? `Gagal: ${gagal.join("; ")}.` :
+      (gagal.length ? `Gagal: ${gagal.join("; ")}.` +
+        (sesiHabis ? " Sesi admin mungkin habis: buka /admin, masuk lagi dengan kode admin, lalu unggah ulang." : "") :
         "Owner lokasi ini bisa melihat semua foto di detail hasil pengecekan.");
     halamanAdmin();
-    window.scrollTo(0, 0);
+    // Tetap di langkah 5 supaya hasil/gagalnya langsung terlihat di HP.
+    pesanFotoAdmin(admin.pesan, !gagal.length);
   } finally { selesai(); }
 }
 async function kirimKeputusan(cekId, keputusan, tombol) {

@@ -946,3 +946,19 @@ a.baris-singkat-owner:focus-visible .buka { transform: translateX(3px); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .isi::before, .isi::after { display: none !important; }
 }
+
+/* Upload foto bukti dari HP: kotak pilih foto besar mudah diketuk,
+   tombol unggah selebar layar, dan ruang bawah supaya bar Simpan
+   melayang tidak menutupi langkah 5 saat digulir di HP. */
+.kartu-form .input-foto-file {
+  min-height: 64px; padding: 16px 14px; font-size: 16px;
+  border: 2px dashed var(--teal); background: var(--teal-muda);
+  border-radius: 14px; cursor: pointer;
+}
+.label-foto-file small { font-weight: 400; color: var(--teks-lembut); line-height: 1.45; }
+.tombol-unggah-foto { min-height: 56px; }
+@media (max-width: 760px) {
+  .tombol-unggah-foto { width: 100%; justify-content: center; font-size: 17px; }
+  .kartu-form { padding-bottom: 190px; }
+  .judul-langkah { scroll-margin-top: 140px; }
+}

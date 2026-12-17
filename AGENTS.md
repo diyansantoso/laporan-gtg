@@ -139,7 +139,12 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   dikompres di browser lalu diunggah satu per satu mengikuti urutan
   pilihan (urutan tersimpan berurutan, bukan acak); foto yang sama
   tidak digandakan, satu foto gagal tidak membatalkan foto lain.
-  Galeri foto tersimpan tampil di form admin; detail owner/admin
+  Galeri foto tersimpan tampil di form admin; pilihan foto HP disimpan
+  di memori halaman (tidak hilang saat Simpan Laporan menggambar ulang
+  form, foto gagal tetap dipilih untuk dicoba lagi), pesan unggah tampil
+  di langkah 5, status laporan belum/sudah tersimpan dijelaskan di
+  langkah 5, HEIC/type kosong dikenali dari akhiran nama, dan bar
+  Simpan melayang tidak menutupi langkah 5 di HP; detail owner/admin
   menampilkan semua foto bernomor (klik = ukuran penuh) dan lembar
   A4 detail mencetaknya 3 kolom utuh tidak terpotong. Backup ikut
   menyimpan isi semua foto dan restore mengembalikannya.
