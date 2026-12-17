@@ -7,7 +7,7 @@ it.gtg.my.id) atau Cloudflare Pages. DNS tidak diubah sebelum Diyan setuju.
 1. Buka vercel.com → Add New → Project → Import repo `diyansantoso/laporan-gtg`.
 2. Framework Preset: Other. Build Command kosong, Output Directory kosong (root).
 3. Deploy. Cek alamat `*.vercel.app` yang diberikan: halaman Semua Lokasi tampil,
-   klik lokasi, riwayat, Print A4.
+   klik lokasi, riwayat, Print/Unduh.
 4. Project → Settings → Domains → Add `laporan.gtg.my.id`.
    Vercel menampilkan record DNS yang harus dibuat (biasanya CNAME
    `laporan` → `cname.vercel-dns.com`; ikuti persis yang tampil di layar).

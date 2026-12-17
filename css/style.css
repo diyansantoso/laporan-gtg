@@ -1248,8 +1248,8 @@ body.lightbox-terbuka { overflow: hidden; }
   .owner-ringkas { font-size: 17px; line-height: 1.5; margin-top: 16px; }
   .pilih-tanggal-ringkas { margin-top: 16px; padding-top: 14px; }
   .pilih-tanggal-ringkas select { min-height: 52px; }
-  /* Aksi ringkasan: Unduh A4 selebar kartu, Riwayat + Hubungi Kami
-     dua kolom di bawahnya (pratinjau: A4 penuh, Hubungi Kami penuh) */
+  /* Aksi ringkasan: tombol Unduh selebar kartu, Hubungi Kami
+     di bawahnya selebar kartu juga */
   .owner-hero .hero-aksi {
     display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
   }
@@ -1336,9 +1336,6 @@ body.lightbox-terbuka { overflow: hidden; }
   justify-self: start; margin-top: 6px; min-height: 48px;
   background: #f59e0b; border-color: transparent; color: #1c1005; font-weight: 800;
 }
-/* Tombol unduh ringkasan: judul + keterangan tanggal/PDF kecil */
-.tombol-unduh-ringkas { flex-direction: column; gap: 1px; line-height: 1.2; }
-.tombol-unduh-ringkas small { font-size: 12.5px; font-weight: 700; opacity: .85; }
 
 /* ---------- Tanda tangan teknisi + owner, dokumen terkunci ---------- */
 .ttd-gambar {
@@ -1379,7 +1376,7 @@ body.lightbox-terbuka { overflow: hidden; }
    Temuan Penting dulu terpotong kanan dan kata patah di tengah.
    Sekarang tiap baris jadi satu kartu bertumpuk rapi dengan label
    kolomnya (data-label), status utuh, tanpa geser menyamping.
-   Desktop tetap tabel seperti semula, dan cetak/Print A4 tetap
+   Desktop tetap tabel seperti semula, dan cetak/Print tetap
    tabel A4 (dipulihkan di css/print.css). Foto bukti tidak diubah. */
 @media (max-width: 760px) {
   .lembar .tabel-bungkus { overflow: visible; max-width: 100%; }

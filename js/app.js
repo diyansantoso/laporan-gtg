@@ -407,7 +407,7 @@ function mulaiProses(kunci, tombol, teksProses) {
     });
   };
 }
-// Print A4 / Unduh PDF: satu klik saja, tombol mati sebentar.
+// Print / Unduh: satu klik saja, tombol mati sebentar.
 // Judul dokumen dibersihkan dari judul lembar laporan (tanpa alamat
 // situs/tanggal jam) supaya nama file PDF rapi; header/footer tepi
 // kertas dimatikan lewat @page margin: 0 di css/print.css.
@@ -952,7 +952,7 @@ async function hapusTandaTanganTeknisi(tombol) {
    pantauan HP, alat perekam), supaya jumlahnya tidak bertentangan
    dengan status keseluruhan. Bukan menu sendiri: tab/filter di
    laporan owner dan admin, supaya owner tetap sederhana. Lembarnya
-   .lembar sehingga bisa Print A4 / Unduh PDF sendiri. */
+   .lembar sehingga bisa Print / Unduh sendiri. */
 function daftarTindakLanjut(villas, iso) {
   return laporanTanggal(villas, iso).flatMap(({ villa, lap }) => [
     ...lap.kamera.filter((k) => k.status !== "normal")
@@ -1177,7 +1177,7 @@ function tautanA4Owner(iso, pratinjau, villaAcuanId) {
    laporan ringkasan owner SAMA PERSIS dengan admin: kepala lembar,
    4 angka ringkasan, tabel hasil per lokasi, rekomendasi, keputusan,
    kesimpulan, tanda tangan. Owner mengunduh sendiri lewat tombol
-   Print A4 / Unduh PDF di atas lembar (hanya lembar yang tercetak,
+   Print / Unduh di atas lembar (hanya lembar yang tercetak,
    bersih tanpa header/footer browser). Lembar HANYA menampilkan
    lokasi yang dicek pada tanggal itu; lokasi belum dicek tidak
    tampil di A4 (tetap terlihat di ringkasan beranda owner). */
@@ -1245,8 +1245,8 @@ function lembarRingkasTanggal(villas, iso, opsi = {}) {
     </article>`;
 }
 /* Halaman A4 owner: lembar yang sama dengan admin per tanggal,
-   hanya berisi lokasi milik owner itu. Owner bisa Print A4 /
-   Unduh PDF sendiri dari halaman ini. */
+   hanya berisi lokasi milik owner itu. Owner bisa Print /
+   Unduh sendiri dari halaman ini. */
 function halamanOwnerA4(villas, isoPilihan, opsi = {}) {
   const pratinjau = !!opsi.pratinjau;
   const namaOwner = opsi.namaOwner || villas[0]?.owner || "";
@@ -1269,12 +1269,12 @@ function halamanOwnerA4(villas, isoPilihan, opsi = {}) {
   isi.innerHTML = `
     <div class="aksi-atas no-print">
       <a class="tombol" href="${kembali}">&larr; ${pratinjau ? "Pratinjau Tampilan Owner" : "Ringkasan Laporan"}</a>
-      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
-      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh</button>
     </div>
     <p class="catatan-kecil no-print">Laporan ringkasan ukuran kertas A4 untuk tanggal
       <strong>${labelTanggal(iso)}</strong>, sama seperti laporan admin, berisi semua lokasi Anda.
-      Pencet <strong>Unduh PDF</strong> untuk menyimpan sendiri, atau <strong>Print A4</strong> untuk mencetak.
+      Pilih <strong>Unduh</strong> untuk menyimpan sendiri, atau <strong>Print</strong> untuk mencetak.
       Hasilnya hanya lembar laporan di bawah ini, bersih tanpa tanggal, jam, judul,
       dan alamat situs dari browser. Bila browser masih menampilkannya di tepi kertas,
       matikan opsi &ldquo;Header dan footer&rdquo; (&ldquo;Headers and footers&rdquo;) di jendela cetak.
@@ -1413,7 +1413,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
       <div class="owner-keputusan-menunggu" role="status">
         <strong>Dokumen tanggal ini belum ditandatangani</strong>
         <span>Laporan tetap bisa dicek tanpa tanda tangan. Bila sudah selesai
-          membaca, tanda tangan (gambar di HP) lewat Unduh Ringkasan Laporan
+          membaca, tanda tangan (gambar di HP) lewat tombol Unduh
           atau detail lokasi; sesudah tanda tangan dokumen terkunci.</span>
       </div>`;
     kartuRingkasan = `
@@ -1429,7 +1429,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
       ${tandaTtd}
       ${pemilihTanggal}
       <p class="aksi-baris hero-aksi">
-        <a class="tombol teal besar tombol-unduh-ringkas" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}"><span>Unduh Ringkasan Laporan</span><small>Tanggal ${labelTanggal(tanggalDipilih)} &bull; PDF A4</small></a>
+        <a class="tombol teal besar" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}" aria-label="Unduh ringkasan laporan tanggal ${labelTanggal(tanggalDipilih)}">Unduh</a>
         <a class="tombol besar" href="${KONTAK.whatsappLink}" target="_blank" rel="noopener">Hubungi Kami</a>
       </p>
     </section>`;
@@ -1453,9 +1453,8 @@ function renderOwnerBeranda(villas, opsi = {}) {
   if (tampilan === "bermasalah" && tanggalDipilih) {
     isiLaporan = `
     <div class="aksi-atas no-print">
-      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
-      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
-      <a class="tombol" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Unduh Ringkasan Laporan</a>
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh</button>
     </div>
     <p class="pengantar pengantar-singkat-owner"><strong>Daftar yang memerlukan tindak lanjut</strong>
       pada ${labelTanggal(tanggalDipilih)}: kamera dan sistem (rekaman, penyimpanan,
@@ -1984,8 +1983,8 @@ function halamanTanggal(iso) {
   isi.innerHTML = `
     <div class="aksi-atas no-print">
       <a class="tombol" href="#/laporan/tanggal">&larr; Semua Tanggal Laporan</a>
-      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
-      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh</button>
     </div>
         <p class="catatan-kecil no-print">Hasil cetak/PDF hanya lembar laporan di bawah ini,
       tanpa tanggal, jam, judul, dan alamat situs dari browser. Bila browser masih
@@ -2017,9 +2016,8 @@ function halamanKameraBermasalahAdmin(isoPilihan) {
       Perlu Perhatian / Ada Masalah, klik Detail untuk masuk ke lokasi itu.</p>
     ${pemilih}
     ${iso ? `<div class="aksi-atas no-print">
-      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print A4</button>
-      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
-      <a class="tombol" href="#/tanggal/${iso}">Unduh Ringkasan Laporan ${labelTanggal(iso)}</a>
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh</button>
     </div>
     ${lembarKameraBermasalah(villas, iso, { mode: "admin" })}`
     : "<p>Belum ada laporan pengecekan.</p>"}`;
@@ -2122,8 +2120,8 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
   isi.innerHTML = `
     <div class="aksi-atas no-print">
       ${tombolKembali}
-      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Cetak</button>
-      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
+      <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print</button>
+      <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh</button>
     </div>
     <div class="riwayat no-print"><span>Riwayat pengecekan lokasi ini:</span>${tombolRiwayat}</div>
     ${navLokasi.cepat}
@@ -4020,9 +4018,9 @@ function halamanCara() {
         tangan. Bila sudah selesai membaca, Anda bisa tanda tangan (gambar di HP)
         pada lembar ringkasan A4 atau detail lokasi sebagai bukti menerima laporan.
         Sesudah tanda tangan, dokumen tanggal itu terkunci dan tidak bisa diedit lagi.</li>
-      <li><strong>Unduh Ringkasan Laporan</strong> untuk membuka lembar ringkasan tanggal terpilih ukuran kertas A4
+      <li><strong>Unduh</strong> untuk membuka lembar ringkasan tanggal terpilih ukuran kertas A4
         berisi seluruh lokasi CCTV Anda pada tanggal yang sama. Pada lembar tersebut,
-        pilih <strong>Print A4</strong> atau <strong>Unduh PDF</strong>.</li>
+        pilih <strong>Print</strong> atau <strong>Unduh</strong>.</li>
     </ol>`;
   isi.innerHTML = `<section class="kartu-cara">
     <h1>Panduan Laporan Pengecekan CCTV</h1>

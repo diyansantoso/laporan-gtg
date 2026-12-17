@@ -61,7 +61,7 @@ seperti tabel `bot_*`. Tidak mengganggu tabel GTG COMPUTER yang ada.
    ikut menyimpan isi semua foto.
 5. **Owner**: buka laporan.gtg.my.id → isi kode owner di halaman awal.
    Satu kode membuka semua lokasi milik owner itu (dan hanya lokasi itu),
-   bisa Print A4 / Unduh PDF dan
+   bisa Print / Unduh dan
    memilih keputusan Setuju / Ditunda di detail laporan.
 6. Catatan keamanan: kode owner diturunkan dari rahasia server. Bila
    service_role Supabase diganti, semua kode owner + sesi lama tidak

@@ -50,7 +50,7 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
    Perubahan Laporan); server menolak membuat laporan dobel hari yang sama.
 3. **Laporan ringkas per tanggal** tersusun otomatis: satu lembar A4 berisi hanya lokasi yang dicek pada tanggal itu (lokasi belum dicek tidak tampil di A4), berisi
    semua lokasi yang dicek tanggal itu, temuan penting, rekomendasi perbaikan,
-   keputusan owner, kesimpulan, tanda tangan. Print A4 / Unduh PDF hanya
+   keputusan owner, kesimpulan, tanda tangan. Print / Unduh hanya
    lembar laporan: header/footer browser (tanggal, jam, judul, alamat situs)
    dimatikan lewat `@page { margin: 0 }` + padding lembar; bila browser masih
    menampilkannya, matikan opsi "Header dan footer" di jendela cetak.
@@ -93,10 +93,10 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      Jenis sistem CCTV yang terpasang (nama hasil rename admin + keterangan
      kabel/perekam/pemakaian) tampil di detail owner; detail teknis lain
      (IP, password, model alat) tidak tampil. Tombol
-     **Unduh Ringkasan Laporan** (keterangan kecil tanggal terpilih + PDF A4) pada kartu ringkasan membuka lembar ukuran kertas
+     Tombol **Unduh** pada kartu ringkasan membuka lembar ukuran kertas
      A4 yang sama persis dengan laporan ringkas admin per tanggal,
      hanya berisi semua lokasi owner itu dalam satu tanggal; owner bisa
-     Print A4 / Unduh PDF sendiri dengan bersih. Owner yang membuka
+     Print / Unduh sendiri dengan bersih. Semua tombol laporan owner hanya bernama **Print** dan **Unduh** saja di beranda, Tindak Lanjut, lembar A4, detail lokasi, dan Panduan. Owner yang membuka
      tautan laporan (mis. `#/a4/<tanggal>` dari WhatsApp) sebelum masuk
      berhenti di layar kode owner, lalu sesudah kode benar langsung
      dibawa ke laporan tautan itu, bukan ke beranda.

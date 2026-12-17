@@ -103,7 +103,7 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   lembarRingkasTanggal dipakai admin dan owner, bedanya hanya
   cakupan lokasi (owner hanya lokasi miliknya). Lembar A4 HANYA
   menampilkan lokasi yang dicek pada tanggal itu; lokasi belum
-  dicek tidak tampil di A4 (tetap ditandai di ringkasan beranda). Tombol "Unduh Ringkasan Laporan" (keterangan kecil tanggal terpilih + PDF A4) pada kartu ringkasan owner; owner Print A4/Unduh PDF
+  dicek tidak tampil di A4 (tetap ditandai di ringkasan beranda). Tombol laporan owner HANYA bernama "Print" dan "Unduh" saja di semua halaman owner (beranda kartu ringkasan = Unduh, tab Tindak Lanjut, lembar A4, detail lokasi, Panduan; jangan "Print A4"/"Unduh PDF"/"Unduh Ringkasan Laporan"/"Cetak", dan jangan tombol Unduh ketiga yang duplikat di Tindak Lanjut); owner Print/Unduh
   sendiri, hanya lembar itu yang tercetak bersih. Tautan laporan
   yang dibuka tamu (#/a4/<iso>, #/tanggal/<iso>, detail, bermasalah)
   diingat dan sesudah kode owner benar owner langsung dibawa ke
@@ -224,7 +224,7 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,
   input 16px, safe-area, hormati prefers-reduced-motion. Di HP teks
   tombol/tab TIDAK boleh patah di tengah kata: aksi ringkasan owner
-  = Unduh Ringkasan Laporan selebar kartu + Hubungi Kami di bawahnya (Riwayat Laporan cukup di menu, tidak diulang di kartu/tautan bawah)
+  = tombol Unduh selebar kartu + Hubungi Kami di bawahnya (Riwayat Laporan cukup di menu, tidak diulang di kartu/tautan bawah)
   kolom, tab dua kolom sama lebar; jangan pakai overflow-wrap:anywhere
   pada tombol.
   Halaman awal owner (layar kode owner + kartu ringkasan beranda)
@@ -232,7 +232,7 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   aurora navy-teal + grid/lingkaran lensa CCTV samar bergerak pelan,
   masuk bertahap, cahaya teal lembut, hover terangkat; wajib mati
   total pada prefers-reduced-motion dan saat cetak.
-- Detail laporan harus tetap bisa Print A4 dan Unduh PDF (css/print.css);
+- Detail laporan harus tetap bisa Print dan Unduh (css/print.css);
   yang tercetak hanya lembar laporan, tanpa header/footer browser
   (tanggal, jam, judul, alamat situs): @page margin 0 + padding lembar.
 - Mockup acuan detail: navy gelap, teal, kuning perhatian; jangan ubah

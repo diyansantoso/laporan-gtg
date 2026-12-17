@@ -1,7 +1,7 @@
 /* ============================================================
    CETAK A4 — hanya lembar laporan yang dicetak.
-   Tombol Print dan Unduh PDF memakai tampilan ini;
-   Unduh PDF = pilih "Save as PDF" di jendela cetak.
+   Tombol Print dan Unduh memakai tampilan ini;
+   Unduh = pilih "Save as PDF" di jendela cetak.
 
    Header/footer bawaan browser (tanggal, jam, judul halaman,
    alamat situs, nomor halaman) TIDAK ikut tercetak:
