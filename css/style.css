@@ -714,3 +714,150 @@ h1, h2, h3, .kode-owner-hasil, .baris-villa-utama strong { overflow-wrap: anywhe
 @media (max-width: 760px) {
   .baris-backup-aksi, .baris-backup-aksi .tombol { flex: 1; justify-content: center; }
 }
+
+/* ---------- Animasi elegan halaman awal owner ----------
+   Halus dan profesional: kartu masuk perlahan, cahaya teal sangat
+   lembut bergerak pelan, baris lokasi terangkat saat disentuh.
+   Semua animasi hanya berjalan bila pengguna tidak meminta
+   pengurangan gerakan (prefers-reduced-motion). */
+@keyframes masuk-lembut {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes garis-aksen {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes cahaya-melayang {
+  from { transform: translate(0, 0) scale(1); opacity: .55; }
+  to { transform: translate(-34px, 22px) scale(1.12); opacity: .9; }
+}
+@keyframes halo-status {
+  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .35); }
+  70% { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+}
+
+/* Layar masuk kode owner: aksen garis atas + cahaya lembut */
+.layar-masuk:not(.layar-admin) {
+  position: relative; overflow: hidden; isolation: isolate;
+}
+.layar-masuk:not(.layar-admin)::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 5px;
+  background: linear-gradient(90deg, var(--navy), var(--teal), #5eead4);
+  transform-origin: left center;
+}
+.layar-masuk:not(.layar-admin)::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  width: 340px; height: 340px; border-radius: 50%;
+  top: -190px; right: -120px;
+  background: radial-gradient(circle, rgba(14, 159, 138, .20), rgba(14, 159, 138, 0) 68%);
+}
+.layar-masuk input { transition: border-color .25s ease, box-shadow .25s ease; }
+.layar-masuk input:focus {
+  outline: none; border-color: var(--teal);
+  box-shadow: 0 0 0 4px rgba(14, 159, 138, .16);
+}
+.layar-masuk .tombol, .owner-hero .tombol {
+  transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+.layar-masuk .tombol:hover, .owner-hero .tombol:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(6, 42, 74, .18);
+}
+.layar-masuk .tombol:active, .owner-hero .tombol:active { transform: translateY(0) scale(.99); }
+
+/* Kartu ringkasan owner: cahaya teal lembut di sudut kanan atas */
+.owner-hero.ringkasan-atas {
+  position: relative; overflow: hidden; isolation: isolate;
+}
+.owner-hero.ringkasan-atas::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  width: 460px; height: 460px; border-radius: 50%;
+  top: -300px; right: -150px;
+  background: radial-gradient(circle, rgba(94, 234, 212, .28), rgba(94, 234, 212, 0) 68%);
+}
+a.baris-singkat-owner {
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+a.baris-singkat-owner:hover, a.baris-singkat-owner:focus-visible {
+  transform: translateY(-2px);
+}
+a.baris-singkat-owner .buka { transition: transform .22s ease; }
+a.baris-singkat-owner:hover .buka,
+a.baris-singkat-owner:focus-visible .buka { transform: translateX(3px); }
+.tab-owner a { transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease; }
+.tab-owner a:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(6, 42, 74, .10); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .layar-masuk:not(.layar-admin) {
+    animation: masuk-lembut .7s cubic-bezier(.22, .61, .36, 1) both;
+  }
+  .layar-masuk:not(.layar-admin)::before {
+    animation: garis-aksen .9s cubic-bezier(.22, .61, .36, 1) .15s both;
+  }
+  .layar-masuk:not(.layar-admin)::after {
+    animation: cahaya-melayang 11s ease-in-out infinite alternate;
+  }
+  .layar-masuk:not(.layar-admin) > * {
+    animation: masuk-lembut .6s cubic-bezier(.22, .61, .36, 1) both;
+  }
+  .layar-masuk:not(.layar-admin) > :nth-child(1) { animation-delay: .08s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(2) { animation-delay: .16s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(3) { animation-delay: .24s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(4) { animation-delay: .32s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(5) { animation-delay: .40s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(6) { animation-delay: .48s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(7) { animation-delay: .56s; }
+
+  .owner-hero.ringkasan-atas {
+    animation: masuk-lembut .7s cubic-bezier(.22, .61, .36, 1) both;
+  }
+  .owner-hero.ringkasan-atas::before {
+    animation: cahaya-melayang 13s ease-in-out infinite alternate;
+  }
+  .owner-hero.ringkasan-atas > * {
+    animation: masuk-lembut .6s cubic-bezier(.22, .61, .36, 1) both;
+  }
+  .owner-hero.ringkasan-atas > :nth-child(1) { animation-delay: .08s; }
+  .owner-hero.ringkasan-atas > :nth-child(2) { animation-delay: .16s; }
+  .owner-hero.ringkasan-atas > :nth-child(3) { animation-delay: .24s; }
+  .owner-hero.ringkasan-atas > :nth-child(4) { animation-delay: .32s; }
+  .owner-hero.ringkasan-atas > :nth-child(5) { animation-delay: .40s; }
+  .owner-hero.ringkasan-atas > :nth-child(6) { animation-delay: .48s; }
+  .owner-hero.ringkasan-atas > :nth-child(7) { animation-delay: .56s; }
+  .owner-hero.ringkasan-atas > :nth-child(8) { animation-delay: .64s; }
+  .owner-hero .owner-status .ikon-besar {
+    animation: halo-status 2.8s ease-out infinite;
+  }
+  .tab-owner { animation: masuk-lembut .6s cubic-bezier(.22, .61, .36, 1) .35s both; }
+  .judul-ringkasan-lokasi,
+  .pengantar-singkat-owner {
+    animation: masuk-lembut .6s cubic-bezier(.22, .61, .36, 1) .45s both;
+  }
+  .daftar-ringkas-owner > * {
+    animation: masuk-lembut .55s cubic-bezier(.22, .61, .36, 1) both;
+  }
+  .daftar-ringkas-owner > :nth-child(1) { animation-delay: .50s; }
+  .daftar-ringkas-owner > :nth-child(2) { animation-delay: .58s; }
+  .daftar-ringkas-owner > :nth-child(3) { animation-delay: .66s; }
+  .daftar-ringkas-owner > :nth-child(4) { animation-delay: .74s; }
+  .daftar-ringkas-owner > :nth-child(5) { animation-delay: .82s; }
+  .daftar-ringkas-owner > :nth-child(6) { animation-delay: .90s; }
+  .daftar-ringkas-owner > :nth-child(7) { animation-delay: .98s; }
+  .daftar-ringkas-owner > :nth-child(n+8) { animation-delay: 1.05s; }
+}
+
+/* HP: gerakan lebih pendek, cahaya lebih kecil agar tidak mengganggu */
+@media (max-width: 760px) {
+  .layar-masuk:not(.layar-admin)::after { width: 240px; height: 240px; top: -140px; right: -90px; }
+  .owner-hero.ringkasan-atas::before { width: 300px; height: 300px; top: -200px; right: -110px; }
+}
+
+/* Pengurangan gerakan & cetak: tanpa animasi sama sekali */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+}
+@media print {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
