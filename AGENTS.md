@@ -73,11 +73,24 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   selalu terlihat beserta ringkasan lokasi/tanggal/hasil cek. Pratinjau
   tampilan owner bukan menu utama, hanya tombol kecil sesudah laporan
   tersimpan dan di Data Lokasi CCTV. Menu tamu hanya Hubungi Kami.
+  Beranda owner mengikuti mockup interaktif yang disetujui Diyan
+  17 Des 2026: judul "Laporan Terakhir — <tanggal>" langsung terlihat,
+  kartu status ringkas (badge status, penyebab 1 kalimat, 3 kotak
+  angka lokasi dicek/kamera normal/perlu tindak lanjut, pengecekan
+  berikutnya), satu tombol utama kuning "Lihat & Beri Keputusan"
+  (keterangan kecil jumlah rekomendasi menunggu), tanda tangan satu
+  baris kecil + tombol (bukan kotak besar; laporan bisa dicek tanpa
+  tanda tangan), pemilih tanggal + tombol Unduh Ringkasan Laporan.
+  Tab Ringkasan | Tindak Lanjut (jumlah); daftar "Lokasi yang Dicek"
+  kartu ketuk (ikon kamera, nama, label status, temuan 1 baris,
+  panah) masuk detail; lokasi belum dicek dilipat (details) supaya
+  tidak memenuhi layar. Desktop dua kolom (kiri kartu status sticky,
+  kanan tab + daftar lokasi); HP satu kolom menu hamburger.
   Beranda owner (halaman utama): kartu RINGKASAN LAPORAN per tanggal
   adalah elemen pertama dan langsung terlihat setiap owner masuk
   (bawaan tanggal terbaru, #/tanggal/<iso>); pemilih tanggal ringkas
   satu baris di dalam kartu agar tidak mendorong ringkasan ke bawah.
-  Sesudahnya tab Ringkasan Tanggal Ini / Tindak Lanjut dan satu
+  Sesudahnya tab Ringkasan / Tindak Lanjut dan satu
   baris hasil pengecekan per lokasi CCTV pada tanggal yang sama (yang
   belum dicek ditandai di laporan yang sama); detail dibuka setelah
   owner memilih lokasi ("Lihat Detail Lokasi"). Daftar lokasi dan

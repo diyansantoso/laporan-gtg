@@ -58,7 +58,7 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
    berlabel (tidak terpotong, tanpa geser menyamping); desktop dan
    cetak tetap tabel A4. Beranda owner di HP tampil ringkas rapi:
    kartu ringkasan, pemilih tanggal, tombol Unduh Ringkasan Laporan/
-   Hubungi Kami, tab Ringkasan Tanggal Ini/Tindak Lanjut, dan judul
+   Hubungi Kami, tab Ringkasan/Tindak Lanjut, dan judul
    hasil pengecekan dipadatkan ukurannya (target sentuh tetap
    minimal 48px) supaya tidak terlalu besar di layar HP. Cetak ringkas: 4 kartu angka sejajar, kop/tabel/rekomendasi rapat,
    badge status tidak terpotong; sampai 5-6 lokasi targetnya 1 halaman A4.
@@ -73,11 +73,18 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      membuka semua lokasi CCTV milik owner itu.
    - `/admin`: hanya admin GTG (Diyan) yang bisa masuk (kode admin env,
      kode owner ditolak server). Menu admin tidak tampil untuk tamu/owner.
+   - Owner: beranda mengikuti mockup interaktif disetujui 17 Des 2026:
+     judul "Laporan Terakhir — <tanggal>", kartu status ringkas
+     (badge, penyebab 1 kalimat, 3 kotak angka), tombol utama
+     "Lihat & Beri Keputusan", tanda tangan satu baris kecil,
+     pemilih tanggal + Unduh Ringkasan Laporan; tab Ringkasan |
+     Tindak Lanjut, kartu lokasi ketuk masuk detail, lokasi belum
+     dicek dilipat; desktop dua kolom, HP satu kolom hamburger.
    - Owner: beranda membuka RINGKASAN LAPORAN per tanggal sebagai
      elemen pertama (status keseluruhan + ringkasan seluruh lokasi
      CCTV owner pada tanggal tersebut; bawaan tanggal terbaru, tanggal
      lain dipilih melalui pemilih ringkas di dalam kartu). Sesudahnya
-     tab Ringkasan Tanggal Ini / Tindak Lanjut dan satu baris hasil
+     tab Ringkasan / Tindak Lanjut dan satu baris hasil
      per lokasi; detail dibuka setelah owner memilih lokasi. Daftar
      lokasi dan riwayat tidak diulang di beranda. Menu owner:
      Ringkasan Laporan, Riwayat Laporan, Panduan Laporan, Hubungi Kami,
