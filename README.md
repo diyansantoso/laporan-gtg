@@ -173,7 +173,9 @@ Menu **Backup & Restore** (`#/admin/backup`, hanya admin):
   tidak hilang saat laporan disimpan dulu; pesan unggah tampil di langkah 5), dan detail
   owner/admin menampilkan semua foto bernomor (klik membuka lightbox
   membesar di halaman yang sama: zoom cubit/roda/klik dua kali, geser
-  saat diperbesar, foto sebelum/berikutnya, keterangan, tutup; lembar
+  saat diperbesar, foto sebelum/berikutnya, keterangan, tutup; panel
+  lightbox selalu pas layar PC/HP, foto utuh di tengah tidak terpotong,
+  kontrol zoom/tutup di atas; lembar
   A4 detail mencetaknya 3 kolom). Foto masuk bucket Storage
   privat `laporan-foto` (dibuat otomatis server), tampil ke owner lewat
   tautan bertanda tangan 1 jam. Sebelum unggah, tiap foto dikompres di

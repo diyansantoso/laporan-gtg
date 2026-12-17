@@ -184,7 +184,10 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   Simpan melayang tidak menutupi langkah 5 di HP; detail owner/admin
   menampilkan semua foto bernomor (klik = lightbox membesar di halaman
   yang sama: zoom cubit/roda/klik dua kali, geser saat diperbesar,
-  foto sebelum/berikutnya, keterangan, tutup) dan lembar
+  foto sebelum/berikutnya, keterangan, tutup; panel lightbox selalu
+  pas layar PC/HP: baris foto minmax(0,1fr), gambar absolut di tengah
+  panggung maks 100%x100% utuh tidak terpotong, kontrol zoom/tutup di
+  atas, keterangan dibatasi tingginya) dan lembar
   A4 detail mencetaknya 3 kolom utuh tidak terpotong. Backup ikut
   menyimpan isi semua foto dan restore mengembalikannya.
   Backup & Restore (menu admin #/admin/backup, hanya admin): backup

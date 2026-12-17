@@ -1048,17 +1048,23 @@ body.lightbox-terbuka { overflow: hidden; }
   position: absolute; inset: 0; background: rgba(3, 24, 40, .94);
   backdrop-filter: blur(4px);
 }
+/* Panel selalu pas di layar PC/HP: baris foto minmax(0, 1fr) dan
+   gambar absolut di tengah panggung, jadi foto portrait besar tidak
+   lagi memaksa panel melebihi layar / kontrol turun ke bawah. */
 .lightbox-panel {
-  position: relative; width: min(1180px, 100%); height: min(920px, 100%);
-  margin: 0; display: grid; grid-template-rows: auto 1fr auto auto;
+  position: relative; width: min(1180px, 100%); height: 100%;
+  max-height: 100%; min-height: 0; min-width: 0;
+  margin: 0; display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   color: #fff;
 }
 .lightbox-atas {
-  display: flex; align-items: center; justify-content: space-between;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center;
   gap: 12px; min-height: 56px; padding: 4px 2px 10px;
 }
-.lightbox-hitungan { min-width: 104px; font-weight: 800; }
-.lightbox-zoom { display: flex; align-items: center; gap: 6px; }
+.lightbox-hitungan { font-weight: 800; white-space: nowrap; }
+.lightbox-zoom { display: flex; align-items: center; gap: 6px; justify-self: center; }
+.lightbox-tutup { justify-self: end; }
 .lightbox-zoom button, .lightbox-tutup, .lightbox-nav {
   min-width: 48px; min-height: 48px; border: 1px solid rgba(255,255,255,.35);
   border-radius: 999px; background: rgba(255,255,255,.12); color: #fff;
@@ -1076,19 +1082,23 @@ body.lightbox-terbuka { overflow: hidden; }
   outline: 3px solid #5eead4; outline-offset: 2px;
 }
 .lightbox-panggung {
-  position: relative; min-height: 0; overflow: hidden; border-radius: 16px;
-  background: rgba(255,255,255,.06); display: grid; place-items: center;
+  position: relative; min-height: 0; min-width: 0; overflow: hidden;
+  border-radius: 16px; background: rgba(255,255,255,.06);
   touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .lightbox-gambar {
-  display: block; max-width: 100%; max-height: 100%; width: auto; height: auto;
+  position: absolute; inset: 0; margin: auto;
+  display: block; max-width: 100%; max-height: 100%;
+  width: auto; height: auto;
   object-fit: contain; transform-origin: center; will-change: transform;
   -webkit-user-drag: none;
 }
 .lightbox-gambar.bisa-digeser { cursor: grab; }
 .lightbox-gambar.bisa-digeser:active { cursor: grabbing; }
 .lightbox-status {
-  position: absolute; max-width: min(560px, calc(100% - 32px)); margin: 0;
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content; max-width: min(560px, calc(100% - 32px)); margin: 0;
   padding: 12px 16px; border-radius: 12px; text-align: center;
   background: rgba(8, 47, 73, .88); color: #fff; font-weight: 700;
 }
@@ -1096,11 +1106,13 @@ body.lightbox-terbuka { overflow: hidden; }
 .lightbox-nav {
   position: absolute; top: 50%; transform: translateY(-50%);
   width: 56px; height: 72px; font-size: 42px; line-height: 1; z-index: 2;
+  background: rgba(8, 47, 73, .72);
 }
 .lightbox-sebelumnya { left: 10px; }
 .lightbox-berikutnya { right: 10px; }
 .lightbox-nav[hidden] { display: none; }
 .lightbox-keterangan {
+  max-height: 18dvh; overflow-y: auto; overscroll-behavior: contain;
   padding: 12px 8px 2px; text-align: center; font-size: 16px; line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -1112,17 +1124,23 @@ body.lightbox-terbuka { overflow: hidden; }
   .lightbox-foto { padding:
     max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
     max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
-  .lightbox-panel { height: 100%; }
-  .lightbox-hitungan { min-width: 82px; font-size: 14px; }
-  .lightbox-zoom .lightbox-zoom-nilai { min-width: 62px; padding: 0 8px; }
-  .lightbox-panggung { border-radius: 12px; }
-  .lightbox-nav {
-    top: auto; bottom: 92px; transform: none;
-    width: 52px; height: 64px; background: rgba(8, 47, 73, .72);
+  .lightbox-atas { gap: 6px; min-height: 52px; padding-bottom: 8px; }
+  .lightbox-hitungan { font-size: 13px; }
+  .lightbox-zoom { gap: 4px; }
+  .lightbox-zoom button, .lightbox-tutup {
+    min-width: 44px; min-height: 44px; font-size: 20px;
   }
-  .lightbox-sebelumnya { left: 8px; }
-  .lightbox-berikutnya { right: 8px; }
+  .lightbox-zoom .lightbox-zoom-nilai { min-width: 58px; padding: 0 6px; }
+  .lightbox-panggung { border-radius: 12px; }
+  .lightbox-nav { width: 48px; height: 60px; font-size: 36px; }
+  .lightbox-sebelumnya { left: 6px; }
+  .lightbox-berikutnya { right: 6px; }
   .lightbox-keterangan { font-size: 15px; padding-top: 10px; }
+  .lightbox-petunjuk { display: none; }
+}
+@media (max-height: 520px) {
+  .lightbox-petunjuk { display: none; }
+  .lightbox-keterangan { max-height: 14dvh; padding-top: 8px; }
 }
 @media print {
   .lightbox-foto, .foto-perbesar { display: none !important; }
