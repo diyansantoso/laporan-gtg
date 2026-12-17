@@ -1690,6 +1690,63 @@ function halamanKameraBermasalahAdmin(isoPilihan) {
   window.scrollTo(0, 0);
 }
 
+
+/* Navigasi pindah lokasi di detail owner: owner bisa langsung
+   membuka lokasi lain pada tanggal yang sama tanpa kembali ke
+   ringkasan. Desktop tampil sebagai sidebar, HP/tablet daftarnya
+   di bawah detail + pemilih cepat di atas. Lokasi yang belum
+   dicek tanggal itu tetap tampil, ditandai, dan tautannya membuka
+   laporan terakhir lokasi tersebut. */
+function navigasiLokasiOwner(villa, lap, pratinjauOwner) {
+  const villas = (pratinjauOwner
+    ? semuaVilla().filter((v) => v.owner === villa.owner)
+    : semuaVilla()).filter((v) => v.laporan.length);
+  if (villas.length < 2) return { samping: "", cepat: "" };
+  const entri = villas.map((v) => {
+    const lapTanggal = v.laporan.find((l) => l.tanggalISO === lap.tanggalISO) || null;
+    const target = lapTanggal || v.laporan[0];
+    return { v, lapTanggal, target,
+      href: pratinjauOwner ? `#/lihat-owner/${v.id}/${target.tanggalISO}`
+        : `#/villa/${v.id}/${target.tanggalISO}` };
+  }).sort((a, b) =>
+    urutStatus(a.lapTanggal ? statusKeseluruhan(a.lapTanggal) : "perhatian")
+      - urutStatus(b.lapTanggal ? statusKeseluruhan(b.lapTanggal) : "perhatian")
+    || a.v.nama.localeCompare(b.v.nama, "id"));
+  const indeks = entri.findIndex((x) => x.v.id === villa.id);
+  const sebelum = entri[indeks - 1], sesudah = entri[indeks + 1];
+  const baris = entri.map((x) => {
+    const aktif = x.v.id === villa.id;
+    const h = x.lapTanggal ? hitung(x.lapTanggal) : null;
+    return `<a class="pindah-lokasi-item${aktif ? " aktif" : ""}" href="${x.href}"
+      ${aktif ? 'aria-current="page"' : ""}>
+      <span class="pindah-lokasi-nama">${esc(x.v.nama)}${aktif ? " (sedang dibuka)" : ""}</span>
+      <span class="pindah-lokasi-meta">${esc(x.v.area)}${h
+        ? ` &bull; ${h.normal} dari ${h.total} kamera normal`
+        : ` &bull; cek terakhir ${esc(x.target.tanggal)}`}</span>
+      ${x.lapTanggal ? pilStatus(statusKeseluruhan(x.lapTanggal))
+        : '<span class="pil belum-dicek">Belum Dicek Tanggal Ini</span>'}
+    </a>`;
+  }).join("");
+  const samping = `<aside class="pindah-lokasi no-print" aria-label="Pindah ke lokasi lain">
+      <h2>Lokasi Anda &mdash; ${esc(lap.tanggal)}</h2>
+      <p class="pindah-lokasi-petunjuk">Klik lokasi lain untuk langsung membuka
+        detailnya pada tanggal yang sama, tanpa kembali ke ringkasan.
+        Lokasi ${indeks + 1} dari ${entri.length}.</p>
+      <nav class="pindah-lokasi-daftar">${baris}</nav>
+      <div class="pindah-lokasi-arah">
+        ${sebelum ? `<a class="tombol kecil" href="${sebelum.href}">&larr; ${esc(sebelum.v.nama)}</a>` : "<span></span>"}
+        ${sesudah ? `<a class="tombol kecil" href="${sesudah.href}">${esc(sesudah.v.nama)} &rarr;</a>` : "<span></span>"}
+      </div>
+    </aside>`;
+  const cepat = `<div class="pindah-lokasi-cepat no-print">
+      <label for="pilihLokasiDetail">Pindah Lokasi (${indeks + 1} dari ${entri.length})</label>
+      <select id="pilihLokasiDetail" onchange="location.hash=this.value">
+        ${entri.map((x) => `<option value="${x.href}"${x.v.id === villa.id ? " selected" : ""}>${esc(x.v.nama)} — ${x.lapTanggal ? LABEL_STATUS[statusKeseluruhan(x.lapTanggal)] : "Belum dicek tanggal ini"}</option>`).join("")}
+      </select>
+    </div>`;
+  return { samping, cepat };
+}
+
 /* ---------- Detail lokasi (persis mockup laporan CCTV) ---------- */
 function halamanDetail(idVilla, kunci, pratinjauOwner) {
   const villa = semuaVilla().find((v) => v.id === idVilla);
@@ -1720,6 +1777,8 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
       ? `<a class="tombol" href="#/">&larr; Ringkasan Laporan</a>
          <a class="tombol" href="#/riwayat">Riwayat</a>`
       : `<a class="tombol" href="/">&larr; Masuk Owner</a>`;
+  const navLokasi = (pratinjauOwner || sesi?.peran === "owner")
+    ? navigasiLokasiOwner(villa, lap, pratinjauOwner) : { samping: "", cepat: "" };
   isi.innerHTML = `
     <div class="aksi-atas no-print">
       ${tombolKembali}
@@ -1727,6 +1786,9 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
       <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh PDF</button>
     </div>
     <div class="riwayat no-print"><span>Riwayat pengecekan lokasi ini:</span>${tombolRiwayat}</div>
+    ${navLokasi.cepat}
+    <div class="detail-layout${navLokasi.samping ? " ada-sidebar" : ""}">
+    <div class="detail-utama">
     ${pratinjauOwner ? `<div class="peringatan perhatian no-print"><div class="ikon">!</div><div>
       <h3>Pratinjau Tampilan Owner (mode admin)</h3>
       <p>Detail persis seperti yang dilihat owner. Tombol keputusan hanya bisa
@@ -1829,7 +1891,10 @@ function halamanDetail(idVilla, kunci, pratinjauOwner) {
       ? `<section class="kartu-form no-print"><h2>Catatan Admin Lokasi Ini (tidak tampil ke owner)</h2>
         ${villa.detailAlat.aplikasiAkun ? `<p><strong>Aplikasi / akun:</strong> ${esc(villa.detailAlat.aplikasiAkun)}</p>` : ""}
         ${villa.detailAlat.catatanAdmin ? `<p><strong>Catatan admin:</strong> ${esc(villa.detailAlat.catatanAdmin)}</p>` : ""}
-        <p class="aksi-baris"><a class="tombol kecil" href="#/admin/villa/${villa.id}">Edit Detail Alat &amp; Catatan</a></p></section>` : ""}`;
+        <p class="aksi-baris"><a class="tombol kecil" href="#/admin/villa/${villa.id}">Edit Detail Alat &amp; Catatan</a></p></section>` : ""}
+    </div>
+    ${navLokasi.samping}
+    </div>`;
   document.title = `Hasil Pengecekan CCTV ${villa.nama} ${lap.tanggal} — GTG COMPUTER`;
   window.scrollTo(0, 0);
 }

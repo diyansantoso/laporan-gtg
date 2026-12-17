@@ -70,7 +70,15 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   baris hasil pengecekan per lokasi CCTV pada tanggal yang sama (yang
   belum dicek ditandai di laporan yang sama); detail dibuka setelah
   owner memilih lokasi ("Lihat Detail Lokasi"). Daftar lokasi dan
-  riwayat tidak diulang di beranda. Menu owner profesional:
+  riwayat tidak diulang di beranda. Detail lokasi owner interaktif
+  pindah lokasi: sidebar daftar semua lokasi owner pada tanggal yang
+  sama (status + kamera normal, lokasi aktif ditandai, yang belum
+  dicek tanggal itu ditandai dan membuka laporan terakhirnya, tombol
+  lokasi sebelum/berikutnya) di desktop; di HP/tablet daftarnya di
+  bawah detail plus pemilih cepat Pindah Lokasi di atas. Owner
+  langsung membuka lokasi lain tanpa kembali ke ringkasan; pratinjau
+  admin sama persis dan hanya lokasi owner yang sama; navigasi tidak
+  ikut cetak A4. Menu owner profesional:
   Ringkasan Laporan, Riwayat Laporan, Panduan Laporan, Hubungi Kami,
   Keluar. Riwayat Laporan owner profesional: pencarian + filter
   tanggal/kondisi/lokasi + urutan terbaru/terlama + Reset Filter,

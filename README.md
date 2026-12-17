@@ -78,6 +78,11 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      Keluar. Riwayat Laporan dilengkapi pencarian, filter tanggal/
      kondisi/lokasi, urutan terbaru/terlama, Reset Filter, dan tampilan
      Kartu/Daftar/Tabel yang bisa diganti (tersimpan di browser owner).
+     Detail lokasi owner bisa langsung pindah ke lokasi lain pada
+     tanggal yang sama tanpa kembali ke ringkasan: sidebar daftar
+     lokasi + status di desktop, daftar di bawah detail dan pemilih
+     cepat Pindah Lokasi di HP/tablet; lokasi yang belum dicek
+     tanggal itu ditandai.
      Detail rapi: ringkasan → rekomendasi + keputusan
      Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →
      foto bukti asli (tanpa foto, bagian ini disembunyikan) → kesimpulan.
