@@ -68,7 +68,10 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   owner memilih lokasi ("Lihat Detail Lokasi"). Daftar lokasi dan
   riwayat tidak diulang di beranda. Menu owner profesional:
   Ringkasan Laporan, Riwayat Laporan, Panduan Laporan, Hubungi Kami,
-  Keluar. Pratinjau admin memakai tampilan yang sama persis. Owner juga punya
+  Keluar. Riwayat Laporan owner profesional: pencarian + filter
+  tanggal/kondisi/lokasi + urutan terbaru/terlama + Reset Filter,
+  tampilan Kartu/Daftar/Tabel bisa diganti dan pilihan tersimpan di
+  browser owner (filter tidak tersimpan). Pratinjau admin memakai tampilan yang sama persis. Owner juga punya
   lembar A4 per tanggal (#/a4/<iso>, pratinjau admin
   #/lihat-owner/<id>/a4/<iso>) yang SAMA PERSIS dengan laporan
   ringkas admin per tanggal (#/tanggal/<iso>): satu pembuat lembar

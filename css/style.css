@@ -666,3 +666,33 @@ h1, h2, h3, .kode-owner-hasil, .baris-villa-utama strong { overflow-wrap: anywhe
   .pilih-tanggal-ringkas select { flex: 1 1 100%; width: 100%; }
   .tab-owner a { flex: 1 1 42%; justify-content: center; text-align: center; }
 }
+
+/* Riwayat Laporan owner: pencarian, filter, dan tampilan bisa diganti */
+.alat-riwayat-owner {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: end;
+  margin: 16px 0 4px; padding: 16px;
+  background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px;
+}
+.alat-riwayat-owner .cari-riwayat { flex: 2 1 280px; }
+.filter-riwayat {
+  flex: 1 1 170px; display: grid; gap: 6px;
+  font-weight: 700; color: var(--navy);
+}
+.filter-riwayat select {
+  min-height: 52px; width: 100%; padding: 11px 40px 11px 14px;
+  border: 1px solid var(--garis); border-radius: 12px; background: #fff;
+  color: var(--teks); font: inherit; font-size: 16px; font-weight: 400;
+}
+.alat-riwayat-owner .ganti-tampilan { min-height: 52px; }
+.alat-riwayat-owner .reset-riwayat { min-height: 52px; }
+.baris-riwayat-owner { text-decoration: none; color: var(--teks); align-items: center; }
+.baris-riwayat-owner:hover { box-shadow: 0 12px 28px rgba(6, 42, 74, .12); }
+.buka-riwayat { flex: 0 0 auto; font-weight: 800; color: var(--teal); }
+.tabel-riwayat-owner table { min-width: 820px; }
+@media (max-width: 760px) {
+  .alat-riwayat-owner { padding: 14px; }
+  .alat-riwayat-owner .cari-riwayat,
+  .alat-riwayat-owner .filter-riwayat { flex: 1 1 100%; }
+  .alat-riwayat-owner .reset-riwayat { width: 100%; justify-content: center; }
+  .baris-riwayat-owner { align-items: flex-start; }
+}

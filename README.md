@@ -59,7 +59,10 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      per lokasi; detail dibuka setelah owner memilih lokasi. Daftar
      lokasi dan riwayat tidak diulang di beranda. Menu owner:
      Ringkasan Laporan, Riwayat Laporan, Panduan Laporan, Hubungi Kami,
-     Keluar. Detail rapi: ringkasan → rekomendasi + keputusan
+     Keluar. Riwayat Laporan dilengkapi pencarian, filter tanggal/
+     kondisi/lokasi, urutan terbaru/terlama, Reset Filter, dan tampilan
+     Kartu/Daftar/Tabel yang bisa diganti (tersimpan di browser owner).
+     Detail rapi: ringkasan → rekomendasi + keputusan
      Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →
      foto bukti asli (tanpa foto, bagian ini disembunyikan) → kesimpulan.
      Istilah teknis kabel/DVR tidak tampil ke owner. Tombol
