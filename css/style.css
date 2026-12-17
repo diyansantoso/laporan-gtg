@@ -737,6 +737,49 @@ h1, h2, h3, .kode-owner-hasil, .baris-villa-utama strong { overflow-wrap: anywhe
   70% { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); }
   100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
 }
+@keyframes latar-owner {
+  from { transform: translate3d(-1.5%, -1%, 0) scale(1.03); opacity: .94; }
+  to { transform: translate3d(1.5%, 1%, 0) scale(1.08); opacity: 1; }
+}
+@keyframes grid-cctv-owner {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 0 0, 0 0, 0 0, 0 0, var(--grid-owner, 44px) var(--grid-owner, 44px), var(--grid-owner, 44px) var(--grid-owner, 44px); }
+}
+
+/* Background halaman awal owner (layar kode + ringkasan laporan):
+   aurora navy-teal sangat lembut, grid pemantauan CCTV tipis, dan
+   lingkaran lensa samar. Hanya latar; kartu tetap buram dan terbaca. */
+.isi:has(> .layar-masuk:not(.layar-admin)),
+.isi:has(> .owner-hero.ringkasan-atas) {
+  position: relative; isolation: isolate;
+}
+.isi:has(> .layar-masuk:not(.layar-admin))::before,
+.isi:has(> .owner-hero.ringkasan-atas)::before {
+  content: ""; position: fixed; inset: -12vmax; z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(42rem 30rem at 12% 8%, rgba(14, 159, 138, .20), rgba(14, 159, 138, 0) 62%),
+    radial-gradient(38rem 28rem at 88% 14%, rgba(6, 42, 74, .16), rgba(6, 42, 74, 0) 64%),
+    radial-gradient(34rem 26rem at 78% 92%, rgba(94, 234, 212, .16), rgba(94, 234, 212, 0) 66%),
+    linear-gradient(115deg, rgba(255, 255, 255, 0) 42%, rgba(94, 234, 212, .10) 50%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(135deg, #f4f9fb 0%, #e8f1f6 48%, #eef7f4 100%);
+}
+.isi:has(> .layar-masuk:not(.layar-admin))::after,
+.isi:has(> .owner-hero.ringkasan-atas)::after {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 86% 20%, rgba(14, 159, 138, .20) 0 3px, rgba(14, 159, 138, 0) 4px),
+    radial-gradient(circle at 86% 20%, rgba(255, 255, 255, 0) 0 58px, rgba(14, 159, 138, .13) 59px 60px, rgba(255, 255, 255, 0) 61px),
+    radial-gradient(circle at 86% 20%, rgba(255, 255, 255, 0) 0 96px, rgba(6, 42, 74, .08) 97px 98px, rgba(255, 255, 255, 0) 99px),
+    radial-gradient(circle at 10% 84%, rgba(255, 255, 255, 0) 0 44px, rgba(14, 159, 138, .10) 45px 46px, rgba(255, 255, 255, 0) 47px),
+    linear-gradient(rgba(6, 42, 74, .045) 1px, rgba(255, 255, 255, 0) 1px),
+    linear-gradient(90deg, rgba(6, 42, 74, .045) 1px, rgba(255, 255, 255, 0) 1px);
+  --grid-owner: 44px;
+  background-size: auto, auto, auto, auto, var(--grid-owner) var(--grid-owner), var(--grid-owner) var(--grid-owner);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, .68) 58%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, .68) 58%, rgba(0, 0, 0, 0) 100%);
+}
 
 /* Layar masuk kode owner: aksen garis atas + cahaya lembut */
 .layar-masuk:not(.layar-admin) {
@@ -790,6 +833,15 @@ a.baris-singkat-owner:focus-visible .buka { transform: translateX(3px); }
 .tab-owner a:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(6, 42, 74, .10); }
 
 @media (prefers-reduced-motion: no-preference) {
+  .isi:has(> .layar-masuk:not(.layar-admin))::before,
+  .isi:has(> .owner-hero.ringkasan-atas)::before {
+    animation: latar-owner 18s ease-in-out infinite alternate;
+    will-change: transform, opacity;
+  }
+  .isi:has(> .layar-masuk:not(.layar-admin))::after,
+  .isi:has(> .owner-hero.ringkasan-atas)::after {
+    animation: grid-cctv-owner 30s linear infinite;
+  }
   .layar-masuk:not(.layar-admin) {
     animation: masuk-lembut .7s cubic-bezier(.22, .61, .36, 1) both;
   }
@@ -852,6 +904,14 @@ a.baris-singkat-owner:focus-visible .buka { transform: translateX(3px); }
 @media (max-width: 760px) {
   .layar-masuk:not(.layar-admin)::after { width: 240px; height: 240px; top: -140px; right: -90px; }
   .owner-hero.ringkasan-atas::before { width: 300px; height: 300px; top: -200px; right: -110px; }
+  /* Background owner di HP: grid lebih rapat dan lebih samar */
+  .isi:has(> .layar-masuk:not(.layar-admin))::before,
+  .isi:has(> .owner-hero.ringkasan-atas)::before { inset: -18vmax; }
+  .isi:has(> .layar-masuk:not(.layar-admin))::after,
+  .isi:has(> .owner-hero.ringkasan-atas)::after {
+    --grid-owner: 34px;
+    opacity: .72;
+  }
 }
 
 /* Pengurangan gerakan & cetak: tanpa animasi sama sekali */
@@ -860,4 +920,5 @@ a.baris-singkat-owner:focus-visible .buka { transform: translateX(3px); }
 }
 @media print {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .isi::before, .isi::after { display: none !important; }
 }

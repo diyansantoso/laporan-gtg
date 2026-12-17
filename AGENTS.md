@@ -115,9 +115,10 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,
   input 16px, safe-area, hormati prefers-reduced-motion.
   Halaman awal owner (layar kode owner + kartu ringkasan beranda)
-  memakai animasi elegan halus di akhir css/style.css: masuk
-  bertahap, cahaya teal lembut, hover terangkat; wajib mati total
-  pada prefers-reduced-motion dan saat cetak.
+  memakai animasi elegan halus di akhir css/style.css: background
+  aurora navy-teal + grid/lingkaran lensa CCTV samar bergerak pelan,
+  masuk bertahap, cahaya teal lembut, hover terangkat; wajib mati
+  total pada prefers-reduced-motion dan saat cetak.
 - Detail laporan harus tetap bisa Print A4 dan Unduh PDF (css/print.css);
   yang tercetak hanya lembar laporan, tanpa header/footer browser
   (tanggal, jam, judul, alamat situs): @page margin 0 + padding lembar.
