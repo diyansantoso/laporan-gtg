@@ -696,3 +696,21 @@ h1, h2, h3, .kode-owner-hasil, .baris-villa-utama strong { overflow-wrap: anywhe
   .alat-riwayat-owner .reset-riwayat { width: 100%; justify-content: center; }
   .baris-riwayat-owner { align-items: flex-start; }
 }
+
+/* ---------- Backup & Restore (admin) ---------- */
+.pesan-backup { border-radius: 12px; padding: 14px 16px; font-weight: 700; line-height: 1.5; }
+.pesan-backup.sukses { background: #eafaf6; border: 1px solid #b7e6db; color: #075e4f; }
+.pesan-backup.gagal { background: #fdf0f0; border: 1px solid #f3c2c2; color: #8c1d1d; }
+.daftar-backup { display: grid; gap: 10px; }
+.baris-backup {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  justify-content: space-between; border: 1px solid var(--garis);
+  border-radius: 14px; padding: 12px 14px; background: #fbfdff;
+}
+.baris-backup.dipilih { border-color: var(--teal); background: var(--teal-muda, #eafaf6); }
+.baris-backup-info { min-width: 0; overflow-wrap: anywhere; }
+.baris-backup-info small { display: block; color: var(--teks-lembut); margin-top: 2px; }
+.baris-backup-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) {
+  .baris-backup-aksi, .baris-backup-aksi .tombol { flex: 1; justify-content: center; }
+}

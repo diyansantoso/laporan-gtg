@@ -111,8 +111,8 @@ function labelContoh() {
    - belum masuk: hanya Hubungi Kami (halaman awal sudah form kode owner).
    - owner: Ringkasan Laporan, Riwayat Laporan, Panduan Laporan,
      Hubungi Kami, Keluar.
-   - admin cukup 5 menu: Ringkasan (/admin), Input Pengecekan,
-     Data Lokasi CCTV, Laporan Pengecekan, Keluar.
+   - admin: Ringkasan (/admin), Input Pengecekan, Data Lokasi CCTV,
+     Laporan Pengecekan, Backup & Restore, Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
      laporan tersimpan dan di Data Lokasi CCTV. */
 function daftarMenu() {
@@ -130,12 +130,14 @@ function daftarMenu() {
     { teks: "Input Pengecekan", href: "#/admin", kunci: "input", ikon: "+", ket: "Catat hasil pengecekan CCTV" },
     { teks: "Data Lokasi CCTV", href: "#/admin/villa", kunci: "villa", ikon: "\u2302", ket: "Data lokasi dan kode akses owner" },
     { teks: "Laporan Pengecekan", href: "#/laporan", kunci: "laporan", ikon: "\u25a4", ket: "Arsip hasil pengecekan CCTV" },
+    { teks: "Backup & Restore", href: "#/admin/backup", kunci: "backup", ikon: "\u2913", ket: "Backup, restore, dan bersihkan data" },
     { teks: "Keluar", keluar: true, ikon: "\u21aa", ket: "Keluar dari akses admin" },
   ];
 }
 function kunciMenuAktif() {
   const b = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (sesi?.peran === "admin") {
+    if (b[0] === "admin" && b[1] === "backup") return "backup";
     if (b[0] === "admin" && b[1] === "villa") return "villa";
     if (b[0] === "admin") return "input";
     if (["laporan", "tanggal", "semua", "villa"].includes(b[0])) return "laporan";
@@ -2396,6 +2398,237 @@ async function simpanVilla(idEdit, tombol) {
   } finally { selesai(); }
 }
 
+/* ---------- Admin: Backup & Restore + bersihkan semua data ----------
+   Backup berisi semua data lokasi, laporan, foto bukti, dan hash
+   kode owner buatan sendiri; file-nya disimpan di server privat
+   dan bisa diunduh admin. Restore mengganti seluruh data dengan
+   isi backup. Bersihkan semua data wajib ketik HAPUS SEMUA dan
+   server membuat backup pengaman dulu sebelum menghapus. */
+let backupAdmin = { info: null, pesan: "", gagal: false,
+  dipilih: "", memuat: false };
+function ukuranFileTampil(byte) {
+  const n = Number(byte) || 0;
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1).replace(".", ",") + " KB";
+  return (n / 1024 / 1024).toFixed(1).replace(".", ",") + " MB";
+}
+function waktuBackupTampil(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  return d.toLocaleString("id-ID", { day: "numeric", month: "short",
+    year: "numeric", hour: "2-digit", minute: "2-digit" }) + " WITA";
+}
+function unduhUrlBackup(url, namaFile) {
+  const a = document.createElement("a");
+  a.href = url + (url.includes("?") ? "&" : "?") +
+    "download=" + encodeURIComponent(namaFile);
+  a.download = namaFile;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+function halamanAdminBackup() {
+  document.title = "Backup & Restore — GTG COMPUTER";
+  const info = backupAdmin.info;
+  const j = info?.jumlah;
+  const daftar = info?.daftarBackup || [];
+  isi.innerHTML = `
+  <section class="kartu-form">
+    <h1>Backup &amp; Restore Data Laporan CCTV</h1>
+    <p class="pengantar">Backup menyimpan <strong>semua</strong> data lokasi CCTV,
+      laporan pengecekan, foto bukti, dan kode owner buatan sendiri dalam satu
+      file. File backup juga tersimpan di server privat, jadi bisa direstore
+      kapan saja dari halaman ini.</p>
+    <div class="peringatan perhatian"><span class="ikon">!</span><div>
+      <h3>File backup bersifat pribadi</h3>
+      <p>Isinya data pelanggan dan foto bukti. Simpan di tempat aman,
+        jangan kirim ke owner atau orang lain.</p></div></div>
+    ${backupAdmin.pesan ? `<p class="pesan-backup ${backupAdmin.gagal ? "gagal" : "sukses"}" role="status">${esc(backupAdmin.pesan)}</p>` : ""}
+    <h2>Keadaan Data Sekarang</h2>
+    ${j ? `<p class="pengantar"><strong>${j.villa}</strong> lokasi CCTV ·
+      <strong>${j.kamera}</strong> kamera · <strong>${j.cek}</strong> laporan ·
+      <strong>${j.foto}</strong> foto bukti</p>`
+      : `<p class="pengantar">${backupAdmin.memuat ? "Memuat keadaan data dari server…" : "Keadaan data belum terbaca dari server."}</p>`}
+    <p class="aksi-baris">
+      <button type="button" class="tombol utama besar" onclick="buatBackupAdmin(this)">Buat &amp; Unduh Backup Sekarang</button>
+      <button type="button" class="tombol besar" onclick="muatInfoBackup(true)">Muat Ulang</button>
+    </p>
+    <h2>Backup Tersimpan di Server</h2>
+    ${daftar.length ? `<div class="daftar-backup">${daftar.map((b) => `
+      <div class="baris-backup ${backupAdmin.dipilih === b.namaFile ? "dipilih" : ""}">
+        <div class="baris-backup-info"><strong>${esc(b.namaFile)}</strong>
+          <small>${esc(waktuBackupTampil(b.dibuatPada))} · ${ukuranFileTampil(b.ukuran)}</small></div>
+        <div class="baris-backup-aksi">
+          <button type="button" class="tombol kecil" onclick="unduhBackupAdmin('${esc(b.namaFile)}', this)">Unduh</button>
+          <button type="button" class="tombol kecil" onclick="pilihBackupRestore('${esc(b.namaFile)}')">Pilih untuk Restore</button>
+        </div>
+      </div>`).join("")}</div>`
+      : `<p class="pengantar">Belum ada backup tersimpan di server. Buat backup pertama dengan tombol di atas.</p>`}
+  </section>
+
+  <section class="kartu-form" style="margin-top:18px">
+    <h2>Restore Data dari Backup</h2>
+    <p class="pengantar">Restore <strong>mengganti seluruh data sekarang</strong>
+      dengan isi backup (lokasi, laporan, foto, dan kode owner kembali seperti
+      saat backup dibuat). Sebelum restore, server otomatis membuat backup
+      keadaan sekarang, jadi masih bisa kembali bila salah pilih.</p>
+    <label>Backup dari server yang dipilih
+      <input type="text" id="backupDipilih" readonly
+        value="${esc(backupAdmin.dipilih)}"
+        placeholder="Pilih dari daftar backup di atas, atau unggah file di bawah">
+    </label>
+    <label>Atau unggah file backup (.json) dari komputer/HP
+      <input type="file" id="fileBackupRestore" accept=".json,application/json">
+      <small>File backup besar (banyak foto) lebih aman direstore dari daftar
+        backup server di atas.</small>
+    </label>
+    <label>Ketik RESTORE untuk konfirmasi
+      <input type="text" id="konfirmasiRestore" autocomplete="off"
+        placeholder="RESTORE" oninput="cekTombolRestore()">
+    </label>
+    <p class="aksi-baris">
+      <button type="button" id="tombolRestore" class="tombol teal besar" disabled
+        onclick="jalankanRestoreAdmin(this)">Restore Data Sekarang</button>
+    </p>
+  </section>
+
+  <section class="kartu-form zona-bahaya">
+    <h2>Bersihkan Semua Data (Buat Ulang dari Awal)</h2>
+    <p class="pengantar">Menghapus <strong>semua</strong> data lokasi CCTV,
+      laporan, foto bukti, dan kode owner. Sesudahnya data dibuat ulang dari
+      awal. Kode admin tetap sama.</p>
+    <div class="peringatan offline"><span class="ikon">!</span><div>
+      <h3>Backup pengaman dibuat otomatis dulu</h3>
+      <p>Server wajib membuat backup lengkap sebelum menghapus. Bila backup
+        gagal, penghapusan dibatalkan. Backup pengaman tetap tersimpan di
+        daftar backup server dan bisa direstore.</p></div></div>
+    <label>Ketik HAPUS SEMUA untuk konfirmasi
+      <input type="text" id="konfirmasiHapusSemua" autocomplete="off"
+        placeholder="HAPUS SEMUA" oninput="cekTombolHapusSemua()">
+    </label>
+    <p class="aksi-baris">
+      <button type="button" id="tombolHapusSemua" class="tombol bahaya besar" disabled
+        onclick="jalankanHapusSemuaAdmin(this)">Bersihkan Semua Data</button>
+    </p>
+  </section>`;
+  if (!info && !backupAdmin.memuat) muatInfoBackup(false);
+}
+async function muatInfoBackup(gambarUlang) {
+  if (backupAdmin.memuat) return;
+  backupAdmin.memuat = true;
+  try {
+    backupAdmin.info = await api("backup-info", {});
+  } catch (e) {
+    backupAdmin.pesan = "Keadaan data/backup belum terbaca: " + e.message;
+    backupAdmin.gagal = true;
+  } finally {
+    backupAdmin.memuat = false;
+    if (location.hash === "#/admin/backup") halamanAdminBackup();
+  }
+}
+function pesanBackup(pesan, gagal) {
+  backupAdmin.pesan = pesan;
+  backupAdmin.gagal = !!gagal;
+}
+async function sesudahBackupBerubah(pesan) {
+  pesanBackup(pesan, false);
+  backupAdmin.info = null;
+  backupAdmin.dipilih = "";
+  await muatServer(); // data lokasi/laporan di halaman lain ikut segar
+  await muatInfoBackup(true);
+  window.scrollTo(0, 0);
+}
+async function buatBackupAdmin(tombol) {
+  const selesai = mulaiProses("backup-buat", tombol, "Membuat backup…");
+  if (!selesai) return;
+  try {
+    const hasil = await api("backup-buat", {});
+    if (hasil.urlUnduh) unduhUrlBackup(hasil.urlUnduh, hasil.namaFile);
+    await sesudahBackupBerubah(hasil.pesan +
+      ` File: ${hasil.namaFile} (${ukuranFileTampil(hasil.ukuran)}).`);
+  } catch (e) {
+    pesanBackup("Backup gagal: " + e.message, true);
+    halamanAdminBackup();
+  } finally { selesai(); }
+}
+async function unduhBackupAdmin(namaFile, tombol) {
+  const selesai = mulaiProses("backup-unduh", tombol, "Menyiapkan…");
+  if (!selesai) return;
+  try {
+    const hasil = await api("backup-unduh", { namaFile });
+    unduhUrlBackup(hasil.urlUnduh, hasil.namaFile);
+  } catch (e) {
+    pesanBackup("Unduh backup gagal: " + e.message, true);
+    halamanAdminBackup();
+  } finally { selesai(); }
+}
+function pilihBackupRestore(namaFile) {
+  backupAdmin.dipilih = namaFile;
+  halamanAdminBackup();
+  document.getElementById("konfirmasiRestore")?.focus();
+}
+function cekTombolRestore() {
+  const tombol = document.getElementById("tombolRestore");
+  const konfirmasi = document.getElementById("konfirmasiRestore");
+  if (tombol && konfirmasi)
+    tombol.disabled = konfirmasi.value.trim() !== "RESTORE";
+}
+function cekTombolHapusSemua() {
+  const tombol = document.getElementById("tombolHapusSemua");
+  const konfirmasi = document.getElementById("konfirmasiHapusSemua");
+  if (tombol && konfirmasi)
+    tombol.disabled = konfirmasi.value.trim() !== "HAPUS SEMUA";
+}
+async function jalankanRestoreAdmin(tombol) {
+  const konfirmasi = document.getElementById("konfirmasiRestore")?.value.trim();
+  if (konfirmasi !== "RESTORE") return;
+  const file = document.getElementById("fileBackupRestore")?.files?.[0];
+  const namaFile = backupAdmin.dipilih;
+  if (!file && !namaFile) {
+    pesanBackup("Pilih backup dari daftar server atau unggah file backup dulu.", true);
+    halamanAdminBackup();
+    return;
+  }
+  if (file && file.size > 4 * 1024 * 1024) {
+    pesanBackup("File backup itu lebih dari 4 MB, terlalu besar diunggah dari " +
+      "browser. Restore dari daftar backup tersimpan di server di atas.", true);
+    halamanAdminBackup();
+    return;
+  }
+  const selesai = mulaiProses("restore-backup", tombol, "Merestore data…");
+  if (!selesai) return;
+  try {
+    let body = { konfirmasi, namaFile };
+    if (file) {
+      let isiBackup;
+      try { isiBackup = JSON.parse(await file.text()); }
+      catch { throw new Error("File yang diunggah bukan file backup JSON yang sah."); }
+      body = { konfirmasi, isiBackup };
+    }
+    const hasil = await api("restore-backup", body);
+    await sesudahBackupBerubah(hasil.pesan);
+  } catch (e) {
+    pesanBackup("Restore gagal: " + e.message, true);
+    halamanAdminBackup();
+  } finally { selesai(); }
+}
+async function jalankanHapusSemuaAdmin(tombol) {
+  const konfirmasi =
+    document.getElementById("konfirmasiHapusSemua")?.value.trim();
+  if (konfirmasi !== "HAPUS SEMUA") return;
+  const selesai = mulaiProses("hapus-semua-data", tombol,
+    "Membackup lalu membersihkan…");
+  if (!selesai) return;
+  try {
+    const hasil = await api("hapus-semua-data", { konfirmasi });
+    await sesudahBackupBerubah(hasil.pesan);
+  } catch (e) {
+    pesanBackup("Bersihkan semua data gagal: " + e.message, true);
+    halamanAdminBackup();
+  } finally { selesai(); }
+}
+
 /* ---------- Cara membaca ---------- */
 function halamanCara() {
   const isiCara = sesi?.peran === "admin"
@@ -2407,6 +2640,9 @@ function halamanCara() {
         dan tombol kecil Pratinjau Owner.</li>
       <li><strong>Laporan Pengecekan</strong> berisi tab Semua Laporan, Laporan per Tanggal (satu lembar
         ringkas A4 seluruh lokasi CCTV pada tanggal tersebut), Semua Lokasi CCTV, dan Kamera Bermasalah.</li>
+      <li><strong>Backup &amp; Restore</strong> untuk membuat dan mengunduh backup
+        seluruh data, merestore data dari backup, dan membersihkan semua data
+        (wajib ketik HAPUS SEMUA; backup pengaman dibuat otomatis dulu).</li>
       <li><strong>Pratinjau Tampilan Owner</strong> bukan menu utama: tombol kecil
         setelah laporan tersimpan dan pada Data Lokasi CCTV, untuk mengecek tampilan
         rapi yang dilihat owner.</li>
@@ -2510,6 +2746,7 @@ function arahkan() {
   else if (b[0] === "masuk") halamanMasuk();
   else if (b[0] === "admin") {
     if (peran !== "admin") halamanMasukAdmin();
+    else if (b[1] === "backup") halamanAdminBackup();
     else if (b[1] === "villa" && b[2] === "baru") halamanAdminVillaBaru();
     else if (b[1] === "villa" && b[2]) halamanAdminEditVilla(b[2]);
     else if (b[1] === "villa") halamanAdminVilla();

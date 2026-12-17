@@ -73,16 +73,35 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      tautan laporan (mis. `#/a4/<tanggal>` dari WhatsApp) sebelum masuk
      berhenti di layar kode owner, lalu sesudah kode benar langsung
      dibawa ke laporan tautan itu, bukan ke beranda.
-   - Admin cukup 5 menu profesional: Ringkasan (jadwal terdekat,
+   - Admin menu profesional: Ringkasan (jadwal terdekat,
      sudah/belum dicek, lokasi bermasalah, keputusan owner masuk),
      Input Pengecekan, Data Lokasi CCTV, Laporan Pengecekan (tab Semua
      Laporan / Laporan per Tanggal / Semua Lokasi CCTV / Kamera
-     Bermasalah), Keluar.
+     Bermasalah), Backup & Restore, Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
      laporan tersimpan dan di Data Lokasi CCTV. Tombol keputusan hanya untuk
      owner; admin melihat hasilnya.
    - Tamu: menu hanya Hubungi Kami; halaman awal sudah form kode owner,
      tanpa tautan /admin.
+
+## Backup, restore, dan bersihkan semua data (Admin)
+Menu **Backup & Restore** (`#/admin/backup`, hanya admin):
+- **Buat & Unduh Backup**: satu file JSON berisi semua data lokasi,
+  kamera, laporan, item, rekomendasi, foto bukti (isi file foto ikut),
+  dan hash kode owner buatan sendiri. File juga tersimpan di bucket
+  Storage privat `laporan-backup` dan terdaftar di halaman itu untuk
+  diunduh/direstore lagi. File backup bersifat pribadi (data pelanggan),
+  simpan di tempat aman, jangan dibagikan.
+- **Restore**: dari daftar backup server atau unggah file `.json`
+  (maks ±4 MB dari browser; file besar pakai daftar server). Restore
+  mengganti seluruh data sekarang dengan isi backup, ID dipertahankan
+  supaya kode owner/tautan tetap sama. Wajib ketik `RESTORE`; sebelum
+  restore server otomatis membuat backup keadaan sekarang.
+- **Bersihkan Semua Data**: menghapus semua lokasi, laporan, foto, dan
+  kode owner untuk buat ulang dari awal (kode admin tetap). Wajib ketik
+  `HAPUS SEMUA`; server wajib membuat backup pengaman lengkap dulu —
+  bila backup gagal/tidak utuh, penghapusan dibatalkan dan tidak ada
+  data yang terhapus. Backup pengaman bisa direstore dari menu yang sama.
 
 ## Keadaan data (jujur)
 - Tanpa login halaman awal hanya menampilkan layar kode owner; tidak ada

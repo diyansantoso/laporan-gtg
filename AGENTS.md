@@ -48,9 +48,10 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   hanya hash HMAC yang disimpan di app_settings kunci
   laporan_owner_kode (tanpa SQL baru), dan kode otomatis/lama owner
   itu mati begitu kode custom aktif.
-  Menu admin cukup 5 dengan bahasa profesional: Ringkasan, Input
+  Menu admin bahasa profesional: Ringkasan, Input
   Pengecekan, Data Lokasi CCTV, Laporan Pengecekan (tab Semua Laporan /
-  Laporan per Tanggal / Semua Lokasi CCTV / Kamera Bermasalah), Keluar; menu tampil
+  Laporan per Tanggal / Semua Lokasi CCTV / Kamera Bermasalah),
+  Backup & Restore, Keluar; menu tampil
   besar dengan ikon + keterangan singkat dan tanda menu aktif (drawer HP
   berupa kartu besar). Ringkasan admin: ringkasan jadwal + progres,
   4 kartu aksi besar, lokasi belum dicek bisa diklik langsung ke input.
@@ -99,6 +100,16 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   tampilan kartu/daftar/tabel bisa diganti, pilihan tersimpan);
   form tambah lokasi dibuka lewat tombol + Tambah Lokasi
   (#/admin/villa/baru), bukan tampil duluan.
+  Backup & Restore (menu admin #/admin/backup, hanya admin): backup
+  JSON lengkap (semua tabel laporan_* + isi file foto base64 + hash
+  kode owner custom) disimpan di bucket Storage privat laporan-backup
+  dan bisa diunduh admin; file backup pribadi, jangan dibagikan.
+  Restore mengganti seluruh data (ID dipertahankan), wajib ketik
+  RESTORE, isi backup diperiksa relasi/nilainya sebelum data disentuh.
+  Bersihkan Semua Data wajib ketik HAPUS SEMUA. Restore dan hapus
+  semua WAJIB membuat backup pengaman utuh dulu di server; backup
+  gagal/tidak utuh (foto/kode owner tidak terbaca) = proses batal,
+  tidak ada data terhapus. Kode admin env tidak pernah ikut terhapus.
   localStorage hanya untuk mencoba alur data contoh.
 - Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,

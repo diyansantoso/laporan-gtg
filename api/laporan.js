@@ -186,7 +186,14 @@ async function bacaKodeCustom() {
           diubah: String(isi.diubah || "") };
     }
     return peta;
-  } catch { return null; }
+  } catch (e) {
+    // Tabel app_settings memang belum ada = belum ada kode buatan
+    // sendiri yang tersimpan, jadi aman dianggap kosong. Kesalahan
+    // lain = tidak terbaca (null), pemanggil harus berhati-hati.
+    if (/app_settings|relation|does not exist|schema cache/i.test(e.message))
+      return {};
+    return null;
+  }
 }
 async function simpanKodeCustom(peta) {
   await rest("app_settings?on_conflict=key", {
@@ -245,6 +252,340 @@ async function urlFotoBertanda(path) {
       { method: "POST", body: JSON.stringify({ expiresIn: 60 * 60 }) });
     return hasil && hasil.signedURL ? SUPABASE_URL + "/storage/v1" + hasil.signedURL : "";
   } catch { return ""; }
+}
+
+/* ---------- Backup, restore, dan bersihkan semua data (admin) ----------
+   Backup = satu file JSON berisi SEMUA data laporan: lokasi,
+   kamera, laporan cek, item, rekomendasi, foto bukti (isi file
+   foto ikut sebagai base64), dan hash kode owner buatan sendiri.
+   File backup disimpan di bucket Storage PRIVAT "laporan-backup"
+   dan admin bisa mengunduhnya lewat tautan bertanda tangan.
+   PERINGATAN: file backup berisi data pelanggan + hash kode owner,
+   simpan pribadi, jangan dibagikan.
+
+   Restore MENGGANTI seluruh data sekarang dengan isi backup
+   (ID dipertahankan supaya tautan/kode owner tetap sama).
+   Sebelum restore maupun sebelum hapus semua, server WAJIB membuat
+   backup keadaan sekarang dulu; bila backup gagal, proses dibatalkan
+   dan tidak ada data yang dihapus. */
+const BUCKET_BACKUP = "laporan-backup";
+const FORMAT_BACKUP = "laporan-gtg-backup";
+const TABEL_BACKUP = [
+  ["villa", "laporan_villa"],
+  ["kamera", "laporan_kamera"],
+  ["cek", "laporan_cek"],
+  ["item", "laporan_item"],
+  ["rekomendasi", "laporan_rekomendasi"],
+  ["foto", "laporan_foto"],
+];
+// Kolom yang boleh ditulis saat restore (kolom lain dari file
+// backup diabaikan, jadi file asing tidak bisa menyuntik kolom).
+const KOLOM_BACKUP = {
+  villa: ["id", "nama", "area", "owner_nama", "aktif",
+    "kategori_kamera", "jumlah_kamera", "dibuat_pada"],
+  kamera: ["id", "villa_id", "lokasi", "urutan", "aktif"],
+  cek: ["id", "villa_id", "tanggal", "jam", "teknisi",
+    "status_keseluruhan", "ringkasan", "kesimpulan",
+    "fokus_berikutnya", "kunjungan_berikutnya", "keputusan_owner",
+    "dibuat_pada", "diubah_pada"],
+  item: ["id", "cek_id", "jenis", "nama", "status", "nilai",
+    "catatan", "urutan"],
+  rekomendasi: ["id", "cek_id", "teks", "kapan", "urutan"],
+  foto: ["id", "cek_id", "keterangan", "storage_path", "urutan"],
+};
+
+async function pastikanBucket(namaBucket) {
+  try {
+    await supabase("/storage/v1/bucket", {
+      method: "POST",
+      body: JSON.stringify({ id: namaBucket, name: namaBucket, public: false }),
+    });
+  } catch (e) {
+    if (!/already exists|duplicate/i.test(e.message)) throw e;
+  }
+}
+async function urlBertandaBucket(namaBucket, path, detik) {
+  const hasil = await supabase(
+    `/storage/v1/object/sign/${namaBucket}/` +
+    path.split("/").map(encodeURIComponent).join("/"),
+    { method: "POST", body: JSON.stringify({ expiresIn: detik || 3600 }) });
+  return hasil && hasil.signedURL
+    ? SUPABASE_URL + "/storage/v1" + hasil.signedURL : "";
+}
+async function unduhObjekStorage(namaBucket, path) {
+  const resp = await fetch(
+    `${SUPABASE_URL}/storage/v1/object/${namaBucket}/` +
+    path.split("/").map(encodeURIComponent).join("/"),
+    { headers: { apikey: SERVICE_KEY,
+      Authorization: "Bearer " + SERVICE_KEY } });
+  if (!resp.ok) throw new Error(
+    `File ${path} tidak terbaca dari storage (${resp.status}).`);
+  return { isi: Buffer.from(await resp.arrayBuffer()),
+    mime: resp.headers.get("content-type") || "application/octet-stream" };
+}
+async function unggahObjekStorage(namaBucket, path, isi, mime) {
+  const resp = await fetch(
+    `${SUPABASE_URL}/storage/v1/object/${namaBucket}/` +
+    path.split("/").map(encodeURIComponent).join("/"),
+    { method: "POST",
+      headers: { apikey: SERVICE_KEY,
+        Authorization: "Bearer " + SERVICE_KEY,
+        "Content-Type": mime, "x-upsert": "true" },
+      body: isi });
+  if (!resp.ok) throw new Error(
+    "Unggah ke storage gagal: " + (await resp.text()));
+}
+async function hapusObjekStorage(namaBucket, daftarPath) {
+  // Hapus per kelompok supaya permintaan tidak terlalu besar.
+  for (let i = 0; i < daftarPath.length; i += 100) {
+    await supabase(`/storage/v1/object/${namaBucket}`, {
+      method: "DELETE",
+      body: JSON.stringify({ prefixes: daftarPath.slice(i, i + 100) }),
+    });
+  }
+}
+async function ambilSemuaBaris(tabel) {
+  return rest(`${tabel}?select=*&limit=100000`);
+}
+async function hitungDataLaporan() {
+  const jumlah = {};
+  for (const [kunci, tabel] of TABEL_BACKUP) {
+    jumlah[kunci] = (await rest(`${tabel}?select=id&limit=100000`)).length;
+  }
+  return jumlah;
+}
+function namaFileBackup(alasan) {
+  const kini = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  const cap = `${kini.getUTCFullYear()}${p(kini.getUTCMonth() + 1)}` +
+    `${p(kini.getUTCDate())}-${p(kini.getUTCHours())}` +
+    `${p(kini.getUTCMinutes())}${p(kini.getUTCSeconds())}`;
+  const acak = crypto.randomBytes(3).toString("hex");
+  return `backup-laporan-gtg-${cap}-${alasan}-${acak}.json`;
+}
+// Membuat backup lengkap dan menyimpannya di bucket privat.
+// Mengembalikan ringkasan; melempar error bila ada bagian gagal,
+// supaya pemanggil (restore/hapus semua) membatalkan prosesnya.
+async function buatBackup(alasan) {
+  const data = {};
+  for (const [kunci, tabel] of TABEL_BACKUP) {
+    data[kunci] = await ambilSemuaBaris(tabel);
+  }
+  // Isi file foto ikut dibackup (base64) supaya restore utuh
+  // walau file foto di bucket laporan-foto sudah terhapus.
+  const fotoHilang = [];
+  for (const f of data.foto) {
+    try {
+      const objek = await unduhObjekStorage(BUCKET_FOTO, f.storage_path);
+      f.mime = objek.mime;
+      f.isiBase64 = objek.isi.toString("base64");
+    } catch { fotoHilang.push(f.storage_path); }
+  }
+  const kodeOwnerCustom = await bacaKodeCustom(); // null = tak terbaca
+  // Backup pengaman sebelum restore/hapus semua wajib UTUH: bila ada
+  // file foto tidak terbaca atau kode owner tidak terbaca, batalkan
+  // supaya tidak ada data yang terhapus tanpa jalan kembali.
+  if (alasan !== "manual" && (fotoHilang.length || kodeOwnerCustom === null)) {
+    throw new Error("Backup pengaman tidak utuh (" +
+      (fotoHilang.length ? fotoHilang.length + " file foto tidak terbaca" : "") +
+      (fotoHilang.length && kodeOwnerCustom === null ? " dan " : "") +
+      (kodeOwnerCustom === null ? "kode owner tidak terbaca" : "") +
+      "). Proses dibatalkan, tidak ada data yang dihapus. " +
+      "Periksa Supabase Storage lalu coba lagi.");
+  }
+  const isiBackup = {
+    format: FORMAT_BACKUP, versi: 1,
+    dibuatPada: new Date().toISOString(), alasan,
+    jumlah: Object.fromEntries(
+      TABEL_BACKUP.map(([kunci]) => [kunci, data[kunci].length])),
+    fotoHilang,
+    data, kodeOwnerCustom,
+  };
+  const teks = JSON.stringify(isiBackup);
+  const namaFile = namaFileBackup(alasan);
+  await pastikanBucket(BUCKET_BACKUP);
+  await unggahObjekStorage(BUCKET_BACKUP, namaFile,
+    Buffer.from(teks), "application/json");
+  return { namaFile, jumlah: isiBackup.jumlah, fotoHilang,
+    ukuran: Buffer.byteLength(teks),
+    kodeOwnerTerbaca: kodeOwnerCustom !== null };
+}
+async function daftarBackupServer() {
+  await pastikanBucket(BUCKET_BACKUP);
+  const daftar = await supabase(
+    `/storage/v1/object/list/${BUCKET_BACKUP}`, {
+      method: "POST",
+      body: JSON.stringify({ prefix: "", limit: 100,
+        sortBy: { column: "created_at", order: "desc" } }),
+    });
+  return (Array.isArray(daftar) ? daftar : [])
+    .filter((o) => o && o.name && o.name.endsWith(".json"))
+    .map((o) => ({ namaFile: o.name,
+      dibuatPada: o.created_at || o.updated_at || "",
+      ukuran: o.metadata?.size || 0 }));
+}
+// Memeriksa isi backup SEBELUM data sekarang disentuh: format,
+// relasi antar tabel, dan nilai yang sah. Mengembalikan pesan
+// kesalahan, atau "" bila backup siap direstore.
+function periksaIsiBackup(isiBackup) {
+  if (!isiBackup || isiBackup.format !== FORMAT_BACKUP ||
+      !isiBackup.data || typeof isiBackup.data !== "object") {
+    return "File itu bukan backup Laporan CCTV GTG yang sah.";
+  }
+  const d = isiBackup.data;
+  for (const [kunci] of TABEL_BACKUP) {
+    if (!Array.isArray(d[kunci]))
+      return `Backup tidak lengkap: bagian ${kunci} hilang.`;
+    const ids = new Set();
+    for (const baris of d[kunci]) {
+      if (!baris || typeof baris.id !== "string" || !baris.id)
+        return `Backup rusak: ada baris ${kunci} tanpa id.`;
+      if (ids.has(baris.id))
+        return `Backup rusak: id ${kunci} dobel (${baris.id}).`;
+      ids.add(baris.id);
+    }
+  }
+  const villaIds = new Set(d.villa.map((v) => v.id));
+  const cekIds = new Set(d.cek.map((c) => c.id));
+  const statusSah = ["normal", "perhatian", "offline"];
+  for (const v of d.villa) {
+    if (!String(v.nama || "").trim())
+      return "Backup rusak: ada lokasi tanpa nama.";
+    if (v.kategori_kamera &&
+        !["analog", "ip-poe", "smart-wifi"].includes(v.kategori_kamera))
+      return "Backup rusak: kategori kamera lokasi tidak dikenal.";
+  }
+  const kameraUnik = new Set();
+  for (const k of d.kamera) {
+    if (!villaIds.has(k.villa_id))
+      return "Backup rusak: kamera menunjuk lokasi yang tidak ada di backup.";
+    const kunci = k.villa_id + "|" + String(k.lokasi || "").toLowerCase();
+    if (kameraUnik.has(kunci))
+      return "Backup rusak: nama kamera dobel pada satu lokasi.";
+    kameraUnik.add(kunci);
+  }
+  const cekUnik = new Set();
+  for (const c of d.cek) {
+    if (!villaIds.has(c.villa_id))
+      return "Backup rusak: laporan menunjuk lokasi yang tidak ada di backup.";
+    if (!/^\d{4}-\d{2}-\d{2}/.test(String(c.tanggal || "")))
+      return "Backup rusak: tanggal laporan tidak sah.";
+    const kunci = c.villa_id + "|" + String(c.tanggal).slice(0, 10);
+    if (cekUnik.has(kunci))
+      return "Backup rusak: laporan dobel satu lokasi satu tanggal.";
+    cekUnik.add(kunci);
+    if (c.status_keseluruhan && !statusSah.includes(c.status_keseluruhan))
+      return "Backup rusak: status keseluruhan laporan tidak dikenal.";
+    if (c.keputusan_owner &&
+        !["setuju", "ditunda"].includes(c.keputusan_owner))
+      return "Backup rusak: keputusan owner tidak dikenal.";
+  }
+  const itemUnik = new Set();
+  for (const i of d.item) {
+    if (!cekIds.has(i.cek_id))
+      return "Backup rusak: item menunjuk laporan yang tidak ada di backup.";
+    if (!["kamera", "rekaman", "penyimpanan", "lihat_hp",
+        "alat_perekam"].includes(i.jenis))
+      return "Backup rusak: jenis item tidak dikenal.";
+    if (i.status && !statusSah.includes(i.status))
+      return "Backup rusak: status item tidak dikenal.";
+    const kunci = i.cek_id + "|" + i.jenis + "|" + i.nama;
+    if (itemUnik.has(kunci)) return "Backup rusak: item laporan dobel.";
+    itemUnik.add(kunci);
+  }
+  for (const r of d.rekomendasi) {
+    if (!cekIds.has(r.cek_id))
+      return "Backup rusak: rekomendasi menunjuk laporan yang tidak ada.";
+  }
+  for (const f of d.foto) {
+    if (!cekIds.has(f.cek_id))
+      return "Backup rusak: foto menunjuk laporan yang tidak ada.";
+    if (!String(f.storage_path || "").trim())
+      return "Backup rusak: foto tanpa alamat file.";
+  }
+  if (isiBackup.kodeOwnerCustom !== null &&
+      isiBackup.kodeOwnerCustom !== undefined &&
+      typeof isiBackup.kodeOwnerCustom !== "object") {
+    return "Backup rusak: bagian kode owner tidak sah.";
+  }
+  return "";
+}
+function barisBersih(kunci, baris) {
+  const hasil = {};
+  for (const kolom of KOLOM_BACKUP[kunci]) {
+    if (baris[kolom] !== undefined) hasil[kolom] = baris[kolom];
+  }
+  return hasil;
+}
+// Menghapus SELURUH data laporan (file foto + semua tabel + kode
+// owner buatan sendiri). Kode admin (env) tidak tersentuh.
+// Pemanggil wajib membuat backup dulu; fungsi ini tidak membackup.
+async function bersihkanSemuaData() {
+  const foto = await ambilSemuaBaris("laporan_foto");
+  if (foto.length) {
+    await hapusObjekStorage(BUCKET_FOTO, foto.map((f) => f.storage_path));
+  }
+  // Urutan anak -> induk supaya tidak melanggar relasi.
+  for (const tabel of ["laporan_foto", "laporan_item",
+      "laporan_rekomendasi", "laporan_cek", "laporan_kamera",
+      "laporan_villa"]) {
+    await rest(`${tabel}?id=not.is.null`, { method: "DELETE" });
+  }
+  let kodeOwnerDibersihkan = true;
+  try { await simpanKodeCustom({}); }
+  catch { kodeOwnerDibersihkan = false; }
+  const sisa = await hitungDataLaporan();
+  const totalSisa = Object.values(sisa).reduce((a, b) => a + b, 0);
+  if (totalSisa > 0) {
+    throw new Error("Pembersihan belum tuntas, masih ada " +
+      totalSisa + " baris data. Coba lagi atau periksa Supabase.");
+  }
+  return { kodeOwnerDibersihkan };
+}
+// Restore: ganti seluruh data sekarang dengan isi backup yang
+// sudah diperiksa. File foto diunggah kembali ke bucket privat.
+async function terapkanRestore(isiBackup) {
+  const d = isiBackup.data;
+  await bersihkanSemuaData();
+  for (const [kunci, tabel] of TABEL_BACKUP) {
+    const baris = d[kunci].map((b) => barisBersih(kunci, b));
+    for (let i = 0; i < baris.length; i += 500) {
+      try {
+        await rest(tabel, { method: "POST",
+          body: JSON.stringify(baris.slice(i, i + 500)) });
+      } catch (e) {
+        // Kolom kategori/jumlah belum ada (SQL aditif belum jalan):
+        // lokasi tetap direstore tanpa dua kolom itu.
+        if (kunci !== "villa" ||
+            !/kategori_kamera|jumlah_kamera|column|schema cache/i
+              .test(e.message)) throw e;
+        const tanpaKategori = baris.slice(i, i + 500).map((b) => {
+          const salin = { ...b };
+          delete salin.kategori_kamera;
+          delete salin.jumlah_kamera;
+          return salin;
+        });
+        await rest(tabel, { method: "POST",
+          body: JSON.stringify(tanpaKategori) });
+      }
+    }
+  }
+  let fotoDirestore = 0, fotoTanpaIsi = 0;
+  await pastikanBucketFoto();
+  for (const f of d.foto) {
+    if (f.isiBase64) {
+      await unggahObjekStorage(BUCKET_FOTO, f.storage_path,
+        Buffer.from(f.isiBase64, "base64"), f.mime || "image/jpeg");
+      fotoDirestore += 1;
+    } else fotoTanpaIsi += 1;
+  }
+  if (isiBackup.kodeOwnerCustom &&
+      typeof isiBackup.kodeOwnerCustom === "object") {
+    await simpanKodeCustom(isiBackup.kodeOwnerCustom);
+  }
+  return { jumlah: Object.fromEntries(
+      TABEL_BACKUP.map(([kunci]) => [kunci, d[kunci].length])),
+    fotoDirestore, fotoTanpaIsi };
 }
 
 /* ---------- Ubah baris database -> bentuk tampilan website ---------- */
@@ -945,6 +1286,101 @@ module.exports = async (req, res) => {
         }),
       });
       return kirim(res, 200, { ok: true });
+    }
+
+    /* --- Admin: backup, restore, bersihkan semua data ---
+       Menu admin "Backup & Restore". Semua aksi di sini hanya admin.
+       Restore dan hapus semua WAJIB konfirmasi ketik persis dan
+       server membuat backup keadaan sekarang dulu; backup gagal =
+       proses dibatalkan, tidak ada data yang dihapus. */
+    if (aksi === "backup-info" || aksi === "backup-buat" ||
+        aksi === "backup-unduh" || aksi === "restore-backup" ||
+        aksi === "hapus-semua-data") {
+      if (!wajibAdmin()) return;
+      if (!ambilKunciProses(res, "backup-restore-hapus")) {
+        return tolakSedangProses(res);
+      }
+      if (aksi === "backup-info") {
+        return kirim(res, 200, { ok: true,
+          jumlah: await hitungDataLaporan(),
+          daftarBackup: await daftarBackupServer() });
+      }
+      if (aksi === "backup-buat") {
+        const hasil = await buatBackup("manual");
+        return kirim(res, 200, { ok: true, ...hasil,
+          urlUnduh: await urlBertandaBucket(BUCKET_BACKUP, hasil.namaFile),
+          pesan: "Backup selesai dibuat dan disimpan di server privat. " +
+            "Unduh juga file-nya dan simpan pribadi, karena isinya data " +
+            "pelanggan, foto bukti, dan hash kode owner." +
+            (hasil.fotoHilang.length
+              ? ` Perhatian: ${hasil.fotoHilang.length} file foto tidak ` +
+                "terbaca dari storage, jadi tidak ikut isi backup."
+              : "") });
+      }
+      if (aksi === "backup-unduh") {
+        const namaFile = String(body.namaFile || "");
+        if (!/^backup-laporan-gtg-[A-Za-z0-9-]+\.json$/.test(namaFile)) {
+          return kirim(res, 400, { ok: false, pesan: "Nama file backup tidak sah." });
+        }
+        return kirim(res, 200, { ok: true, namaFile,
+          urlUnduh: await urlBertandaBucket(BUCKET_BACKUP, namaFile) });
+      }
+      if (aksi === "restore-backup") {
+        if (String(body.konfirmasi || "").trim() !== "RESTORE") {
+          return kirim(res, 400, { ok: false,
+            pesan: "Konfirmasi tidak cocok. Ketik RESTORE persis untuk mengganti semua data dengan isi backup." });
+        }
+        let isiBackup = body.isiBackup || null;
+        if (!isiBackup && body.namaFile) {
+          const namaFile = String(body.namaFile);
+          if (!/^backup-laporan-gtg-[A-Za-z0-9-]+\.json$/.test(namaFile)) {
+            return kirim(res, 400, { ok: false, pesan: "Nama file backup tidak sah." });
+          }
+          const objek = await unduhObjekStorage(BUCKET_BACKUP, namaFile);
+          try { isiBackup = JSON.parse(objek.isi.toString()); }
+          catch {
+            return kirim(res, 400, { ok: false,
+              pesan: "File backup di server rusak (bukan JSON). Restore dibatalkan, data sekarang tidak berubah." });
+          }
+        }
+        const tidakSah = periksaIsiBackup(isiBackup);
+        if (tidakSah) {
+          return kirim(res, 400, { ok: false,
+            pesan: tidakSah + " Restore dibatalkan, data sekarang tidak berubah." });
+        }
+        // Backup keadaan sekarang dulu; gagal = batal, data utuh.
+        const sebelum = await buatBackup("sebelum-restore");
+        const hasil = await terapkanRestore(isiBackup);
+        return kirim(res, 200, { ok: true, ...hasil,
+          backupSebelum: sebelum.namaFile,
+          pesan: "Restore selesai. Seluruh data sekarang sama dengan isi " +
+            `backup (${hasil.jumlah.villa} lokasi, ${hasil.jumlah.cek} laporan, ` +
+            `${hasil.fotoDirestore} file foto). Keadaan sebelum restore ` +
+            `tersimpan sebagai backup ${sebelum.namaFile} bila perlu kembali.` +
+            (hasil.fotoTanpaIsi
+              ? ` ${hasil.fotoTanpaIsi} foto di backup tidak ada isi file-nya, jadi fotonya tidak tampil.`
+              : "") });
+      }
+      // hapus-semua-data: bersihkan semua, buat ulang dari awal.
+      if (String(body.konfirmasi || "").trim() !== "HAPUS SEMUA") {
+        return kirim(res, 400, { ok: false,
+          pesan: "Konfirmasi tidak cocok. Ketik HAPUS SEMUA persis untuk membersihkan semua data laporan." });
+      }
+      const sebelumHapus = await hitungDataLaporan();
+      // Backup dulu WAJIB berhasil; gagal = tidak ada yang dihapus.
+      const backup = await buatBackup("sebelum-hapus-semua");
+      const hasilHapus = await bersihkanSemuaData();
+      return kirim(res, 200, { ok: true,
+        terhapus: sebelumHapus, backupSebelum: backup.namaFile,
+        urlUnduhBackup: await urlBertandaBucket(BUCKET_BACKUP, backup.namaFile),
+        pesan: "Semua data laporan sudah dibersihkan " +
+          `(${sebelumHapus.villa} lokasi, ${sebelumHapus.cek} laporan, ` +
+          `${sebelumHapus.foto} foto). Backup keadaan sebelum dihapus ` +
+          `tersimpan di server sebagai ${backup.namaFile} dan bisa ` +
+          "direstore dari menu Backup & Restore. Kode admin tetap sama; " +
+          "kode owner lama tidak berlaku lagi. Silakan buat data lokasi baru." +
+          (hasilHapus.kodeOwnerDibersihkan ? ""
+            : " Perhatian: hash kode owner buatan sendiri gagal dibersihkan dari pengaturan server.") });
     }
 
     /* --- Owner/admin: keputusan Setuju / Ditunda --- */
