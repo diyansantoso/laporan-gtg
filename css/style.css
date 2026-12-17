@@ -1157,11 +1157,15 @@ body.lightbox-terbuka { overflow: hidden; }
 }
 @media (max-width: 1024px) {
   .pindah-lokasi-cepat {
-    display: grid; gap: 6px; margin: 14px 0 18px;
-    background: #fff; border: 1px solid var(--garis, #dbe7f1);
-    border-radius: 14px; padding: 14px;
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    align-items: center; gap: 10px; margin: 14px 0 18px;
+    background: rgba(255, 255, 255, .97);
+    border: 1px solid var(--garis, #dbe7f1);
+    border-radius: 14px; padding: 10px 12px;
+    position: sticky; top: calc(76px + env(safe-area-inset-top));
+    z-index: 35; box-shadow: 0 10px 24px rgba(6, 42, 74, .16);
   }
-  .pindah-lokasi-cepat label { font-weight: 800; }
+  .pindah-lokasi-cepat label { font-weight: 800; max-width: 112px; line-height: 1.25; }
   .pindah-lokasi-cepat select {
     width: 100%; min-height: 52px; font-size: 16px; padding: 10px 12px;
     border: 1px solid var(--garis, #dbe7f1); border-radius: 10px; background: #fff;

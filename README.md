@@ -83,6 +83,8 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      lokasi + status di desktop, daftar di bawah detail dan pemilih
      cepat Pindah Lokasi di HP/tablet; lokasi yang belum dicek
      tanggal itu ditandai.
+     Saat scroll, menu pindah lokasi tetap terlihat sticky
+     (sidebar desktop, pemilih cepat HP/tablet di bawah header).
      Detail rapi: ringkasan → rekomendasi + keputusan
      Setuju/Ditunda → kondisi tiap kamera → rekaman & pantauan HP →
      foto bukti asli (tanpa foto, bagian ini disembunyikan) → kesimpulan.

@@ -78,7 +78,9 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   bawah detail plus pemilih cepat Pindah Lokasi di atas. Owner
   langsung membuka lokasi lain tanpa kembali ke ringkasan; pratinjau
   admin sama persis dan hanya lokasi owner yang sama; navigasi tidak
-  ikut cetak A4. Menu owner profesional:
+  ikut cetak A4. Saat scroll detail, menu pindah lokasi tetap
+  terlihat sticky: sidebar desktop dan pemilih cepat HP/tablet
+  menempel di bawah header. Menu owner profesional:
   Ringkasan Laporan, Riwayat Laporan, Panduan Laporan, Hubungi Kami,
   Keluar. Riwayat Laporan owner profesional: pencarian + filter
   tanggal/kondisi/lokasi + urutan terbaru/terlama + Reset Filter,
