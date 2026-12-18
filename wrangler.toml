@@ -1,0 +1,14 @@
+# Konfigurasi web CADANGAN laporan CCTV di Cloudflare Pages.
+# Web utama tetap laporan.gtg.my.id di Vercel; file ini tidak
+# mengubah domain utama. Panduan: docs/WEB-CADANGAN-CLOUDFLARE.md
+#
+# JANGAN tulis nilai secret di file ini. Env diisi Diyan sendiri
+# di dashboard Cloudflare (Settings -> Environment variables):
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, LAPORAN_KODE_ADMIN
+# Nilainya wajib PERSIS sama dengan di Vercel.
+
+name = "laporan-gtg-cadangan"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-09-01"
+# Handler API memakai modul Node (node:crypto, Buffer).
+compatibility_flags = ["nodejs_compat"]

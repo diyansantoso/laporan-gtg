@@ -1,0 +1,4 @@
+# Cloudflare Pages: /admin membuka halaman yang sama (seperti
+# rewrite di vercel.json). File ini diabaikan Vercel.
+/admin / 200
+/admin/* / 200

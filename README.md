@@ -214,8 +214,12 @@ css/print.css               tampilan cetak A4 (hanya lembar laporan)
 js/data.js                  data contoh + template item cek
 js/app.js                   logika: beranda, per tanggal, detail,
                             semua lokasi, admin input, data lokasi, masuk
-api/laporan.js              API server Vercel: login admin/owner,
-                            tambah/edit/hapus lokasi, simpan laporan/foto, keputusan owner
+api/laporan.js              API server (Vercel utama + Cloudflare cadangan):
+                            login admin/owner, tambah/edit/hapus lokasi,
+                            simpan laporan/foto, keputusan owner
+functions/api/laporan.js    adaptor Cloudflare Pages ke api/laporan.js
+scripts/siapkan-cloudflare.js salin aset statis ke dist/ untuk Cloudflare
+wrangler.toml               konfigurasi Cloudflare Pages web cadangan
 supabase/laporan-cctv.sql   SQL tabel laporan_* (dijalankan Diyan)
 supabase/laporan-kategori-kamera.sql  SQL aditif kategori+jumlah kamera
 docs/DATABASE.md            panduan database + akses terbatas
@@ -227,8 +231,15 @@ AGENTS.md                   aturan kerja proyek ini
 Buka `index.html` langsung, atau `npx serve .`
 
 ## Deploy
-Situs statis + satu API server Vercel (`api/laporan.js`), tanpa build.
-Env wajib di Vercel: lihat `.env.example`. Langkah domain di `docs/DEPLOY.md`.
+Web utama laporan.gtg.my.id di Vercel: situs statis + satu API server
+(`api/laporan.js`), tanpa build. Env wajib: lihat `.env.example`.
+Langkah domain di `docs/DEPLOY.md`.
+
+Web cadangan **cadangan-laporan.gtg.my.id** di Cloudflare Pages memakai
+repo, database Supabase, dan bucket foto yang sama, jadi data tidak
+dobel. Env di Cloudflare wajib persis sama nilainya dengan Vercel.
+Setiap perbaikan harus terdeploy ke dua-duanya. Panduan langkah dan
+cara memakai saat Vercel down: `docs/WEB-CADANGAN-CLOUDFLARE.md`.
 
 - Admin UX (2026-12-17): menu besar berikon + keterangan + tanda aktif, dashboard progres jadwal + kartu aksi besar + klik lokasi belum dicek langsung input, input laporan navigasi 5 langkah + tombol simpan melayang.
 

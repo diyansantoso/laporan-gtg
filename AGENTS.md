@@ -342,6 +342,26 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   layout detail tanpa mockup baru yang disetujui Diyan.
 - Secret tidak masuk kode/repo. Laporan owner asli bersifat pribadi:
   sebelum data asli tayang, pasang akses terbatas dan tetap noindex.
+- Web cadangan Cloudflare (disetujui Diyan 18 Des 2026): alamat
+  cadangan terpisah cadangan-laporan.gtg.my.id di Cloudflare Pages,
+  web utama laporan.gtg.my.id tetap Vercel, DNS utama tidak diubah.
+  Database Supabase + bucket foto SATU sumber, data tidak dobel,
+  kode owner/admin sama. Logika API tetap satu file api/laporan.js;
+  Cloudflare memanggilnya lewat adaptor tipis functions/api/laporan.js
+  (env dari binding Cloudflare, crypto Node disuntikkan adaptor),
+  aset statis disalin ke dist/ oleh scripts/siapkan-cloudflare.js
+  (kode server tidak tayang statis), /admin di-rewrite _redirects,
+  konfigurasi wrangler.toml (nodejs_compat). Env Cloudflare
+  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, LAPORAN_KODE_ADMIN diisi
+  Diyan sendiri di dashboard dan nilainya WAJIB persis sama dengan
+  Vercel, kalau tidak sesi/kode owner/Catatan Rahasia lama tidak
+  bisa dibuka di cadangan. Setiap perbaikan website WAJIB terdeploy
+  ke Vercel DAN Cloudflare (push repo yang sama); jangan sampai
+  versinya berbeda. Bila Vercel down: kirim alamat cadangan ke
+  owner, admin masuk /admin di alamat cadangan, data input langsung
+  masuk database yang sama; pindah DNS utama bukan langkah bawaan.
+  Panduan langkah Diyan: docs/WEB-CADANGAN-CLOUDFLARE.md. Web
+  cadangan tidak menolong bila Supabase down.
 
 ## Verifikasi sebelum selesai
 - Buka halaman Semua Lokasi, klik tiap lokasi, ganti riwayat tanggal.

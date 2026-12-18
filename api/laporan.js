@@ -1,7 +1,12 @@
 // ============================================================
-// API SERVER LAPORAN CCTV GTG — jalan di Vercel (server saja)
+// API SERVER LAPORAN CCTV GTG — Vercel (utama) + Cloudflare (cadangan)
 // ------------------------------------------------------------
-// Kunci service_role HANYA dibaca dari env Vercel di server ini,
+// Satu handler yang sama dipakai dua tempat supaya tidak ada dua
+// logika yang bisa berbeda: Vercel memanggil file ini langsung,
+// Cloudflare Pages Functions memanggilnya lewat adaptor tipis di
+// functions/api/laporan.js. Database Supabase + bucket foto sama,
+// jadi data tidak dobel.
+// Kunci service_role HANYA dibaca dari env server ini,
 // tidak pernah dikirim ke browser. Browser owner/admin memanggil
 // endpoint ini; tabel laporan_* di Supabase tetap terkunci RLS.
 //
@@ -19,11 +24,26 @@
 // Admin GTG masuk terpisah lewat /admin.
 // ============================================================
 
-const crypto = require("crypto");
+// Di Vercel crypto diambil dari Node; di Cloudflare adaptor
+// menyuntikkannya lewat globalThis sebelum file ini dimuat,
+// karena bundel ESM Cloudflare tidak mendukung require().
+const crypto = globalThis.__LAPORAN_CRYPTO || require("node:crypto");
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-const KODE_ADMIN = process.env.LAPORAN_KODE_ADMIN || "";
+// Env dibaca ulang tiap permintaan: di Vercel dari process.env,
+// di Cloudflare dari binding yang diteruskan adaptor (aturEnv).
+// Nilai ketiga env WAJIB persis sama di Vercel dan Cloudflare,
+// kalau tidak sesi/kode owner/Catatan Rahasia tidak bisa dibuka
+// di web cadangan.
+let SUPABASE_URL = "";
+let SERVICE_KEY = "";
+let KODE_ADMIN = "";
+function aturEnv(env) {
+  const sumber = env || (typeof process !== "undefined" ? process.env : {}) || {};
+  SUPABASE_URL = String(sumber.SUPABASE_URL || "").replace(/\/+$/, "");
+  SERVICE_KEY = String(sumber.SUPABASE_SERVICE_ROLE_KEY || "");
+  KODE_ADMIN = String(sumber.LAPORAN_KODE_ADMIN || "");
+}
+aturEnv();
 const BUCKET_FOTO = "laporan-foto";
 const FOTO_MAKS_PER_LAPORAN = 12; // batas foto bukti per laporan lokasi
 const NAMA_COOKIE = "laporan_gtg_sesi";
@@ -53,6 +73,13 @@ function kirim(res, status, isi, headerTambahan) {
   res.end(JSON.stringify(isi));
 }
 function bacaBody(req) {
+  // Adaptor Cloudflare sudah membaca body sebagai teks (req.bodyTeks).
+  if (typeof req.bodyTeks === "string") {
+    if (req.bodyTeks.length > 6 * 1024 * 1024)
+      return Promise.reject(new Error("body terlalu besar"));
+    try { return Promise.resolve(req.bodyTeks ? JSON.parse(req.bodyTeks) : {}); }
+    catch { return Promise.reject(new Error("body bukan JSON")); }
+  }
   return new Promise((selesai, gagal) => {
     let data = "";
     req.on("data", (potong) => {
@@ -1532,10 +1559,11 @@ function ingatHasilSimpanVilla(kunci, hash, hasil) {
 }
 
 /* ---------- Handler utama ---------- */
-module.exports = async (req, res) => {
+async function handlerLaporan(req, res) {
+  aturEnv(req.envServer); // Cloudflare: binding; Vercel: process.env
   if (!SUPABASE_URL || !SERVICE_KEY) {
     return kirim(res, 503, { ok: false,
-      pesan: "Env SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belum lengkap di Vercel." });
+      pesan: "Env SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belum lengkap di server." });
   }
   const url = new URL(req.url, "https://laporan.gtg.my.id");
   const aksi = url.searchParams.get("aksi") || "";
@@ -2869,4 +2897,6 @@ module.exports = async (req, res) => {
   } catch (e) {
     return kirim(res, 500, { ok: false, pesan: e.message || "Kesalahan server." });
   }
-};
+}
+module.exports = handlerLaporan;
+module.exports.aturEnv = aturEnv;
