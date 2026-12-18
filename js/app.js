@@ -424,10 +424,18 @@ function cetakLaporan(tombol) {
 }
 async function muatServer() {
   try {
-    statusServer = await api("status");
+    // Status + data diminta BERSAMAAN (dulu berurutan: dua kali
+    // tunggu serverless + Supabase, homepage terasa loading lama).
+    // Data yang belum login ditolak 401 dan diabaikan. Batas 15
+    // detik supaya jaringan menggantung tidak membuat halaman
+    // kosong selamanya.
+    const [hasilStatus, hasilData] = await Promise.all([
+      api("status", undefined, 15000),
+      api("data", undefined, 15000).catch(() => null),
+    ]);
+    statusServer = hasilStatus;
     sesi = statusServer.sesi;
-    if (sesi) {
-      const hasilData = await api("data");
+    if (sesi && hasilData) {
       villaServer = hasilData.villa;
       dataOwnerServer = hasilData.dataOwner || [];
       tandaTanganServer = hasilData.tandaTangan || { teknisi: null, owner: {} };
@@ -435,7 +443,7 @@ async function muatServer() {
       // Nama jenis sistem CCTV hasil rename admin berlaku untuk
       // admin + owner di semua tampilan laporan.
       terapkanKategoriSistem(hasilData.kategoriSistem);
-    } else { villaServer = []; dataOwnerServer = [];
+    } else if (!sesi) { villaServer = []; dataOwnerServer = [];
       tandaTanganServer = { teknisi: null, owner: {} }; kunciTandaTanganSaya = ""; }
   } catch { statusServer = null; sesi = null; villaServer = []; dataOwnerServer = [];
     tandaTanganServer = { teknisi: null, owner: {} }; kunciTandaTanganSaya = ""; }
@@ -494,6 +502,8 @@ function kunciMenuAktif() {
   return "owner";
 }
 function perbaruiMenu() {
+  const merek = document.querySelector(".merek");
+  if (merek) merek.href = sesi?.peran === "admin" ? "/admin" : "#/";
   const menu = daftarMenu();
   const aktif = kunciMenuAktif();
   const desktop = document.getElementById("menuDesktop");
@@ -4159,6 +4169,18 @@ function arahkan() {
   tutupMenu();
 }
 window.addEventListener("hashchange", arahkan);
+// Klik logo/Home saat hash sudah sama tidak memicu hashchange,
+// jadi dulu terasa tidak terjadi apa-apa/kosong: gambar ulang
+// beranda dan kembali ke atas.
+document.querySelector(".merek")?.addEventListener("click", (e) => {
+  const tujuan = sesi?.peran === "admin" ? "/admin" : "#/";
+  if (tujuan === "#/" && ["", "#", "#/"].includes(location.hash) &&
+      !location.pathname.startsWith("/admin")) {
+    e.preventDefault();
+    arahkan();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+});
 
 const drawer = document.getElementById("drawer");
 const drawerLatar = document.getElementById("drawerLatar");

@@ -230,3 +230,5 @@ Situs statis + satu API server Vercel (`api/laporan.js`), tanpa build.
 Env wajib di Vercel: lihat `.env.example`. Langkah domain di `docs/DEPLOY.md`.
 
 - Admin UX (2026-12-17): menu besar berikon + keterangan + tanda aktif, dashboard progres jadwal + kartu aksi besar + klik lokasi belum dicek langsung input, input laporan navigasi 5 langkah + tombol simpan melayang.
+
+Catatan kecepatan homepage: kerangka muat di index.html, animasi masuk <0,6 detik, status+data API diminta bersamaan, aset css/js berversi ?v= di-cache immutable 1 tahun — naikkan ?v= setiap deploy yang mengubah css/js.

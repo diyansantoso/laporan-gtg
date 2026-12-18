@@ -759,6 +759,9 @@ h1, h2, h3, .kode-owner-hasil, .baris-villa-utama strong { overflow-wrap: break-
 }
 
 /* ---------- Animasi elegan halaman awal owner ----------
+   Animasi masuk WAJIB singkat (total <0,6s): delay bertahap lama
+   (s.d. 1,05s dari opacity 0) membuat homepage terasa kosong/
+   loading lama tiap klik Home/logo (keluhan Diyan 17 Des 2026).
    Halus dan profesional: kartu masuk perlahan, cahaya teal sangat
    lembut bergerak pelan, baris lokasi terangkat saat disentuh.
    Semua animasi hanya berjalan bila pengguna tidak meminta
@@ -886,7 +889,7 @@ a.baris-singkat-owner:focus-visible .buka { transform: translateX(3px); }
     animation: grid-cctv-owner 30s linear infinite;
   }
   .layar-masuk:not(.layar-admin) {
-    animation: masuk-lembut .7s cubic-bezier(.22, .61, .36, 1) both;
+    animation: masuk-lembut .4s cubic-bezier(.22, .61, .36, 1) both;
   }
   .layar-masuk:not(.layar-admin)::before {
     animation: garis-aksen .9s cubic-bezier(.22, .61, .36, 1) .15s both;
@@ -895,52 +898,52 @@ a.baris-singkat-owner:focus-visible .buka { transform: translateX(3px); }
     animation: cahaya-melayang 11s ease-in-out infinite alternate;
   }
   .layar-masuk:not(.layar-admin) > * {
-    animation: masuk-lembut .6s cubic-bezier(.22, .61, .36, 1) both;
+    animation: masuk-lembut .35s cubic-bezier(.22, .61, .36, 1) both;
   }
-  .layar-masuk:not(.layar-admin) > :nth-child(1) { animation-delay: .08s; }
-  .layar-masuk:not(.layar-admin) > :nth-child(2) { animation-delay: .16s; }
-  .layar-masuk:not(.layar-admin) > :nth-child(3) { animation-delay: .24s; }
-  .layar-masuk:not(.layar-admin) > :nth-child(4) { animation-delay: .32s; }
-  .layar-masuk:not(.layar-admin) > :nth-child(5) { animation-delay: .40s; }
-  .layar-masuk:not(.layar-admin) > :nth-child(6) { animation-delay: .48s; }
-  .layar-masuk:not(.layar-admin) > :nth-child(7) { animation-delay: .56s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(1) { animation-delay: .02s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(2) { animation-delay: .04s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(3) { animation-delay: .06s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(4) { animation-delay: .08s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(5) { animation-delay: .10s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(6) { animation-delay: .12s; }
+  .layar-masuk:not(.layar-admin) > :nth-child(7) { animation-delay: .14s; }
 
   .owner-hero.ringkasan-atas {
-    animation: masuk-lembut .7s cubic-bezier(.22, .61, .36, 1) both;
+    animation: masuk-lembut .4s cubic-bezier(.22, .61, .36, 1) both;
   }
   .owner-hero.ringkasan-atas::before {
     animation: cahaya-melayang 13s ease-in-out infinite alternate;
   }
   .owner-hero.ringkasan-atas > * {
-    animation: masuk-lembut .6s cubic-bezier(.22, .61, .36, 1) both;
+    animation: masuk-lembut .35s cubic-bezier(.22, .61, .36, 1) both;
   }
-  .owner-hero.ringkasan-atas > :nth-child(1) { animation-delay: .08s; }
-  .owner-hero.ringkasan-atas > :nth-child(2) { animation-delay: .16s; }
-  .owner-hero.ringkasan-atas > :nth-child(3) { animation-delay: .24s; }
-  .owner-hero.ringkasan-atas > :nth-child(4) { animation-delay: .32s; }
-  .owner-hero.ringkasan-atas > :nth-child(5) { animation-delay: .40s; }
-  .owner-hero.ringkasan-atas > :nth-child(6) { animation-delay: .48s; }
-  .owner-hero.ringkasan-atas > :nth-child(7) { animation-delay: .56s; }
-  .owner-hero.ringkasan-atas > :nth-child(8) { animation-delay: .64s; }
+  .owner-hero.ringkasan-atas > :nth-child(1) { animation-delay: .02s; }
+  .owner-hero.ringkasan-atas > :nth-child(2) { animation-delay: .04s; }
+  .owner-hero.ringkasan-atas > :nth-child(3) { animation-delay: .06s; }
+  .owner-hero.ringkasan-atas > :nth-child(4) { animation-delay: .08s; }
+  .owner-hero.ringkasan-atas > :nth-child(5) { animation-delay: .10s; }
+  .owner-hero.ringkasan-atas > :nth-child(6) { animation-delay: .12s; }
+  .owner-hero.ringkasan-atas > :nth-child(7) { animation-delay: .14s; }
+  .owner-hero.ringkasan-atas > :nth-child(8) { animation-delay: .16s; }
   .owner-hero .owner-status .ikon-besar {
     animation: halo-status 2.8s ease-out infinite;
   }
-  .tab-owner { animation: masuk-lembut .6s cubic-bezier(.22, .61, .36, 1) .35s both; }
+  .tab-owner { animation: masuk-lembut .35s cubic-bezier(.22, .61, .36, 1) .08s both; }
   .judul-ringkasan-lokasi,
   .pengantar-singkat-owner {
-    animation: masuk-lembut .6s cubic-bezier(.22, .61, .36, 1) .45s both;
+    animation: masuk-lembut .35s cubic-bezier(.22, .61, .36, 1) .10s both;
   }
   .daftar-ringkas-owner > * {
-    animation: masuk-lembut .55s cubic-bezier(.22, .61, .36, 1) both;
+    animation: masuk-lembut .35s cubic-bezier(.22, .61, .36, 1) both;
   }
-  .daftar-ringkas-owner > :nth-child(1) { animation-delay: .50s; }
-  .daftar-ringkas-owner > :nth-child(2) { animation-delay: .58s; }
-  .daftar-ringkas-owner > :nth-child(3) { animation-delay: .66s; }
-  .daftar-ringkas-owner > :nth-child(4) { animation-delay: .74s; }
-  .daftar-ringkas-owner > :nth-child(5) { animation-delay: .82s; }
-  .daftar-ringkas-owner > :nth-child(6) { animation-delay: .90s; }
-  .daftar-ringkas-owner > :nth-child(7) { animation-delay: .98s; }
-  .daftar-ringkas-owner > :nth-child(n+8) { animation-delay: 1.05s; }
+  .daftar-ringkas-owner > :nth-child(1) { animation-delay: .10s; }
+  .daftar-ringkas-owner > :nth-child(2) { animation-delay: .12s; }
+  .daftar-ringkas-owner > :nth-child(3) { animation-delay: .14s; }
+  .daftar-ringkas-owner > :nth-child(4) { animation-delay: .16s; }
+  .daftar-ringkas-owner > :nth-child(5) { animation-delay: .18s; }
+  .daftar-ringkas-owner > :nth-child(6) { animation-delay: .18s; }
+  .daftar-ringkas-owner > :nth-child(7) { animation-delay: .18s; }
+  .daftar-ringkas-owner > :nth-child(n+8) { animation-delay: .18s; }
 }
 
 /* HP: gerakan lebih pendek, cahaya lebih kecil agar tidak mengganggu */

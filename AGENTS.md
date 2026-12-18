@@ -243,6 +243,14 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   bertumpuk di bawah); jangan kembalikan jadi satu kolom di HP.
   localStorage hanya untuk mencoba alur data contoh.
 - Situs statis tanpa build agar deploy Vercel/Cloudflare Pages sederhana.
+- Homepage tidak boleh terasa kosong/loading lama: index.html wajib
+  punya kerangka muat di dalam <main> (tampil sebelum JS jalan),
+  animasi masuk halaman awal total <0,6 detik (jangan delay
+  bertahap panjang dari opacity 0), muatServer meminta status+data
+  bersamaan dengan batas waktu, dan aset css/js berversi ?v=
+  memakai Cache-Control immutable 1 tahun (vercel.json + _headers)
+  sehingga WAJIB menaikkan ?v= di index.html setiap deploy yang
+  mengubah css/js, kalau tidak browser memakai aset lama.
 - Mobile-first: hamburger + drawer, target sentuh minimal 44–48px,
   input 16px, safe-area, hormati prefers-reduced-motion. Di HP teks
   tombol/tab TIDAK boleh patah di tengah kata: aksi ringkasan owner
