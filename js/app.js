@@ -460,8 +460,8 @@ function labelContoh() {
 }
 /* Menu berbeda per peran, dengan bahasa profesional CCTV/lokasi:
    - belum masuk: hanya Hubungi Kami (halaman awal sudah form kode owner).
-   - owner: Ringkasan Laporan, Riwayat Laporan, Panduan Laporan,
-     Hubungi Kami, Keluar.
+   - owner: Ringkasan Laporan, Data Lokasi CCTV, Riwayat Laporan,
+     Panduan Laporan, Hubungi Kami, Keluar.
    - admin: Ringkasan (/admin), Input Pengecekan, Data Lokasi CCTV,
      Data Owner, Laporan Pengecekan, Aktivitas Owner, Backup & Restore, Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
@@ -471,6 +471,7 @@ function daftarMenu() {
   if (!sesi) return [wa];
   if (sesi.peran === "owner") return [
     { teks: "Ringkasan Laporan", href: "#/", kunci: "owner", ikon: "\u25a4", ket: "Ringkasan laporan CCTV per tanggal" },
+    { teks: "Data Lokasi CCTV", href: "#/lokasi", kunci: "lokasi", ikon: "\u2302", ket: "Lokasi CCTV, kamera, dan perangkat Anda" },
     { teks: "Riwayat Laporan", href: "#/riwayat", kunci: "riwayat", ikon: "\u25f7", ket: "Laporan pengecekan sebelumnya" },
     { teks: "Panduan Laporan", href: "#/cara", kunci: "cara", ikon: "?", ket: "Penjelasan status dan tindak lanjut" },
     wa,
@@ -499,6 +500,7 @@ function kunciMenuAktif() {
     if (["laporan", "tanggal", "semua", "villa"].includes(b[0])) return "laporan";
     return "dashboard";
   }
+  if (b[0] === "lokasi") return "lokasi";
   if (b[0] === "riwayat") return "riwayat";
   if (b[0] === "cara") return "cara";
   return "owner";
@@ -1514,6 +1516,126 @@ function halamanOwnerBeranda(tanggalPilihan, tampilan) {
     pratinjau: false, namaOwner: sesi?.nama || "", tanggalPilihan, tampilan,
   });
 }
+/* Data Lokasi CCTV owner: daftar lokasi milik owner yang login saja
+   (server sudah menyaring; pratinjau admin dibatasi lokasi owner yang
+   sama). Hanya field aman owner yang diambil satu-satu: perangkat,
+   penyimpanan, catatan untuk owner. Catatan admin, aplikasi/nama akun
+   admin, dan Catatan Rahasia Admin TIDAK pernah dirender di sini,
+   termasuk saat admin membuka pratinjau (data admin memang memuatnya). */
+let cariLokasiOwner = "";
+let konteksLokasiOwner = { villas: [], pratinjau: false, villaAcuanId: "" };
+function kartuDataLokasiOwner(villa, pratinjau) {
+  const lap = villa.laporan[0] || null;
+  const detail = villa.detailAlat || {};
+  const perangkat = String(detail.perangkat || "").trim();
+  const penyimpanan = String(detail.penyimpanan || "").trim();
+  const catatanOwner = String(detail.catatanOwner || "").trim();
+  const daftarKamera = (villa.daftarKamera || []).filter(Boolean);
+  const jumlahKamera = villa.jumlahKamera || daftarKamera.length;
+  const sistem = labelSistem(villa);
+  const tautanDetail = lap
+    ? (pratinjau ? `#/lihat-owner/${villa.id}/${lap.tanggalISO}`
+      : `#/villa/${villa.id}/${lap.tanggalISO}`) : "";
+  const baris = (label, nilai) => nilai
+    ? `<span>${label}: <strong>${esc(nilai)}</strong></span>` : "";
+  return `<article class="kartu-villa kartu-lokasi-owner">
+    <h3>${esc(villa.nama)}</h3>
+    ${villa.area ? `<div class="area">${esc(villa.area)}</div>` : ""}
+    <div class="baris-status">${lap ? pilStatus(statusKeseluruhan(lap))
+      : '<span class="pil perhatian">Belum Ada Laporan</span>'}</div>
+    <div class="meta">
+      ${baris("Sistem CCTV", sistem)}
+      ${jumlahKamera ? `<span>Jumlah kamera: <strong>${jumlahKamera} kamera</strong></span>` : ""}
+      ${baris("Perangkat terpasang", perangkat)}
+      ${baris("Media penyimpanan", penyimpanan)}
+      ${catatanOwner ? `<span>Catatan: ${esc(catatanOwner)}</span>` : ""}
+      ${lap ? `<span>Terakhir dicek: <strong>${esc(lap.tanggal)}</strong></span>`
+        : "<span>Belum pernah dicek teknisi.</span>"}
+    </div>
+    ${daftarKamera.length ? `<p class="lokasi-kamera-judul">Kamera di lokasi ini</p>
+      <div class="lokasi-kamera-daftar">${daftarKamera
+        .map((nama) => `<span class="lokasi-kamera">${esc(nama)}</span>`).join("")}</div>` : ""}
+    ${lap ? `<p class="aksi-lokasi-owner"><a class="tombol teal" href="${tautanDetail}">Lihat Laporan Terakhir</a></p>`
+      : `<p class="aksi-lokasi-owner"><span class="catatan-kecil">Laporan pertama akan tampil di sini setelah pengecekan teknisi.</span></p>`}
+  </article>`;
+}
+function lokasiOwnerCocok(villa, q) {
+  if (!q) return true;
+  const detail = villa.detailAlat || {};
+  return [villa.nama, villa.area, labelSistem(villa),
+    ...(villa.daftarKamera || []),
+    detail.perangkat || "", detail.penyimpanan || ""]
+    .join(" ").toLowerCase().includes(q);
+}
+function daftarDataLokasiOwner() {
+  const { villas, pratinjau } = konteksLokasiOwner;
+  const q = cariLokasiOwner.trim().toLowerCase();
+  const tampil = [...villas]
+    .sort((a, b) => a.nama.localeCompare(b.nama, "id"))
+    .filter((v) => lokasiOwnerCocok(v, q));
+  if (!tampil.length) return `<section class="kartu-cara kosong-villa">
+      <h2>${q ? "Tidak ada lokasi yang cocok" : "Belum ada lokasi CCTV"}</h2>
+      <p>${q ? "Coba ubah kata pencarian di atas."
+        : "Data lokasi CCTV Anda akan tampil di sini setelah didaftarkan GTG COMPUTER."}</p>
+      ${q ? `<p class="aksi-baris"><button type="button" class="tombol utama"
+        onclick="resetCariLokasiOwner()">Tampilkan Semua Lokasi</button></p>` : ""}
+    </section>`;
+  return `<section class="daftar-villa">${tampil
+    .map((v) => kartuDataLokasiOwner(v, pratinjau)).join("")}</section>`;
+}
+function perbaruiDataLokasiOwner() {
+  const wadah = document.getElementById("daftarLokasiOwner");
+  if (wadah) wadah.innerHTML = daftarDataLokasiOwner();
+  const hitungEl = document.getElementById("hitungLokasiOwner");
+  if (hitungEl) {
+    const q = cariLokasiOwner.trim().toLowerCase();
+    const jumlah = konteksLokasiOwner.villas
+      .filter((v) => lokasiOwnerCocok(v, q)).length;
+    hitungEl.textContent =
+      `${jumlah} dari ${konteksLokasiOwner.villas.length} lokasi tampil`;
+  }
+}
+function ubahCariLokasiOwner(nilai) {
+  cariLokasiOwner = nilai;
+  perbaruiDataLokasiOwner();
+}
+function resetCariLokasiOwner() {
+  cariLokasiOwner = "";
+  renderDataLokasiOwner(konteksLokasiOwner.villas, konteksLokasiOwner);
+}
+function renderDataLokasiOwner(villas, opsi = {}) {
+  const pratinjau = !!opsi.pratinjau;
+  konteksLokasiOwner = { villas, pratinjau, villaAcuanId: opsi.villaAcuanId || "" };
+  const totalKamera = villas.reduce((n, v) =>
+    n + (v.jumlahKamera || (v.daftarKamera || []).length), 0);
+  isi.innerHTML = `
+    ${pratinjau ? `<p class="aksi-baris no-print"><a class="tombol"
+      href="#/lihat-owner/${opsi.villaAcuanId}">&larr; Pratinjau Tampilan Owner</a></p>` : ""}
+    <h1 class="judul-halaman">Data Lokasi CCTV Saya</h1>
+    <p class="pengantar">${villas.length
+      ? `${villas.length} lokasi CCTV milik Anda${totalKamera ? ` dengan total ${totalKamera} kamera` : ""}. ` +
+        "Pilih Lihat Laporan Terakhir pada lokasi untuk membuka hasil pengecekan paling baru."
+      : "Data lokasi CCTV Anda akan tampil di sini setelah didaftarkan GTG COMPUTER."}</p>
+    ${villas.length > 1 ? `<section class="alat-riwayat-owner" aria-label="Pencarian data lokasi CCTV">
+      <label class="cari-villa cari-riwayat">Cari lokasi
+        <input type="search" placeholder="Nama lokasi, area, sistem, atau kamera"
+          value="${esc(cariLokasiOwner)}" oninput="ubahCariLokasiOwner(this.value)"></label>
+    </section>
+    <p class="catatan-kecil hitung-villa" id="hitungLokasiOwner" aria-live="polite">${villas.length} dari ${villas.length} lokasi tampil</p>` : ""}
+    <div id="daftarLokasiOwner">${daftarDataLokasiOwner()}</div>
+    ${pratinjau ? `<div class="peringatan perhatian no-print"><div class="ikon">!</div><div>
+      <h3>Pratinjau Tampilan Owner (akses admin)</h3>
+      <p>Tampilan ini sama persis dengan yang dilihat owner: hanya
+      ${villas.length} lokasi CCTV miliknya. Catatan admin, aplikasi/akun,
+      dan catatan rahasia tidak tampil.</p></div></div>` : ""}`;
+  document.title = pratinjau
+    ? "Pratinjau Tampilan Owner — GTG COMPUTER"
+    : "Data Lokasi CCTV Saya — GTG COMPUTER";
+  window.scrollTo(0, 0);
+}
+function halamanDataLokasiOwner() {
+  renderDataLokasiOwner(semuaVilla(), { pratinjau: false });
+}
 /* Riwayat Laporan owner dibuat profesional seperti arsip laporan:
    ada pencarian, filter tanggal / kondisi / lokasi, urutan, dan
    tampilan Kartu / Daftar / Tabel yang bisa diganti (pilihan
@@ -1803,10 +1925,12 @@ function halamanLihatOwner(idVilla, segmen, tanggalPilihan) {
   // #/lihat-owner/<id> = beranda owner (hasil terbaru paling atas)
   // #/lihat-owner/<id>/tanggal/<iso> = beranda owner tanggal itu
   // #/lihat-owner/<id>/a4/<iso> = lembar A4 owner tanggal itu
+  // #/lihat-owner/<id>/lokasi = Data Lokasi CCTV owner itu
   // #/lihat-owner/<id>/<iso> = detail laporan lokasi tanggal itu
   const villas = semuaVilla();
   const villa = villas.find((v) => v.id === idVilla);
-  if (villa && segmen && segmen !== "tanggal" && segmen !== "a4" && segmen !== "bermasalah") {
+  if (villa && segmen && segmen !== "tanggal" && segmen !== "a4" &&
+      segmen !== "bermasalah" && segmen !== "lokasi") {
     halamanDetail(villa.id, segmen, true); return;
   }
   if (villa) {
@@ -1816,6 +1940,12 @@ function halamanLihatOwner(idVilla, segmen, tanggalPilihan) {
       : [villa];
     if (segmen === "a4") {
       halamanOwnerA4(milikOwner, tanggalPilihan, {
+        pratinjau: true, namaOwner: villa.owner || "", villaAcuanId: villa.id,
+      });
+      return;
+    }
+    if (segmen === "lokasi") {
+      renderDataLokasiOwner(milikOwner, {
         pratinjau: true, namaOwner: villa.owner || "", villaAcuanId: villa.id,
       });
       return;
@@ -4298,6 +4428,9 @@ function halamanCara() {
       <li><strong>Detail lokasi:</strong> pilih nama lokasi pada ringkasan untuk
         membuka detail lokasi tersebut: rekomendasi, kondisi tiap kamera,
         hasil rekaman, pantauan dari HP, dan foto bukti pengecekan.</li>
+      <li><strong>Data Lokasi CCTV</strong> menampilkan lokasi CCTV milik Anda:
+        area, jenis sistem, jumlah dan nama kamera, perangkat terpasang,
+        media penyimpanan, catatan, serta status dan tanggal pengecekan terakhir.</li>
       <li><strong>Arti kondisi:</strong> Normal = berfungsi baik. Perlu Perhatian = masih
         berfungsi, perlu dipantau atau ditindaklanjuti. Ada Masalah = tidak berfungsi dan perlu perbaikan.</li>
       <li><strong>Riwayat Laporan</strong> untuk membuka hasil pengecekan tanggal sebelumnya.</li>
@@ -4383,7 +4516,7 @@ function arahkan() {
       // Ingat tautan laporan owner yang dibuka (A4/tanggal/detail/
       // bermasalah/riwayat) supaya sesudah login owner langsung
       // sampai ke laporan itu, tidak terlempar ke beranda.
-      if (["a4", "tanggal", "bermasalah", "villa", "riwayat", "cara"].includes(b[0]))
+      if (["a4", "tanggal", "bermasalah", "villa", "lokasi", "riwayat", "cara"].includes(b[0]))
         tautanSesudahMasuk = location.hash;
       halamanTamu();
     }
@@ -4422,7 +4555,8 @@ function arahkan() {
     // Owner hanya melihat lokasi-lokasi miliknya (satu kode, banyak lokasi).
     // Beranda owner: hasil cek terbaru paling atas, bisa dipilih per
     // tanggal laporan (#/tanggal/<iso>, tanggal terbaru urutan pertama).
-    if (b[0] === "riwayat") halamanRiwayatOwner();
+    if (b[0] === "lokasi") halamanDataLokasiOwner();
+    else if (b[0] === "riwayat") halamanRiwayatOwner();
     else if (b[0] === "a4") halamanOwnerA4(semuaVilla(), b[1] || "", {
       namaOwner: sesi?.nama || "",
     });

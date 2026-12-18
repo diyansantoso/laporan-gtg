@@ -107,8 +107,21 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   ikut cetak A4. Saat scroll detail, menu pindah lokasi tetap
   terlihat sticky: sidebar desktop dan pemilih cepat HP/tablet
   menempel di bawah header. Menu owner profesional:
-  Ringkasan Laporan, Riwayat Laporan, Panduan Laporan, Hubungi Kami,
-  Keluar. Riwayat Laporan owner profesional: pencarian + filter
+  Ringkasan Laporan, Data Lokasi CCTV, Riwayat Laporan, Panduan Laporan,
+  Hubungi Kami, Keluar. Data Lokasi CCTV owner (#/lokasi, disetujui
+  Diyan 18 Des 2026; pratinjau admin #/lihat-owner/<id>/lokasi persis
+  sama, hanya lokasi owner itu): kartu per lokasi milik owner yang
+  login saja berisi nama lokasi, area, jenis sistem CCTV, jumlah +
+  nama kamera, perangkat terpasang, media penyimpanan, catatan untuk
+  owner, status + tanggal laporan terakhir, tombol Lihat Laporan
+  Terakhir ke detail; pencarian nama/area/sistem/kamera bila lokasi
+  >1. Beranda Laporan Terakhir tetap pertama dan tidak ditumpuki data
+  lokasi. Halaman ini hanya mengambil field aman owner satu-satu
+  (perangkat/penyimpanan/catatanOwner): catatan admin, aplikasi/nama
+  akun admin, Catatan Rahasia Admin, dan kode owner tidak pernah
+  dirender di sini, termasuk pratinjau admin yang datanya memuat field
+  admin; server tetap menyaring lokasi + detailAlat owner.
+  Riwayat Laporan owner profesional: pencarian + filter
   tanggal/kondisi/lokasi + urutan terbaru/terlama + Reset Filter,
   tampilan Kartu/Daftar/Tabel bisa diganti dan pilihan tersimpan di
   browser owner (filter tidak tersimpan). Pratinjau admin memakai tampilan yang sama persis. Owner juga punya

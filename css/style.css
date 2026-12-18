@@ -117,6 +117,19 @@ a { color: var(--navy-2); }
 .pil.offline { background: var(--merah-muda); color: var(--merah); }
 .kartu-villa .meta { font-size: 14px; color: var(--teks-lembut); display: grid; gap: 3px; }
 .kartu-villa .buka { margin-top: 14px; font-weight: 800; color: var(--teal); }
+/* Data Lokasi CCTV owner: kartu informasi, bukan tautan utuh. */
+.kartu-lokasi-owner { display: flex; flex-direction: column; }
+.kartu-lokasi-owner:hover { transform: none; box-shadow: none; }
+.kartu-lokasi-owner .meta strong { color: var(--navy); }
+.lokasi-kamera-judul { margin: 14px 0 8px; font-weight: 800; color: var(--navy); font-size: 14px; }
+.lokasi-kamera-daftar { display: flex; flex-wrap: wrap; gap: 6px; }
+.lokasi-kamera {
+  font-size: 13px; font-weight: 700; color: var(--navy);
+  background: var(--teal-muda); border-radius: 999px; padding: 5px 11px;
+  overflow-wrap: anywhere;
+}
+.aksi-lokasi-owner { margin: auto 0 0; padding-top: 16px; }
+.aksi-lokasi-owner .tombol { width: 100%; justify-content: center; min-height: 52px; }
 
 /* ---------- Detail laporan ---------- */
 .aksi-atas { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
