@@ -26,7 +26,9 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
 - Bahasa sehari-hari untuk owner, tanpa singkatan teknis.
 - Status owner hanya: Normal / Perlu Perhatian / Ada Masalah.
   Label admin: OK — Normal / Perlu Perhatian / Tidak OK — Bermasalah.
-- IP dan password perangkat TIDAK disimpan/ditampilkan. Detail alat
+- IP dan password perangkat CCTV TIDAK disimpan/ditampilkan (pengecualian
+  disetujui Diyan 18 Des 2026: IP login owner dicatat di Aktivitas Owner
+  khusus admin, lihat aturan Aktivitas Owner di bawah). Detail alat
   (perangkat mis. DVR Dahua 4 Channel / Ezviz H3C, penyimpanan, catatan
   untuk owner) tampil ke owner; aplikasi/akun + catatan admin hanya admin.
 - Jangan mengarang data lokasi, harga, atau temuan. Data contoh wajib berlabel
@@ -65,7 +67,7 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   Menu admin bahasa profesional: Ringkasan, Input
   Pengecekan, Data Lokasi CCTV, Data Owner, Laporan Pengecekan (tab Semua Laporan /
   Laporan per Tanggal / Semua Lokasi CCTV / Tindak Lanjut),
-  Backup & Restore, Keluar; menu tampil
+  Aktivitas Owner, Backup & Restore, Keluar; menu tampil
   besar dengan ikon + keterangan singkat dan tanda menu aktif (drawer HP
   berupa kartu besar). Ringkasan admin: ringkasan jadwal + progres,
   4 kartu aksi besar, lokasi belum dicek bisa diklik langsung ke input.
@@ -212,6 +214,22 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   atas, keterangan dibatasi tingginya) dan lembar
   A4 detail mencetaknya 3 kolom utuh tidak terpotong. Backup ikut
   menyimpan isi semua foto dan restore mengembalikannya.
+  Aktivitas Owner (menu admin #/admin/aktivitas, hanya admin, disetujui
+  Diyan 18 Des 2026): login owner berhasil, terakhir aktif (diperbarui
+  saat data dimuat, throttle maksimal 1x/10 menit per sesi), dan keluar
+  dicatat per sesi login di app_settings kunci laporan_aktivitas_owner
+  (tanpa SQL baru): waktu, nama owner, IP, ringkasan perangkat/browser
+  dari User-Agent, halaman tujuan login. Kode owner, isi laporan, dan
+  lokasi GPS TIDAK dicatat; IP/perangkat tidak pernah dikirim ke
+  owner/tamu (aksi aktivitas-owner wajib sesi admin di server).
+  Dipangkas otomatis maksimal 90 hari dan 1000 entri terbaru. Status
+  "Sedang aktif" di tampilan adalah perkiraan dari aktivitas terakhir
+  <15 menit, bukan koneksi live persis, dan wajib ditulis begitu.
+  Login bersamaan tetap tidak logout yang lain; ganti kode owner tetap
+  memutus sesi lama. Aktivitas TIDAK ikut backup dan ikut terhapus saat
+  Bersihkan Semua Data/restore (restore tidak menghidupkannya); ganti
+  nama owner memindahkan riwayat ke kunci baru, hapus owner menghapus
+  riwayatnya.
   Backup & Restore (menu admin #/admin/backup, hanya admin): backup
   JSON lengkap (semua tabel laporan_* + isi file foto base64 + hash
   kode owner custom) disimpan di bucket Storage privat laporan-backup

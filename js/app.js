@@ -463,7 +463,7 @@ function labelContoh() {
    - owner: Ringkasan Laporan, Riwayat Laporan, Panduan Laporan,
      Hubungi Kami, Keluar.
    - admin: Ringkasan (/admin), Input Pengecekan, Data Lokasi CCTV,
-     Data Owner, Laporan Pengecekan, Backup & Restore, Keluar.
+     Data Owner, Laporan Pengecekan, Aktivitas Owner, Backup & Restore, Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
      laporan tersimpan dan di Data Lokasi CCTV. */
 function daftarMenu() {
@@ -482,6 +482,7 @@ function daftarMenu() {
     { teks: "Data Lokasi CCTV", href: "#/admin/villa", kunci: "villa", ikon: "\u2302", ket: "Lokasi CCTV, detail alat, dan kamera" },
     { teks: "Data Owner", href: "#/admin/owner", kunci: "owner-admin", ikon: "\u263a", ket: "Owner dan kode akses dibuat dulu" },
     { teks: "Laporan Pengecekan", href: "#/laporan", kunci: "laporan", ikon: "\u25a4", ket: "Arsip hasil pengecekan CCTV" },
+    { teks: "Aktivitas Owner", href: "#/admin/aktivitas", kunci: "aktivitas", ikon: "\u25ce", ket: "Owner terakhir masuk, perangkat, dan IP" },
     { teks: "Backup & Restore", href: "#/admin/backup", kunci: "backup", ikon: "\u2913", ket: "Backup, restore, dan bersihkan data" },
     { teks: "Keluar", keluar: true, ikon: "\u21aa", ket: "Keluar dari akses admin" },
   ];
@@ -490,6 +491,7 @@ function kunciMenuAktif() {
   const b = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (sesi?.peran === "admin") {
     if (b[0] === "admin" && b[1] === "backup") return "backup";
+    if (b[0] === "admin" && b[1] === "aktivitas") return "aktivitas";
     if (b[0] === "admin" && b[1] === "kategori-cctv") return "villa";
     if (b[0] === "admin" && b[1] === "owner") return "owner-admin";
     if (b[0] === "admin" && b[1] === "villa") return "villa";
@@ -3754,6 +3756,158 @@ async function resetKategoriSistemAdmin(tombol) {
   await kirimKategoriSistemAdmin({ reset: true }, tombol, "Mengembalikan…");
 }
 
+/* ---------- Admin: Aktivitas Owner (login + perangkat) ----------
+   Khusus admin: owner terakhir masuk dari perangkat/IP apa, dan
+   terakhir aktifnya. Status "Sedang aktif" adalah PERKIRAAN dari
+   aktivitas terakhir (<15 menit), bukan koneksi live persis.
+   Tersimpan maksimal 90 hari / 1000 entri; kode owner, isi laporan,
+   dan lokasi GPS tidak dicatat. */
+let aktivitasAdmin = { daftar: null, pesan: "", gagal: false,
+  memuat: false, cari: "", owner: "", sekarang: "" };
+function waktuAktivitasTampil(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d)) return "—";
+  return d.toLocaleString("id-ID", { timeZone: "Asia/Makassar",
+    day: "numeric", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit" }) + " WITA";
+}
+function relatifAktivitas(iso) {
+  const selisih = Date.now() - Date.parse(iso || "");
+  if (!Number.isFinite(selisih)) return "";
+  const menit = Math.max(0, Math.floor(selisih / 60000));
+  if (menit < 1) return "baru saja";
+  if (menit < 60) return menit + " menit lalu";
+  const jam = Math.floor(menit / 60);
+  if (jam < 24) return jam + " jam lalu";
+  return Math.floor(jam / 24) + " hari lalu";
+}
+function statusAktivitas(e) {
+  if (e.keluarPada &&
+      Date.parse(e.keluarPada) >= Date.parse(e.terakhirAktif))
+    return { teks: "Sudah keluar", kelas: "perhatian" };
+  if (Date.now() - Date.parse(e.terakhirAktif) < 15 * 60 * 1000)
+    return { teks: "Sedang aktif (perkiraan)", kelas: "normal" };
+  return { teks: "Tidak aktif", kelas: "offline" };
+}
+function labelTujuanAktivitas(tujuan) {
+  const t = String(tujuan || "");
+  if (t.startsWith("#/a4/")) return "Lembar ringkasan A4";
+  if (t.startsWith("#/tanggal/")) return "Ringkasan per tanggal";
+  if (t.startsWith("#/villa/")) return "Detail lokasi";
+  if (t.startsWith("#/riwayat")) return "Riwayat Laporan";
+  if (t.startsWith("#/bermasalah")) return "Tindak lanjut";
+  if (t.startsWith("#/cara")) return "Panduan Laporan";
+  if (t === "(sesi lama)") return "Sesi lama (sebelum pencatatan)";
+  return "Ringkasan Laporan";
+}
+function aktivitasTerfilter() {
+  const cari = aktivitasAdmin.cari.trim().toLowerCase();
+  return (aktivitasAdmin.daftar || []).filter((e) =>
+    (!aktivitasAdmin.owner || e.ownerKey === aktivitasAdmin.owner) &&
+    (!cari || [e.nama, e.perangkat, e.ip]
+      .join(" ").toLowerCase().includes(cari)));
+}
+function gambarDaftarAktivitas() {
+  const wadah = document.getElementById("daftarAktivitas");
+  if (!wadah) return;
+  const daftar = aktivitasTerfilter();
+  wadah.innerHTML = daftar.length ? daftar.map((e) => {
+    const st = statusAktivitas(e);
+    return `<div class="baris-aktivitas">
+      <div class="baris-aktivitas-info">
+        <strong>${esc(e.nama || "Owner")}</strong>
+        <span class="pil ${st.kelas}">${st.teks}</span>
+        <small>Terakhir aktif: ${esc(waktuAktivitasTampil(e.terakhirAktif))}
+          (${esc(relatifAktivitas(e.terakhirAktif))})</small>
+        <small>Login: ${e.loginPada ? esc(waktuAktivitasTampil(e.loginPada)) : "— (sesi lama)"}
+          · Halaman awal: ${esc(labelTujuanAktivitas(e.tujuan))}</small>
+        ${e.keluarPada ? `<small>Keluar: ${esc(waktuAktivitasTampil(e.keluarPada))}</small>` : ""}
+      </div>
+      <div class="baris-aktivitas-alat">
+        <strong>${esc(e.perangkat || "Perangkat lain")}</strong>
+        <small>IP: ${esc(e.ip || "—")}</small>
+      </div>
+    </div>`;
+  }).join("")
+    : `<p class="pengantar">${aktivitasAdmin.daftar?.length
+        ? "Tidak ada aktivitas yang cocok dengan pencarian/filter."
+        : "Belum ada aktivitas owner tercatat. Pencatatan mulai sejak menu ini dibuat; login owner berikutnya akan tampil di sini."}</p>`;
+  const ringkas = document.getElementById("ringkasAktivitas");
+  if (ringkas && aktivitasAdmin.daftar) {
+    const perOwner = new Map();
+    for (const e of aktivitasAdmin.daftar)
+      if (!perOwner.has(e.ownerKey)) perOwner.set(e.ownerKey, e);
+    const sedangAktif = [...perOwner.values()]
+      .filter((e) => statusAktivitas(e).kelas === "normal").length;
+    ringkas.innerHTML =
+      `<strong>${perOwner.size}</strong> owner tercatat · ` +
+      `<strong>${sedangAktif}</strong> sedang aktif (perkiraan) · ` +
+      `<strong>${aktivitasAdmin.daftar.length}</strong> sesi login ` +
+      `(tampil ${daftar.length})`;
+  }
+}
+function halamanAdminAktivitas() {
+  document.title = "Aktivitas Owner — GTG COMPUTER";
+  const daftar = aktivitasAdmin.daftar || [];
+  const owners = [...new Map(daftar.map((e) =>
+    [e.ownerKey, e.nama || "Owner"])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], "id"));
+  isi.innerHTML = `
+  <section class="kartu-form">
+    <h1>Aktivitas Owner</h1>
+    <p class="pengantar">Owner terakhir masuk dari perangkat dan IP apa,
+      khusus untuk admin. Status <strong>Sedang aktif</strong> adalah
+      perkiraan dari aktivitas terakhir kurang dari 15 menit, bukan
+      koneksi live persis. Riwayat tersimpan maksimal
+      <strong>90 hari</strong> (maksimal 1000 sesi login); kode owner,
+      isi laporan, dan lokasi GPS tidak dicatat.</p>
+    ${aktivitasAdmin.pesan ? `<p class="pesan-backup ${aktivitasAdmin.gagal ? "gagal" : "sukses"}" role="status">${esc(aktivitasAdmin.pesan)}</p>` : ""}
+    <p class="pengantar" id="ringkasAktivitas">${aktivitasAdmin.memuat
+      ? "Memuat aktivitas owner dari server…"
+      : "Memuat aktivitas owner…"}</p>
+    <div class="filter-aktivitas">
+      <label>Cari owner / perangkat / IP
+        <input type="search" id="cariAktivitas" autocomplete="off"
+          placeholder="mis. nama owner atau Android"
+          value="${esc(aktivitasAdmin.cari)}"
+          oninput="aktivitasAdmin.cari=this.value;gambarDaftarAktivitas()">
+      </label>
+      <label>Owner
+        <select onchange="aktivitasAdmin.owner=this.value;gambarDaftarAktivitas()">
+          <option value="">Semua owner</option>
+          ${owners.map(([kunci, nama]) => `<option value="${esc(kunci)}"
+            ${aktivitasAdmin.owner === kunci ? "selected" : ""}>${esc(nama)}</option>`).join("")}
+        </select>
+      </label>
+      <button type="button" class="tombol besar"
+        onclick="muatAktivitasAdmin(true)">Muat Ulang</button>
+    </div>
+    <div class="daftar-aktivitas" id="daftarAktivitas"></div>
+  </section>`;
+  gambarDaftarAktivitas();
+  if (!aktivitasAdmin.daftar && !aktivitasAdmin.memuat)
+    muatAktivitasAdmin(false);
+}
+async function muatAktivitasAdmin(gambarUlang) {
+  if (aktivitasAdmin.memuat) return;
+  aktivitasAdmin.memuat = true;
+  try {
+    const hasil = await api("aktivitas-owner", {});
+    aktivitasAdmin.daftar = hasil.aktivitas || [];
+    aktivitasAdmin.sekarang = hasil.sekarang || "";
+    aktivitasAdmin.pesan = "";
+    aktivitasAdmin.gagal = false;
+  } catch (e) {
+    aktivitasAdmin.pesan = "Aktivitas owner belum terbaca: " + e.message;
+    aktivitasAdmin.gagal = true;
+    if (!aktivitasAdmin.daftar) aktivitasAdmin.daftar = [];
+  } finally {
+    aktivitasAdmin.memuat = false;
+    if (location.hash === "#/admin/aktivitas") halamanAdminAktivitas();
+  }
+}
+
 /* ---------- Admin: Backup & Restore + bersihkan semua data ----------
    Backup berisi semua data lokasi, laporan, foto bukti, dan hash
    kode owner buatan sendiri; file-nya disimpan di server privat
@@ -3797,7 +3951,9 @@ function halamanAdminBackup() {
       laporan pengecekan, foto bukti, tanda tangan teknisi dan owner (dokumen
       terkunci ikut kembali), kode owner buatan sendiri, dan nama jenis
       sistem CCTV hasil ubahan admin dalam satu
-      file. File backup juga tersimpan di server privat, jadi bisa direstore
+      file. Riwayat Aktivitas Owner (IP/perangkat) tidak ikut backup dan
+      terhapus saat restore/bersihkan semua data. File backup juga tersimpan
+      di server privat, jadi bisa direstore
       kapan saja dari halaman ini.</p>
     <div class="peringatan perhatian"><span class="ikon">!</span><div>
       <h3>File backup bersifat pribadi</h3>
@@ -3859,7 +4015,8 @@ function halamanAdminBackup() {
     <h2>Bersihkan Semua Data (Buat Ulang dari Awal)</h2>
     <p class="pengantar">Menghapus <strong>semua</strong> data owner, data lokasi CCTV
       (termasuk detail alat dan catatan), laporan, foto bukti, tanda tangan owner,
-      dan kode owner. Tanda tangan teknisi tersimpan tetap disimpan.
+      riwayat Aktivitas Owner, dan kode owner. Tanda tangan teknisi tersimpan
+      tetap disimpan.
       Sesudahnya data dibuat ulang dari
       awal. Kode admin tetap sama.</p>
     <div class="peringatan offline"><span class="ikon">!</span><div>
@@ -4013,6 +4170,10 @@ function halamanCara() {
         tersimpan, dan tampil otomatis di laporan ringkas, detail, dan A4.
         Owner tanda tangan sendiri (gambar di HP) sesudah masuk; sesudah itu
         dokumen tanggal tersebut terkunci dan tidak bisa diedit lagi.</li>
+      <li><strong>Aktivitas Owner</strong> menampilkan owner terakhir masuk,
+        perangkat/browser, IP, dan terakhir aktif (khusus admin, tersimpan
+        maksimal 90 hari; status sedang aktif adalah perkiraan dari
+        aktivitas terakhir, bukan koneksi live persis).</li>
       <li><strong>Backup &amp; Restore</strong> untuk membuat dan mengunduh backup
         seluruh data, merestore data dari backup, dan membersihkan semua data
         (wajib ketik HAPUS SEMUA; backup pengaman dibuat otomatis dulu).</li>
@@ -4069,7 +4230,8 @@ async function masuk(tombol, modeAdmin) {
     if (!kode) { pesan.textContent = modeAdmin ? "Kode admin wajib diisi." : "Kode owner wajib diisi."; return; }
     pesan.textContent = "Memeriksa kode…";
     try {
-      await api(modeAdmin ? "masuk-admin" : "masuk", { kode });
+      await api(modeAdmin ? "masuk-admin" : "masuk",
+        { kode, tujuan: modeAdmin ? "" : (tautanSesudahMasuk || location.hash) });
       await muatServer();
       if (modeAdmin) { location.href = "/admin"; return; }
       // Kembali ke tautan laporan yang tadi dibuka (mis. #/a4/<iso>
@@ -4124,6 +4286,7 @@ function arahkan() {
   else if (b[0] === "admin") {
     if (peran !== "admin") halamanMasukAdmin();
     else if (b[1] === "backup") halamanAdminBackup();
+    else if (b[1] === "aktivitas") halamanAdminAktivitas();
     else if (b[1] === "owner" && b[2] === "baru") halamanAdminOwnerBaru();
     else if (b[1] === "owner" && b[2]) halamanAdminEditOwner(b[2]);
     else if (b[1] === "owner") halamanAdminOwner();

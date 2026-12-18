@@ -255,6 +255,143 @@ async function sesiOwnerMasihBerlaku(sesi) {
 }
 
 
+/* ---------- Aktivitas Owner (khusus admin) ----------
+   Admin bisa melihat owner terakhir masuk dari perangkat/IP apa.
+   Yang dicatat HANYA: waktu login, terakhir aktif, waktu keluar,
+   nama owner, IP, ringkasan perangkat/browser dari User-Agent, dan
+   halaman tujuan saat login. Kode owner, isi laporan, dan lokasi
+   GPS TIDAK dicatat. Tersimpan di app_settings kunci
+   "laporan_aktivitas_owner" (tanpa SQL baru) sebagai daftar entri
+   per sesi login, dipangkas otomatis: maksimal 90 hari dan 1000
+   entri terbaru. IP + perangkat hanya dikirim ke sesi admin.
+   Aktivitas TIDAK ikut backup (data pribadi, bukan data laporan),
+   dan ikut terhapus saat Bersihkan Semua Data / restore, jadi
+   restore tidak menghidupkan riwayat yang sudah dibersihkan. */
+const KUNCI_AKTIVITAS_OWNER = "laporan_aktivitas_owner";
+const AKTIVITAS_BATAS_HARI = 90;
+const AKTIVITAS_MAKS_ENTRI = 1000;
+const AKTIVITAS_THROTTLE_MS = 10 * 60 * 1000; // terakhir aktif: maks 1x/10 mnt
+function ringkasPerangkat(userAgent) {
+  const ua = String(userAgent || "");
+  let alat = "Perangkat lain";
+  if (/iPhone/i.test(ua)) alat = "iPhone";
+  else if (/iPad/i.test(ua)) alat = "iPad";
+  else if (/Android/i.test(ua))
+    alat = /Mobile/i.test(ua) ? "HP Android" : "Tablet Android";
+  else if (/Windows/i.test(ua)) alat = "Windows";
+  else if (/Macintosh|Mac OS/i.test(ua)) alat = "Mac";
+  else if (/Linux/i.test(ua)) alat = "Linux";
+  let browser = "";
+  if (/Edg\//i.test(ua)) browser = "Edge";
+  else if (/OPR\/|Opera/i.test(ua)) browser = "Opera";
+  else if (/SamsungBrowser/i.test(ua)) browser = "Samsung Internet";
+  else if (/Firefox\//i.test(ua)) browser = "Firefox";
+  else if (/CriOS|Chrome\//i.test(ua)) browser = "Chrome";
+  else if (/Safari\//i.test(ua)) browser = "Safari";
+  return browser ? `${alat} · ${browser}` : alat;
+}
+// Halaman tujuan saat login: hanya rute hash laporan yang dikenal,
+// tanpa query/isi lain, supaya tidak ada data pribadi ikut tercatat.
+function tujuanAktivitasBersih(tujuan) {
+  const t = String(tujuan || "").trim().slice(0, 80);
+  return /^#\/(a4|tanggal|bermasalah|villa|riwayat|cara)(\/[\w-]+)?$/.test(t)
+    ? t : "#/ (Ringkasan Laporan)";
+}
+function normalisasiAktivitas(daftar, kiniMs = Date.now()) {
+  if (!Array.isArray(daftar)) return [];
+  const batas = kiniMs - AKTIVITAS_BATAS_HARI * 24 * 60 * 60 * 1000;
+  const hasil = [];
+  for (const e of daftar) {
+    const terakhir = Date.parse(e?.terakhirAktif || "");
+    if (!e || typeof e.id !== "string" || !e.id ||
+        !Number.isFinite(terakhir) || terakhir < batas) continue;
+    hasil.push({
+      id: e.id.slice(0, 80),
+      ownerKey: String(e.ownerKey || "").slice(0, 120),
+      nama: teksBersih(e.nama, 120),
+      loginPada: Number.isFinite(Date.parse(e.loginPada || ""))
+        ? new Date(e.loginPada).toISOString() : "",
+      terakhirAktif: new Date(terakhir).toISOString(),
+      keluarPada: Number.isFinite(Date.parse(e.keluarPada || ""))
+        ? new Date(e.keluarPada).toISOString() : "",
+      ip: teksBersih(e.ip, 60),
+      perangkat: teksBersih(e.perangkat, 60),
+      tujuan: teksBersih(e.tujuan, 80),
+    });
+  }
+  hasil.sort((a, b) =>
+    Date.parse(b.terakhirAktif) - Date.parse(a.terakhirAktif));
+  return hasil.slice(0, AKTIVITAS_MAKS_ENTRI);
+}
+async function bacaAktivitasOwner() {
+  const { nilai, terbaca } = await bacaSettingJSON(KUNCI_AKTIVITAS_OWNER);
+  return { daftar: terbaca ? normalisasiAktivitas(nilai) : [], terbaca };
+}
+// Tulis aktivitas diserialkan per instance server supaya login
+// bersamaan tidak saling menimpa daftar. Kegagalan mencatat tidak
+// boleh menggagalkan login/data/keluar owner (best effort).
+let antreAktivitas = Promise.resolve();
+function catatAktivitasOwner(jenis, info) {
+  const kerja = async () => {
+    const { daftar, terbaca } = await bacaAktivitasOwner();
+    if (!terbaca) return;
+    const kini = new Date();
+    const kiniIso = kini.toISOString();
+    const idx = daftar.findIndex((e) => e.id === info.id);
+    if (jenis === "aktif" && idx >= 0 && !daftar[idx].keluarPada &&
+        kini - Date.parse(daftar[idx].terakhirAktif) < AKTIVITAS_THROTTLE_MS &&
+        daftar[idx].ip === info.ip &&
+        daftar[idx].perangkat === info.perangkat) {
+      return; // throttle: belum perlu menulis lagi
+    }
+    if (idx >= 0) {
+      daftar[idx] = { ...daftar[idx], nama: info.nama || daftar[idx].nama,
+        ownerKey: info.ownerKey || daftar[idx].ownerKey,
+        terakhirAktif: kiniIso, ip: info.ip, perangkat: info.perangkat,
+        keluarPada: jenis === "keluar" ? kiniIso
+          : jenis === "login" ? "" : daftar[idx].keluarPada,
+        loginPada: jenis === "login" ? kiniIso : daftar[idx].loginPada,
+        tujuan: jenis === "login" ? info.tujuan : daftar[idx].tujuan };
+    } else {
+      daftar.unshift({ id: info.id, ownerKey: info.ownerKey,
+        nama: info.nama,
+        loginPada: jenis === "login" ? kiniIso : "",
+        terakhirAktif: kiniIso,
+        keluarPada: jenis === "keluar" ? kiniIso : "",
+        ip: info.ip, perangkat: info.perangkat,
+        tujuan: jenis === "login" ? info.tujuan : "(sesi lama)" });
+    }
+    await simpanSettingJSON(KUNCI_AKTIVITAS_OWNER,
+      normalisasiAktivitas(daftar));
+  };
+  antreAktivitas = antreAktivitas.then(kerja, kerja).catch(() => {});
+  return antreAktivitas;
+}
+function infoAktivitasDariReq(req, ip, sesi, sid) {
+  const perangkat = ringkasPerangkat(req.headers["user-agent"]);
+  return {
+    id: sid || sesi?.sid ||
+      "lama-" + sha256([sesi?.ownerKey || "", ip, perangkat].join("|"))
+        .toString("hex").slice(0, 24),
+    ownerKey: sesi?.ownerKey || "", nama: sesi?.nama || "",
+    ip, perangkat,
+  };
+}
+// Ganti nama owner: riwayat aktivitas ikut nama/kunci baru.
+// Hapus owner: riwayat aktivitasnya ikut dihapus (data pribadi).
+async function sesuaikanAktivitasOwner(kunciLama, kunciBaru, namaBaru) {
+  try {
+    const { daftar, terbaca } = await bacaAktivitasOwner();
+    if (!terbaca || !daftar.some((e) => e.ownerKey === kunciLama)) return;
+    const hasil = kunciBaru
+      ? daftar.map((e) => e.ownerKey === kunciLama
+          ? { ...e, ownerKey: kunciBaru, nama: namaBaru || e.nama } : e)
+      : daftar.filter((e) => e.ownerKey !== kunciLama);
+    await simpanSettingJSON(KUNCI_AKTIVITAS_OWNER,
+      normalisasiAktivitas(hasil));
+  } catch { /* best effort, tidak menggagalkan simpan/hapus owner */ }
+}
+
 /* ---------- Data Owner + detail alat lokasi ----------
    Menu admin Data Owner: owner dibuat DULU (nama, WhatsApp, catatan
    admin, kode owner), baru lokasi memilih owner dari daftar, jadi
@@ -955,6 +1092,10 @@ async function bersihkanSemuaData() {
   // proses batal sebelum data disentuh): sesudah dibersihkan/
   // direstore, owner wajib masuk lagi dengan kode yang berlaku.
   await naikkanVersiSesi([], true);
+  // Aktivitas owner (IP/perangkat) adalah data pribadi: ikut
+  // terhapus, dan tidak ikut backup, jadi restore tidak
+  // menghidupkannya lagi. Gagal di sini = proses batal.
+  await simpanSettingJSON(KUNCI_AKTIVITAS_OWNER, []);
   const foto = await ambilSemuaBaris("laporan_foto");
   if (foto.length) {
     await hapusObjekStorage(BUCKET_FOTO, foto.map((f) => f.storage_path));
@@ -1229,6 +1370,8 @@ module.exports = async (req, res) => {
     /* --- Data laporan (hanya yang sudah login) --- */
     if (req.method === "GET" && aksi === "data") {
       if (!sesi) return kirim(res, 401, { ok: false, pesan: "Belum masuk laporan. Masuk dulu dengan kode akses." });
+      if (sesi.peran === "owner")
+        await catatAktivitasOwner("aktif", infoAktivitasDariReq(req, ip, sesi));
       const [villa, kategoriInfo, ttdInfo] = await Promise.all([
         ambilData(sesi), bacaKategoriSistem(), bacaTandaTangan(),
       ]);
@@ -1335,10 +1478,15 @@ module.exports = async (req, res) => {
         const namaOwner = ownerCocok?.nama ||
           String(villa.owner_nama || "").trim() || villa.nama;
         const versi = (await bacaVersiSesi()) || { global: 0, perOwner: {} };
+        const sid = crypto.randomUUID();
+        await catatAktivitasOwner("login", {
+          ...infoAktivitasDariReq(req, ip,
+            { ownerKey, nama: namaOwner }, sid),
+          tujuan: tujuanAktivitasBersih(body.tujuan) });
         return kirim(res, 200, { ok: true, peran: "owner",
             owner: namaOwner, jumlahVilla: milikOwner.length },
           { "Set-Cookie": buatCookieSesi(
-            { peran: "owner", nama: namaOwner, ownerKey,
+            { peran: "owner", nama: namaOwner, ownerKey, sid,
               sv: versi.perOwner[ownerKey] || 0, gv: versi.global,
               villaId: villa?.id || milikOwner[0]?.id || "" }) });
       }
@@ -1347,6 +1495,9 @@ module.exports = async (req, res) => {
     }
 
     if (aksi === "keluar") {
+      if (sesi?.peran === "owner")
+        await catatAktivitasOwner("keluar",
+          infoAktivitasDariReq(req, ip, sesi));
       return kirim(res, 200, { ok: true }, {
         "Set-Cookie": `${NAMA_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
       });
@@ -1361,6 +1512,22 @@ module.exports = async (req, res) => {
       }
       return true;
     };
+
+    /* --- Admin: Aktivitas Owner (login + perangkat, khusus admin) --- */
+    if (aksi === "aktivitas-owner") {
+      if (!wajibAdmin()) return;
+      const { daftar, terbaca } = await bacaAktivitasOwner();
+      if (!terbaca) {
+        return kirim(res, 503, { ok: false,
+          pesan: "Penyimpanan aktivitas owner belum siap (tabel app_settings Supabase GTG tidak terbaca)." });
+      }
+      // Pangkas >90 hari juga saat dibaca, simpan hasil pangkasnya.
+      simpanSettingJSON(KUNCI_AKTIVITAS_OWNER, daftar).catch(() => {});
+      return kirim(res, 200, { ok: true, aktivitas: daftar,
+        batasHari: AKTIVITAS_BATAS_HARI,
+        maksEntri: AKTIVITAS_MAKS_ENTRI,
+        sekarang: new Date().toISOString() });
+    }
 
     /* --- Admin: Data Owner (owner + kode dibuat dulu) ---
        Owner dibuat sebelum lokasi/kamera ada; lokasi memilih owner
@@ -1394,6 +1561,7 @@ module.exports = async (req, res) => {
             pesan: `Konfirmasi tidak cocok. Ketik DELETE atau nama owner persis: ${target.nama}` });
         }
         await naikkanVersiSesi([target.ownerKey]);
+        await sesuaikanAktivitasOwner(target.ownerKey, "", "");
         await simpanSettingJSON(KUNCI_DATA_OWNER,
           ownerInfo.daftar.filter((o) => kunciOwner(o.nama) !== target.ownerKey));
         if (petaCustom && petaCustom[target.ownerKey]) {
@@ -1482,6 +1650,7 @@ module.exports = async (req, res) => {
           delete petaCustom[lama.ownerKey];
           await simpanKodeCustom(petaCustom).catch(() => {});
         }
+        await sesuaikanAktivitasOwner(lama.ownerKey, kunciBaru, nama);
         // Tanda tangan owner ikut pindah kunci nama baru, supaya
         // dokumen yang sudah ditandatangani tetap terkunci.
         const ttdInfo = await bacaTandaTangan();
