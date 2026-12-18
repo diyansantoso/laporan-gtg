@@ -3037,7 +3037,7 @@ function formVilla(villaEdit) {
           <input id="vAplikasiAkun" type="text" maxlength="200"
             placeholder="Contoh: Aplikasi Ezviz, akun atas nama owner"
             value="${esc(v.detailAlat?.aplikasiAkun || "")}">
-          <small>Hanya admin yang melihat. Jangan isi password/IP perangkat di sini.</small></label>
+          <small>Hanya admin yang melihat. Jangan isi password di sini; password masuk field Catatan Rahasia Admin di bawah.</small></label>
       </div>
       <label>Catatan untuk owner (tampil di laporan owner)
         <textarea id="vCatatanOwner" rows="2" maxlength="2000"
@@ -3045,7 +3045,29 @@ function formVilla(villaEdit) {
       <label>Catatan admin / note teknisi (tidak tampil ke owner)
         <textarea id="vCatatanAdmin" rows="3" maxlength="2000"
           placeholder="Contoh: Kabel Cam 3 lewat plafon, adaptor cadangan di gudang, kunjungan berikutnya bawa konektor BNC.">${esc(v.detailAlat?.catatanAdmin || "")}</textarea>
-        <small>Note pribadi teknisi untuk lokasi ini. Jangan isi password perangkat.</small></label>
+        <small>Note pribadi teknisi untuk lokasi ini. Jangan isi password di sini; password masuk field Catatan Rahasia Admin di bawah.</small></label>
+      <label>Catatan Rahasia Admin (Username &amp; Password)
+        <textarea id="vCatatanRahasia" class="catatan-rahasia tersembunyi"
+          rows="3" maxlength="2000" autocomplete="off" spellcheck="false"
+          data-ada="${v.punyaCatatanRahasia ? "1" : ""}"
+          placeholder="${v.punyaCatatanRahasia
+            ? "Sudah tersimpan terenkripsi. Klik Lihat untuk membuka, atau tulis catatan baru untuk menggantinya."
+            : "Contoh: DVR username admin / password ... ; aplikasi Ezviz username ... / password ..."}"></textarea>
+        <small>Hanya admin yang bisa melihat, tersimpan terenkripsi di server,
+          tidak pernah tampil ke owner/laporan. Jangan bagikan isi catatan ini
+          ke siapa pun. Kosongkan lalu Simpan untuk menghapus catatan lama
+          hanya bila tombol Hapus Catatan ditekan.</small></label>
+      <p class="aksi-baris aksi-rahasia">
+        ${villaEdit ? `<button type="button" class="tombol kecil"
+          onclick="lihatCatatanRahasia('${villaEdit.id}', this)">Lihat</button>
+        <button type="button" class="tombol kecil"
+          onclick="salinCatatanRahasia('${villaEdit.id}', this)">Salin</button>
+        <button type="button" class="tombol kecil"
+          onclick="sembunyikanCatatanRahasia(this)">Sembunyikan</button>
+        <button type="button" class="tombol kecil"
+          onclick="hapusCatatanRahasiaForm(this)">Hapus Catatan</button>` : ""}
+        <span id="vPesanRahasia" class="catatan-kecil" role="status"></span>
+      </p>
       <h2>Jenis Sistem CCTV yang Terpasang di Lokasi</h2>
       <p class="pengantar">Nama dan keterangan ketiga jenis ini bisa diubah sendiri:
         <a href="#/admin/kategori-cctv">Atur Jenis Sistem CCTV</a>. Nama baru tampil
@@ -3569,6 +3591,71 @@ async function hapusOwnerAdmin(id, tombol) {
   } catch (e) { if (pesan) pesan.textContent = "Gagal menghapus owner: " + e.message; }
   finally { selesai(); }
 }
+/* Catatan Rahasia Admin: isi hanya diambil dari server saat admin
+   menekan Lihat/Salin, tidak ikut data halaman. Sembunyikan
+   mengosongkan field lagi supaya tidak tertinggal di layar. */
+async function lihatCatatanRahasia(villaId, tombol) {
+  const selesai = mulaiProses("catatan-rahasia-lihat", tombol, "Membuka…");
+  if (!selesai) return;
+  const pesan = document.getElementById("vPesanRahasia");
+  try {
+    const hasil = await api("ambil-catatan-rahasia", { villaId });
+    const el = document.getElementById("vCatatanRahasia");
+    el.value = hasil.isi || "";
+    el.dataset.dimuat = "1";
+    el.dataset.hapus = "";
+    el.classList.remove("tersembunyi");
+    if (pesan) pesan.textContent = hasil.ada
+      ? "Catatan rahasia terbuka. Klik Sembunyikan sesudah selesai; jangan bagikan isinya."
+      : "Belum ada catatan rahasia untuk lokasi ini. Tulis lalu Simpan Perubahan Data Lokasi.";
+  } catch (e) {
+    if (pesan) pesan.textContent = "Gagal membuka catatan rahasia: " + e.message;
+  } finally { selesai(); }
+}
+async function salinCatatanRahasia(villaId, tombol) {
+  const selesai = mulaiProses("catatan-rahasia-salin", tombol, "Menyalin…");
+  if (!selesai) return;
+  const pesan = document.getElementById("vPesanRahasia");
+  try {
+    const el = document.getElementById("vCatatanRahasia");
+    let isi = el.dataset.dimuat ? el.value : "";
+    if (!isi) {
+      const hasil = await api("ambil-catatan-rahasia", { villaId });
+      isi = hasil.isi || "";
+    }
+    if (!isi) {
+      if (pesan) pesan.textContent = "Belum ada catatan rahasia untuk disalin.";
+      return;
+    }
+    await navigator.clipboard.writeText(isi);
+    if (pesan) pesan.textContent =
+      "Catatan rahasia tersalin. Tempel hanya di tempat aman, jangan kirim ke owner/orang lain.";
+  } catch (e) {
+    if (pesan) pesan.textContent = "Gagal menyalin catatan rahasia: " + e.message;
+  } finally { selesai(); }
+}
+function sembunyikanCatatanRahasia() {
+  const el = document.getElementById("vCatatanRahasia");
+  if (!el) return;
+  el.value = "";
+  el.dataset.dimuat = "";
+  el.classList.add("tersembunyi");
+  const pesan = document.getElementById("vPesanRahasia");
+  if (pesan) pesan.textContent = "Catatan rahasia disembunyikan lagi.";
+}
+function hapusCatatanRahasiaForm() {
+  const el = document.getElementById("vCatatanRahasia");
+  if (!el) return;
+  if (!confirm("Hapus catatan rahasia admin lokasi ini saat Simpan ditekan? Username/password yang tersimpan akan hilang."))
+    return;
+  el.value = "";
+  el.dataset.dimuat = "";
+  el.dataset.hapus = "1";
+  el.classList.add("tersembunyi");
+  const pesan = document.getElementById("vPesanRahasia");
+  if (pesan) pesan.textContent =
+    "Catatan rahasia akan dihapus saat Simpan Perubahan Data Lokasi ditekan.";
+}
 // idEdit kosong = tambah lokasi baru; terisi = edit/update lokasi itu.
 async function simpanVilla(idEdit, tombol) {
   const selesai = mulaiProses(
@@ -3616,6 +3703,22 @@ async function simpanVilla(idEdit, tombol) {
     const hasil = idEdit
       ? await api("edit-villa", { villaId: idEdit, ...isiForm })
       : await api("simpan-villa", { ...isiForm, kunciIdempoten: kunciSimpanVilla });
+    // Catatan rahasia disimpan terpisah terenkripsi, hanya bila admin
+    // mengisinya atau menekan Hapus Catatan. Field kosong yang tidak
+    // dibuka tidak mengubah catatan lama.
+    const elRahasia = document.getElementById("vCatatanRahasia");
+    let pesanRahasia = "";
+    if (elRahasia && (elRahasia.value.trim() || elRahasia.dataset.hapus)) {
+      try {
+        const hasilRahasia = await api("simpan-catatan-rahasia",
+          { villaId: hasil.villaId, isi: elRahasia.value });
+        pesanRahasia = hasilRahasia.pesan;
+      } catch (e) {
+        pesanRahasia = "Data lokasi tersimpan, tetapi catatan rahasia " +
+          "GAGAL disimpan: " + e.message +
+          " Buka Edit Data Lokasi lalu isi dan simpan lagi.";
+      }
+    }
     await muatServer();
     if (admin) { admin.villaId = hasil.villaId; muatItemAdmin(); }
     if (idEdit) {
@@ -3628,6 +3731,7 @@ async function simpanVilla(idEdit, tombol) {
           : `Kode owner: <strong>${esc(hasil.kodeOwner)}</strong> (satu kode untuk semua lokasi owner ini; bisa diganti kode buatan sendiri dari Data Owner &rarr; Kode Owner). `) +
         `Riwayat hasil pengecekan tidak hilang.` +
         (hasil.peringatan ? `<br><strong>${esc(hasil.peringatan)}</strong>` : "") +
+        (pesanRahasia ? `<br>${esc(pesanRahasia)}` : "") +
         `<br><a href="#/admin">Lanjut isi hasil pengecekan &rarr;</a>`;
     } else {
       pesanDaftarVilla =
@@ -3638,6 +3742,7 @@ async function simpanVilla(idEdit, tombol) {
             `owner ini. Kirim ke owner lewat WhatsApp, atau buat kode sendiri ` +
             `yang mudah diingat dari Data Owner &rarr; Kode Owner. Jangan bagikan ke orang lain. `) +
         (hasil.peringatan ? `<br><strong>${esc(hasil.peringatan)}</strong>` : "") +
+        (pesanRahasia ? `<br>${esc(pesanRahasia)}` : "") +
         `<br><a href="#/admin">Lanjut isi hasil pengecekan pertama &rarr;</a>`;
       location.hash = "#/admin/villa";
       halamanAdminVilla();
@@ -3948,7 +4053,8 @@ function halamanAdminBackup() {
     <h1>Backup &amp; Restore Data Laporan CCTV</h1>
     <p class="pengantar">Backup menyimpan <strong>semua</strong> data owner, data lokasi CCTV
       (termasuk detail alat dan catatan admin/owner),
-      laporan pengecekan, foto bukti, tanda tangan teknisi dan owner (dokumen
+      laporan pengecekan, foto bukti, catatan rahasia admin dalam bentuk
+      terenkripsi, tanda tangan teknisi dan owner (dokumen
       terkunci ikut kembali), kode owner buatan sendiri, dan nama jenis
       sistem CCTV hasil ubahan admin dalam satu
       file. Riwayat Aktivitas Owner (IP/perangkat) tidak ikut backup dan
@@ -4015,7 +4121,7 @@ function halamanAdminBackup() {
     <h2>Bersihkan Semua Data (Buat Ulang dari Awal)</h2>
     <p class="pengantar">Menghapus <strong>semua</strong> data owner, data lokasi CCTV
       (termasuk detail alat dan catatan), laporan, foto bukti, tanda tangan owner,
-      riwayat Aktivitas Owner, dan kode owner. Tanda tangan teknisi tersimpan
+      catatan rahasia admin, riwayat Aktivitas Owner, dan kode owner. Tanda tangan teknisi tersimpan
       tetap disimpan.
       Sesudahnya data dibuat ulang dari
       awal. Kode admin tetap sama.</p>
@@ -4170,6 +4276,9 @@ function halamanCara() {
         tersimpan, dan tampil otomatis di laporan ringkas, detail, dan A4.
         Owner tanda tangan sendiri (gambar di HP) sesudah masuk; sesudah itu
         dokumen tanggal tersebut terkunci dan tidak bisa diedit lagi.</li>
+      <li><strong>Catatan Rahasia Admin</strong> di form Data Lokasi CCTV untuk
+        username/password per lokasi: hanya admin, tersimpan terenkripsi,
+        dibuka dengan tombol Lihat/Salin, tidak pernah tampil ke owner.</li>
       <li><strong>Aktivitas Owner</strong> menampilkan owner terakhir masuk,
         perangkat/browser, IP, dan terakhir aktif (khusus admin, tersimpan
         maksimal 90 hari; status sedang aktif adalah perkiraan dari

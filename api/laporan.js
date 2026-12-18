@@ -392,6 +392,72 @@ async function sesuaikanAktivitasOwner(kunciLama, kunciBaru, namaBaru) {
   } catch { /* best effort, tidak menggagalkan simpan/hapus owner */ }
 }
 
+/* ---------- Catatan Rahasia Admin per lokasi (username & password) ----------
+   Khusus admin, per lokasi CCTV. TIDAK PERNAH dikirim ke owner/tamu,
+   tidak tampil di laporan owner/A4/detail owner/pratinjau owner.
+   Isi disimpan TERENKRIPSI AES-256-GCM di app_settings kunci
+   "laporan_catatan_rahasia_admin": { villaId: {iv, tag, data, diubah} }
+   (base64), IV acak per catatan. Kunci enkripsi diturunkan dari
+   rahasia server yang sudah ada di env Vercel (service_role), jadi
+   tidak perlu env baru; TETAPI bila rahasia server itu berubah,
+   catatan lama tidak bisa dibuka lagi (sama seperti sesi/kode owner).
+   Backup hanya membawa bentuk terenkripsinya; Bersihkan Semua Data
+   dan hapus lokasi menghapus catatan ini. Plaintext hanya dikirim
+   ke sesi admin saat admin menekan Lihat/Salin. */
+const KUNCI_CATATAN_RAHASIA = "laporan_catatan_rahasia_admin";
+const CATATAN_RAHASIA_MAKS = 2000;
+function kunciEnkripsiCatatan() {
+  return sha256("laporan-gtg-catatan-rahasia-admin:" + SERVICE_KEY);
+}
+function enkripsiCatatanRahasia(isi) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm",
+    kunciEnkripsiCatatan(), iv);
+  const data = Buffer.concat([cipher.update(String(isi), "utf8"),
+    cipher.final()]);
+  return { iv: iv.toString("base64"),
+    tag: cipher.getAuthTag().toString("base64"),
+    data: data.toString("base64"), diubah: new Date().toISOString() };
+}
+function dekripsiCatatanRahasia(entri) {
+  const decipher = crypto.createDecipheriv("aes-256-gcm",
+    kunciEnkripsiCatatan(), Buffer.from(entri.iv, "base64"));
+  decipher.setAuthTag(Buffer.from(entri.tag, "base64"));
+  return Buffer.concat([decipher.update(
+    Buffer.from(entri.data, "base64")), decipher.final()]).toString("utf8");
+}
+function entriCatatanRahasiaSah(e) {
+  return !!e && typeof e === "object" &&
+    /^[A-Za-z0-9+/=]+$/.test(e.iv || "") &&
+    /^[A-Za-z0-9+/=]+$/.test(e.tag || "") &&
+    /^[A-Za-z0-9+/=]+$/.test(e.data || "") &&
+    Buffer.from(e.iv, "base64").length === 12 &&
+    Buffer.from(e.tag, "base64").length === 16 &&
+    e.data.length <= 8000;
+}
+function normalisasiCatatanRahasia(peta) {
+  if (peta === null || peta === undefined) return { peta: {} };
+  if (typeof peta !== "object" || Array.isArray(peta) ||
+      Object.keys(peta).length > 5000)
+    return { pesan: "Catatan rahasia admin tidak sah." };
+  const hasil = {};
+  for (const [villaId, entri] of Object.entries(peta)) {
+    if (!villaId || villaId.length > 80 || !entriCatatanRahasiaSah(entri))
+      return { pesan: "Catatan rahasia admin tidak sah." };
+    hasil[villaId] = { iv: entri.iv, tag: entri.tag, data: entri.data,
+      diubah: teksBersih(entri.diubah, 40) };
+  }
+  return { peta: hasil };
+}
+async function bacaCatatanRahasia() {
+  const { nilai, terbaca } = await bacaSettingJSON(KUNCI_CATATAN_RAHASIA);
+  if (!terbaca) return { peta: {}, terbaca: false };
+  const hasil = normalisasiCatatanRahasia(nilai);
+  return hasil.peta
+    ? { peta: hasil.peta, terbaca: true }
+    : { peta: {}, terbaca: false };
+}
+
 /* ---------- Data Owner + detail alat lokasi ----------
    Menu admin Data Owner: owner dibuat DULU (nama, WhatsApp, catatan
    admin, kode owner), baru lokasi memilih owner dari daftar, jadi
@@ -901,12 +967,14 @@ async function buatBackup(alasan) {
   const ownerInfo = await bacaDataOwner();
   const detailInfo = await bacaDetailLokasi();
   const ttdInfo = await bacaTandaTangan();
+  const rahasiaInfo = await bacaCatatanRahasia();
   // Backup pengaman sebelum restore/hapus semua wajib UTUH: bila ada
   // file foto tidak terbaca atau kode owner tidak terbaca, batalkan
   // supaya tidak ada data yang terhapus tanpa jalan kembali.
   if (alasan !== "manual" &&
       (fotoHilang.length || kodeOwnerCustom === null || !kategoriInfo.terbaca ||
-       !ownerInfo.terbaca || !detailInfo.terbaca || !ttdInfo.terbaca)) {
+       !ownerInfo.terbaca || !detailInfo.terbaca || !ttdInfo.terbaca ||
+       !rahasiaInfo.terbaca)) {
     const sebab = [
       fotoHilang.length ? fotoHilang.length + " file foto tidak terbaca" : "",
       kodeOwnerCustom === null ? "kode owner tidak terbaca" : "",
@@ -914,6 +982,7 @@ async function buatBackup(alasan) {
       !ownerInfo.terbaca ? "data owner tidak terbaca" : "",
       !detailInfo.terbaca ? "detail alat lokasi tidak terbaca" : "",
       !ttdInfo.terbaca ? "tanda tangan tidak terbaca" : "",
+      !rahasiaInfo.terbaca ? "catatan rahasia admin tidak terbaca" : "",
     ].filter(Boolean).join(" dan ");
     throw new Error("Backup pengaman tidak utuh (" + sebab +
       "). Proses dibatalkan, tidak ada data yang dihapus. " +
@@ -931,6 +1000,9 @@ async function buatBackup(alasan) {
     tandaTangan: ttdInfo.data, tandaTanganTerbaca: ttdInfo.terbaca,
     kategoriSistem: kategoriInfo.kategori,
     kategoriSistemTerbaca: kategoriInfo.terbaca,
+    // Hanya bentuk terenkripsi (ciphertext), tidak pernah plaintext.
+    catatanRahasiaAdmin: rahasiaInfo.peta,
+    catatanRahasiaAdminTerbaca: rahasiaInfo.terbaca,
   };
   const teks = JSON.stringify(isiBackup);
   const namaFile = namaFileBackup(alasan);
@@ -943,7 +1015,8 @@ async function buatBackup(alasan) {
     dataOwnerTerbaca: ownerInfo.terbaca,
     detailLokasiTerbaca: detailInfo.terbaca,
     tandaTanganTerbaca: ttdInfo.terbaca,
-    kategoriSistemTerbaca: kategoriInfo.terbaca };
+    kategoriSistemTerbaca: kategoriInfo.terbaca,
+    catatanRahasiaAdminTerbaca: rahasiaInfo.terbaca };
 }
 async function daftarBackupServer() {
   await pastikanBucket(BUCKET_BACKUP);
@@ -1070,6 +1143,15 @@ function periksaIsiBackup(isiBackup) {
       return "Backup tidak lengkap: tanda tangan saat backup dibuat tidak " +
         "terbaca. Buat backup baru lalu restore dari backup itu.";
   }
+  if (isiBackup.catatanRahasiaAdmin !== undefined) {
+    const rahasia = normalisasiCatatanRahasia(isiBackup.catatanRahasiaAdmin);
+    if (!rahasia.peta) return "Backup rusak: " + rahasia.pesan;
+    if (Object.keys(rahasia.peta).some((id) => !villaIds.has(id)))
+      return "Backup rusak: catatan rahasia menunjuk lokasi yang tidak ada di backup.";
+    if (isiBackup.catatanRahasiaAdminTerbaca === false)
+      return "Backup tidak lengkap: catatan rahasia admin saat backup dibuat " +
+        "tidak terbaca. Buat backup baru lalu restore dari backup itu.";
+  }
   if (isiBackup.kodeOwnerCustom !== null &&
       isiBackup.kodeOwnerCustom !== undefined &&
       typeof isiBackup.kodeOwnerCustom !== "object") {
@@ -1096,6 +1178,7 @@ async function bersihkanSemuaData() {
   // terhapus, dan tidak ikut backup, jadi restore tidak
   // menghidupkannya lagi. Gagal di sini = proses batal.
   await simpanSettingJSON(KUNCI_AKTIVITAS_OWNER, []);
+  await simpanSettingJSON(KUNCI_CATATAN_RAHASIA, {});
   const foto = await ambilSemuaBaris("laporan_foto");
   if (foto.length) {
     await hapusObjekStorage(BUCKET_FOTO, foto.map((f) => f.storage_path));
@@ -1190,6 +1273,9 @@ async function terapkanRestore(isiBackup) {
     await simpanSettingJSON(KUNCI_TANDA_TANGAN,
       { teknisi: ttdInfo.data.teknisi, owner: {} });
   }
+  const rahasiaRestore = isiBackup.catatanRahasiaAdmin !== undefined
+    ? normalisasiCatatanRahasia(isiBackup.catatanRahasiaAdmin).peta : {};
+  await simpanSettingJSON(KUNCI_CATATAN_RAHASIA, rahasiaRestore);
   const kategoriRestore = isiBackup.kategoriSistem !== undefined
     ? normalisasiKategoriSistem(isiBackup.kategoriSistem).kategori
     : kategoriSistemBawaan();
@@ -1233,6 +1319,8 @@ async function ambilData(sesi) {
     ]);
   }
   const detailInfo = await bacaDetailLokasi();
+  const rahasiaInfo = sesi.peran === "admin"
+    ? await bacaCatatanRahasia() : null;
   const fotoDenganUrl = await Promise.all(foto.map(async (f) => ({
     id: f.id, cek_id: f.cek_id, keterangan: f.keterangan || "",
     url: await urlFotoBertanda(f.storage_path),
@@ -1247,6 +1335,10 @@ async function ambilData(sesi) {
     detailAlat: sesi.peran === "admin"
       ? normalisasiDetailAlat(detailInfo.peta[v.id])
       : detailAlatUntukOwner(detailInfo.peta[v.id]),
+    // Penanda saja untuk admin; isi catatan rahasia diambil terpisah
+    // saat admin menekan Lihat/Salin. Owner tidak menerima field ini.
+    ...(sesi.peran === "admin"
+      ? { punyaCatatanRahasia: !!rahasiaInfo.peta[v.id] } : {}),
     laporan: cek.filter((c) => c.villa_id === v.id).map((c) => {
       const items = item.filter((i) => i.cek_id === c.id);
       const sistem = (jenis, nilaiBawaan) => {
@@ -1527,6 +1619,45 @@ module.exports = async (req, res) => {
         batasHari: AKTIVITAS_BATAS_HARI,
         maksEntri: AKTIVITAS_MAKS_ENTRI,
         sekarang: new Date().toISOString() });
+    }
+
+    /* --- Admin: Catatan Rahasia per lokasi (username & password) --- */
+    if (aksi === "ambil-catatan-rahasia" ||
+        aksi === "simpan-catatan-rahasia") {
+      if (!wajibAdmin()) return;
+      const villaId = String(body.villaId || "");
+      const [villa] = await rest(
+        `laporan_villa?select=id,nama&id=eq.${encodeURIComponent(villaId)}`);
+      if (!villa) return kirim(res, 404, { ok: false,
+        pesan: "Data lokasi tidak ditemukan." });
+      const rahasiaInfo = await bacaCatatanRahasia();
+      if (!rahasiaInfo.terbaca) {
+        return kirim(res, 503, { ok: false,
+          pesan: "Penyimpanan catatan rahasia admin belum siap (tabel app_settings Supabase GTG tidak terbaca)." });
+      }
+      if (aksi === "ambil-catatan-rahasia") {
+        const entri = rahasiaInfo.peta[villaId];
+        if (!entri) return kirim(res, 200, { ok: true, ada: false, isi: "" });
+        try {
+          return kirim(res, 200, { ok: true, ada: true,
+            isi: dekripsiCatatanRahasia(entri), diubah: entri.diubah || "" });
+        } catch {
+          return kirim(res, 500, { ok: false,
+            pesan: "Catatan rahasia lokasi ini tidak bisa dibuka. Kemungkinan rahasia server berubah sejak catatan disimpan; isi ulang username/password-nya lalu simpan lagi." });
+        }
+      }
+      const isi = String(body.isi || "").trim();
+      if (isi.length > CATATAN_RAHASIA_MAKS) {
+        return kirim(res, 400, { ok: false,
+          pesan: `Catatan rahasia maksimal ${CATATAN_RAHASIA_MAKS} karakter.` });
+      }
+      if (isi) rahasiaInfo.peta[villaId] = enkripsiCatatanRahasia(isi);
+      else delete rahasiaInfo.peta[villaId];
+      await simpanSettingJSON(KUNCI_CATATAN_RAHASIA, rahasiaInfo.peta);
+      return kirim(res, 200, { ok: true, ada: !!isi,
+        pesan: isi
+          ? `Catatan rahasia admin lokasi ${villa.nama} tersimpan terenkripsi, hanya admin yang bisa melihatnya.`
+          : `Catatan rahasia admin lokasi ${villa.nama} sudah dihapus.` });
     }
 
     /* --- Admin: Data Owner (owner + kode dibuat dulu) ---
@@ -1960,6 +2091,11 @@ module.exports = async (req, res) => {
         }
       }
       try {
+        const rahasiaInfo = await bacaCatatanRahasia();
+        if (rahasiaInfo.terbaca && rahasiaInfo.peta[villaId]) {
+          delete rahasiaInfo.peta[villaId];
+          await simpanSettingJSON(KUNCI_CATATAN_RAHASIA, rahasiaInfo.peta);
+        }
         const detailInfo = await bacaDetailLokasi();
         if (detailInfo.terbaca && detailInfo.peta[villaId]) {
           delete detailInfo.peta[villaId];

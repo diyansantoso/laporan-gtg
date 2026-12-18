@@ -1613,3 +1613,8 @@ body.lightbox-terbuka { overflow: hidden; }
   .owner-ttd-baris .tombol { min-height: 48px; }
   .ikon-lokasi-owner { width: 38px; height: 38px; font-size: 18px; border-radius: 11px; }
 }
+
+/* Catatan Rahasia Admin: isi ter-masking sampai admin menekan Lihat.
+   Sembunyikan mengosongkan field lagi (aman di semua browser). */
+.catatan-rahasia.tersembunyi { -webkit-text-security: disc; }
+.aksi-rahasia { margin-top: -6px; align-items: center; }

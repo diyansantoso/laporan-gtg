@@ -214,6 +214,22 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   atas, keterangan dibatasi tingginya) dan lembar
   A4 detail mencetaknya 3 kolom utuh tidak terpotong. Backup ikut
   menyimpan isi semua foto dan restore mengembalikannya.
+  Catatan Rahasia Admin per lokasi (form Data Lokasi CCTV, disetujui
+  Diyan 18 Des 2026): field "Catatan Rahasia Admin (Username &
+  Password)" hanya sesi admin bisa baca/tulis (aksi ambil/simpan-
+  catatan-rahasia wajib admin di server); server tidak pernah
+  mengirimnya ke owner/tamu dan tidak tampil di laporan owner/A4/
+  detail owner/pratinjau owner (data admin hanya menerima penanda
+  punyaCatatanRahasia, isi diambil terpisah saat Lihat/Salin).
+  Tersimpan TERENKRIPSI AES-256-GCM IV acak per catatan di
+  app_settings kunci laporan_catatan_rahasia_admin, kunci turunan
+  rahasia server env Vercel yang sudah ada (tanpa env baru); bila
+  rahasia server berubah catatan lama tidak bisa dibuka. Tampil
+  ter-masking dengan tombol Lihat/Salin/Sembunyikan/Hapus Catatan +
+  peringatan jangan bagikan. Backup hanya membawa ciphertext,
+  restore mengembalikannya terenkripsi; Bersihkan Semua Data dan
+  hapus lokasi menghapusnya. Field catatan admin biasa dan aplikasi/
+  akun tetap JANGAN isi password; pengecualian hanya field rahasia ini.
   Aktivitas Owner (menu admin #/admin/aktivitas, hanya admin, disetujui
   Diyan 18 Des 2026): login owner berhasil, terakhir aktif (diperbarui
   saat data dimuat, throttle maksimal 1x/10 menit per sesi), dan keluar
