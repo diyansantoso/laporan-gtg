@@ -116,6 +116,22 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   owner, status + tanggal laporan terakhir, tombol Lihat Laporan
   Terakhir ke detail; pencarian nama/area/sistem/kamera bila lokasi
   >1. Beranda Laporan Terakhir tetap pertama dan tidak ditumpuki data
+  Shortcut tampilan ala File Explorer (ikon + label Kartu/Daftar/
+  Tabel, segmen aktif jelas, sentuh >=48px) sama persis di Data
+  Lokasi CCTV Saya dan Riwayat Laporan owner; pilihan tersimpan
+  terpisah per halaman di perangkat owner (localStorage
+  laporanGtgTampilanLokasiOwner / laporanGtgTampilanRiwayatOwner),
+  tidak mengubah data server, pratinjau admin sama persis. Data
+  Lokasi: Kartu seperti semula, Daftar ringkas satu baris per lokasi
+  (nama/area/sistem/jumlah kamera/status/terakhir dicek + aksi),
+  Tabel/Detail kolom lokasi/area/sistem/kamera/perangkat/
+  penyimpanan/terakhir dicek/status/aksi (HP digeser menyamping,
+  tidak terpotong); ketiga tampilan mengambil field aman lewat satu
+  infoLokasiOwner() supaya field admin/rahasia tidak bocor. Riwayat
+  Kartu/Daftar/Tabel dirapikan visualnya (hierarki tanggal/status/
+  lokasi jelas, ringkasan dibatasi 1-2 baris, kamera normal + aksi
+  konsisten, tabel kepala jelas + baris hover + aksi 48px) dengan
+  filter/pencarian/urutan dan data yang sama.
   lokasi. Halaman ini hanya mengambil field aman owner satu-satu
   (perangkat/penyimpanan/catatanOwner): catatan admin, aplikasi/nama
   akun admin, Catatan Rahasia Admin, dan kode owner tidak pernah

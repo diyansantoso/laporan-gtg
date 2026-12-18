@@ -1516,6 +1516,51 @@ function halamanOwnerBeranda(tanggalPilihan, tampilan) {
     pratinjau: false, namaOwner: sesi?.nama || "", tanggalPilihan, tampilan,
   });
 }
+/* Shortcut tampilan owner ala File Explorer, dipakai bersama di
+   Data Lokasi CCTV Saya dan Riwayat Laporan: Kartu / Daftar /
+   Tabel (detail) dengan ikon + label, aktif jelas, sentuh >=48px.
+   Pilihan tersimpan terpisah per halaman di perangkat owner
+   (localStorage), tidak mengubah data server. */
+const PILIHAN_TAMPILAN_OWNER = [
+  ["kartu", "Kartu", "Tampilan kartu"],
+  ["daftar", "Daftar", "Tampilan daftar ringkas"],
+  ["tabel", "Tabel", "Tampilan tabel detail"],
+];
+function ikonTampilanOwner(mode) {
+  const isiIkon = {
+    kartu: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    daftar: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.3"/><circle cx="4.5" cy="12" r="1.3"/><circle cx="4.5" cy="18" r="1.3"/>',
+    tabel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10M15 10v10"/>',
+  }[mode] || "";
+  return `<svg class="ikon-tampilan" viewBox="0 0 24 24" width="20" height="20"
+    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+    stroke-linejoin="round" aria-hidden="true" focusable="false">${isiIkon}</svg>`;
+}
+function bacaTampilanOwner(kunci) {
+  try {
+    const t = localStorage.getItem(kunci);
+    return ["kartu", "daftar", "tabel"].includes(t) ? t : "kartu";
+  } catch { return "kartu"; }
+}
+function kontrolTampilanOwner({ modeAktif, atribut, fungsi, label }) {
+  return `<div class="ganti-tampilan ganti-tampilan-owner" role="group" aria-label="${label}">
+    <span>Tampilan</span>
+    <div class="segmen-tampilan">
+      ${PILIHAN_TAMPILAN_OWNER.map(([mode, teks, judul]) =>
+        `<button type="button" class="pilih tombol-tampilan ${modeAktif === mode ? "aktif" : ""}"
+          data-${atribut}="${mode}" aria-pressed="${modeAktif === mode}"
+          title="${judul}" onclick="${fungsi}('${mode}')">${ikonTampilanOwner(mode)}<span>${teks}</span></button>`).join("")}
+    </div>
+  </div>`;
+}
+function tandaiTampilanOwner(atribut, mode) {
+  document.querySelectorAll(`[data-${atribut}]`).forEach((b) => {
+    const aktif = b.getAttribute(`data-${atribut}`) === mode;
+    b.classList.toggle("aktif", aktif);
+    b.setAttribute("aria-pressed", aktif ? "true" : "false");
+  });
+}
+
 /* Data Lokasi CCTV owner: daftar lokasi milik owner yang login saja
    (server sudah menyaring; pratinjau admin dibatasi lokasi owner yang
    sama). Hanya field aman owner yang diambil satu-satu: perangkat,
@@ -1524,25 +1569,39 @@ function halamanOwnerBeranda(tanggalPilihan, tampilan) {
    termasuk saat admin membuka pratinjau (data admin memang memuatnya). */
 let cariLokasiOwner = "";
 let konteksLokasiOwner = { villas: [], pratinjau: false, villaAcuanId: "" };
-function kartuDataLokasiOwner(villa, pratinjau) {
+let tampilanLokasiOwner = bacaTampilanOwner("laporanGtgTampilanLokasiOwner");
+/* Satu-satunya pengambil field Data Lokasi owner: hanya field aman
+   (perangkat, penyimpanan, catatan untuk owner). Ketiga tampilan
+   Kartu/Daftar/Tabel memakai ini, jadi catatan admin, aplikasi/akun
+   admin, dan Catatan Rahasia tidak bisa bocor lewat tampilan mana pun. */
+function infoLokasiOwner(villa, pratinjau) {
   const lap = villa.laporan[0] || null;
   const detail = villa.detailAlat || {};
-  const perangkat = String(detail.perangkat || "").trim();
-  const penyimpanan = String(detail.penyimpanan || "").trim();
-  const catatanOwner = String(detail.catatanOwner || "").trim();
   const daftarKamera = (villa.daftarKamera || []).filter(Boolean);
-  const jumlahKamera = villa.jumlahKamera || daftarKamera.length;
-  const sistem = labelSistem(villa);
-  const tautanDetail = lap
-    ? (pratinjau ? `#/lihat-owner/${villa.id}/${lap.tanggalISO}`
-      : `#/villa/${villa.id}/${lap.tanggalISO}`) : "";
+  return {
+    lap,
+    perangkat: String(detail.perangkat || "").trim(),
+    penyimpanan: String(detail.penyimpanan || "").trim(),
+    catatanOwner: String(detail.catatanOwner || "").trim(),
+    daftarKamera,
+    jumlahKamera: villa.jumlahKamera || daftarKamera.length,
+    sistem: labelSistem(villa),
+    tautanDetail: lap
+      ? (pratinjau ? `#/lihat-owner/${villa.id}/${lap.tanggalISO}`
+        : `#/villa/${villa.id}/${lap.tanggalISO}`) : "",
+    status: lap ? pilStatus(statusKeseluruhan(lap))
+      : '<span class="pil perhatian">Belum Ada Laporan</span>',
+  };
+}
+function kartuDataLokasiOwner(villa, pratinjau) {
+  const { lap, perangkat, penyimpanan, catatanOwner, daftarKamera,
+    jumlahKamera, sistem, tautanDetail, status } = infoLokasiOwner(villa, pratinjau);
   const baris = (label, nilai) => nilai
     ? `<span>${label}: <strong>${esc(nilai)}</strong></span>` : "";
   return `<article class="kartu-villa kartu-lokasi-owner">
     <h3>${esc(villa.nama)}</h3>
     ${villa.area ? `<div class="area">${esc(villa.area)}</div>` : ""}
-    <div class="baris-status">${lap ? pilStatus(statusKeseluruhan(lap))
-      : '<span class="pil perhatian">Belum Ada Laporan</span>'}</div>
+    <div class="baris-status">${status}</div>
     <div class="meta">
       ${baris("Sistem CCTV", sistem)}
       ${jumlahKamera ? `<span>Jumlah kamera: <strong>${jumlahKamera} kamera</strong></span>` : ""}
@@ -1558,6 +1617,50 @@ function kartuDataLokasiOwner(villa, pratinjau) {
     ${lap ? `<p class="aksi-lokasi-owner"><a class="tombol teal" href="${tautanDetail}">Lihat Laporan Terakhir</a></p>`
       : `<p class="aksi-lokasi-owner"><span class="catatan-kecil">Laporan pertama akan tampil di sini setelah pengecekan teknisi.</span></p>`}
   </article>`;
+}
+function barisDataLokasiOwner(villa, pratinjau) {
+  const i = infoLokasiOwner(villa, pratinjau);
+  const meta = [
+    i.sistem,
+    i.jumlahKamera ? `${i.jumlahKamera} kamera` : "",
+    i.lap ? `Terakhir dicek ${i.lap.tanggal}` : "Belum pernah dicek",
+  ].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join("");
+  return `<article class="baris-villa baris-lokasi-owner">
+    <div class="baris-villa-isi">
+      <h3>${esc(villa.nama)}</h3>
+      ${villa.area ? `<div class="area">${esc(villa.area)}</div>` : ""}
+      <div class="baris-lokasi-meta">${meta}</div>
+    </div>
+    <div class="baris-status baris-lokasi-status">${i.status}</div>
+    <div class="aksi-baris-lokasi-owner">${i.lap
+      ? `<a class="tombol teal" href="${i.tautanDetail}">Lihat Laporan Terakhir</a>`
+      : '<span class="catatan-kecil">Belum ada laporan</span>'}</div>
+  </article>`;
+}
+function tabelDataLokasiOwner(tampil, pratinjau) {
+  const sel = (nilai) => nilai ? esc(nilai) : "&mdash;";
+  return `<p class="petunjuk-geser-tabel">Geser tabel menyamping untuk melihat semua kolom.</p>
+  <div class="tabel-bungkus tabel-villa-admin tabel-owner-rapi tabel-lokasi-owner"><table class="tabel-kamera">
+    <thead><tr><th>Lokasi CCTV</th><th>Area</th><th>Sistem CCTV</th><th>Kamera</th>
+      <th>Perangkat Terpasang</th><th>Media Penyimpanan</th>
+      <th>Terakhir Dicek</th><th>Status</th><th>Aksi</th></tr></thead>
+    <tbody>${tampil.map((villa) => {
+      const i = infoLokasiOwner(villa, pratinjau);
+      return `<tr>
+        <td class="lokasi"><strong>${esc(villa.nama)}</strong>${i.catatanOwner
+          ? `<div class="ket">Catatan: ${esc(i.catatanOwner)}</div>` : ""}</td>
+        <td>${sel(villa.area)}</td>
+        <td>${sel(i.sistem)}</td>
+        <td>${i.jumlahKamera ? `<strong>${i.jumlahKamera} kamera</strong>` : "&mdash;"}
+          ${i.daftarKamera.length ? `<div class="ket">${i.daftarKamera.map(esc).join(", ")}</div>` : ""}</td>
+        <td>${sel(i.perangkat)}</td>
+        <td>${sel(i.penyimpanan)}</td>
+        <td>${i.lap ? esc(i.lap.tanggal) : "Belum pernah dicek"}</td>
+        <td>${i.status}</td>
+        <td>${i.lap ? `<a class="tombol kecil" href="${i.tautanDetail}">Lihat Laporan Terakhir</a>`
+          : '<span class="catatan-kecil">Belum ada laporan</span>'}</td>
+      </tr>`;
+    }).join("")}</tbody></table></div>`;
 }
 function lokasiOwnerCocok(villa, q) {
   if (!q) return true;
@@ -1580,6 +1683,9 @@ function daftarDataLokasiOwner() {
       ${q ? `<p class="aksi-baris"><button type="button" class="tombol utama"
         onclick="resetCariLokasiOwner()">Tampilkan Semua Lokasi</button></p>` : ""}
     </section>`;
+  if (tampilanLokasiOwner === "tabel") return tabelDataLokasiOwner(tampil, pratinjau);
+  if (tampilanLokasiOwner === "daftar") return `<section class="daftar-villa-baris">${tampil
+    .map((v) => barisDataLokasiOwner(v, pratinjau)).join("")}</section>`;
   return `<section class="daftar-villa">${tampil
     .map((v) => kartuDataLokasiOwner(v, pratinjau)).join("")}</section>`;
 }
@@ -1603,6 +1709,13 @@ function resetCariLokasiOwner() {
   cariLokasiOwner = "";
   renderDataLokasiOwner(konteksLokasiOwner.villas, konteksLokasiOwner);
 }
+function gantiTampilanLokasiOwner(mode) {
+  if (!["kartu", "daftar", "tabel"].includes(mode)) return;
+  tampilanLokasiOwner = mode;
+  try { localStorage.setItem("laporanGtgTampilanLokasiOwner", mode); } catch {}
+  tandaiTampilanOwner("tampilan-lokasi-owner", mode);
+  perbaruiDataLokasiOwner();
+}
 function renderDataLokasiOwner(villas, opsi = {}) {
   const pratinjau = !!opsi.pratinjau;
   konteksLokasiOwner = { villas, pratinjau, villaAcuanId: opsi.villaAcuanId || "" };
@@ -1616,12 +1729,17 @@ function renderDataLokasiOwner(villas, opsi = {}) {
       ? `${villas.length} lokasi CCTV milik Anda${totalKamera ? ` dengan total ${totalKamera} kamera` : ""}. ` +
         "Pilih Lihat Laporan Terakhir pada lokasi untuk membuka hasil pengecekan paling baru."
       : "Data lokasi CCTV Anda akan tampil di sini setelah didaftarkan GTG COMPUTER."}</p>
-    ${villas.length > 1 ? `<section class="alat-riwayat-owner" aria-label="Pencarian data lokasi CCTV">
-      <label class="cari-villa cari-riwayat">Cari lokasi
+    ${villas.length ? `<section class="alat-riwayat-owner alat-lokasi-owner" aria-label="Pencarian dan tampilan data lokasi CCTV">
+      ${villas.length > 1 ? `<label class="cari-villa cari-riwayat">Cari lokasi
         <input type="search" placeholder="Nama lokasi, area, sistem, atau kamera"
-          value="${esc(cariLokasiOwner)}" oninput="ubahCariLokasiOwner(this.value)"></label>
+          value="${esc(cariLokasiOwner)}" oninput="ubahCariLokasiOwner(this.value)"></label>`
+        : '<p class="alat-lokasi-keterangan">Pilih tampilan data lokasi CCTV Anda.</p>'}
+      ${kontrolTampilanOwner({ modeAktif: tampilanLokasiOwner,
+        atribut: "tampilan-lokasi-owner", fungsi: "gantiTampilanLokasiOwner",
+        label: "Ganti tampilan data lokasi CCTV" })}
     </section>
-    <p class="catatan-kecil hitung-villa" id="hitungLokasiOwner" aria-live="polite">${villas.length} dari ${villas.length} lokasi tampil</p>` : ""}
+    <p class="catatan-kecil hitung-villa" id="hitungLokasiOwner" aria-live="polite">${villas
+      .filter((v) => lokasiOwnerCocok(v, cariLokasiOwner.trim().toLowerCase())).length} dari ${villas.length} lokasi tampil</p>` : ""}
     <div id="daftarLokasiOwner">${daftarDataLokasiOwner()}</div>
     ${pratinjau ? `<div class="peringatan perhatian no-print"><div class="ikon">!</div><div>
       <h3>Pratinjau Tampilan Owner (akses admin)</h3>
@@ -1641,12 +1759,7 @@ function halamanDataLokasiOwner() {
    tampilan Kartu / Daftar / Tabel yang bisa diganti (pilihan
    tersimpan di browser owner). Filter tidak tersimpan agar owner
    selalu mulai dari semua laporan terbaru. */
-let tampilanRiwayatOwner = (() => {
-  try {
-    const t = localStorage.getItem("laporanGtgTampilanRiwayatOwner");
-    return ["kartu", "daftar", "tabel"].includes(t) ? t : "kartu";
-  } catch { return "kartu"; }
-})();
+let tampilanRiwayatOwner = bacaTampilanOwner("laporanGtgTampilanRiwayatOwner");
 let filterRiwayatOwner = { cari: "", tanggal: "", status: "", lokasi: "", urutan: "terbaru" };
 
 function semuaRiwayatOwner() {
@@ -1679,13 +1792,6 @@ function riwayatOwnerTampil() {
       : b.lap.tanggalISO.localeCompare(a.lap.tanggalISO))
       || a.villa.nama.localeCompare(b.villa.nama, "id"));
 }
-function metaRiwayatOwner(villa, lap) {
-  const h = hitung(lap);
-  return `<div class="meta">
-    ${labelSistem(villa) ? `<span>Sistem CCTV: <strong>${esc(labelSistem(villa))}</strong></span>` : ""}
-    <span><strong>${h.normal} dari ${h.total} kamera normal</strong></span>
-    <span>${esc(ringkasanSatuKalimat(lap))}</span></div>`;
-}
 function daftarRiwayatOwner() {
   const rows = riwayatOwnerTampil();
   if (!rows.length) {
@@ -1701,40 +1807,56 @@ function daftarRiwayatOwner() {
     </section>`;
   }
   if (tampilanRiwayatOwner === "tabel") return `
-    <div class="tabel-bungkus tabel-villa-admin tabel-riwayat-owner"><table class="tabel-kamera">
+    <p class="petunjuk-geser-tabel">Geser tabel menyamping untuk melihat semua kolom.</p>
+    <div class="tabel-bungkus tabel-villa-admin tabel-owner-rapi tabel-riwayat-owner"><table class="tabel-kamera">
       <thead><tr><th>Tanggal Laporan</th><th>Lokasi CCTV</th><th>Kondisi</th>
         <th>Kamera Normal</th><th>Ringkasan Temuan</th><th>Aksi</th></tr></thead>
       <tbody>${rows.map(({ villa, lap }) => {
         const st = statusKeseluruhan(lap), h = hitung(lap);
         return `<tr>
-          <td class="lokasi">${labelTanggal(lap.tanggalISO)}</td>
+          <td class="lokasi sel-tanggal-riwayat"><strong>${labelTanggal(lap.tanggalISO)}</strong></td>
           <td><strong>${esc(villa.nama)}</strong><div class="ket">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div></td>
           <td>${pilStatus(st)}</td>
-          <td>${h.normal} dari ${h.total}</td>
+          <td class="sel-kamera-riwayat"><strong>${h.normal} dari ${h.total}</strong></td>
           <td class="ket">${esc(ringkasanSatuKalimat(lap))}</td>
           <td><a class="tombol kecil" href="#/villa/${villa.id}/${lap.tanggalISO}">Lihat Detail</a></td>
         </tr>`;
       }).join("")}</tbody></table></div>`;
   if (tampilanRiwayatOwner === "daftar") return `
-    <section class="daftar-villa-baris">${rows.map(({ villa, lap }) => `
+    <section class="daftar-villa-baris">${rows.map(({ villa, lap }) => {
+      const h = hitung(lap);
+      return `
       <a class="baris-villa baris-riwayat-owner" href="#/villa/${villa.id}/${lap.tanggalISO}">
-        <div class="baris-villa-isi">
+        <div class="riwayat-tanggal"><span>Tanggal</span><strong>${labelTanggal(lap.tanggalISO)}</strong></div>
+        <div class="baris-villa-isi riwayat-isi">
           <h3>${esc(villa.nama)}</h3>
-          <div class="area">${labelTanggal(lap.tanggalISO)} &bull; ${esc(villa.area)}</div>
-          <div class="baris-status">${pilStatus(statusKeseluruhan(lap))}</div>
-          ${metaRiwayatOwner(villa, lap)}
+          <div class="area">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div>
+          <p class="riwayat-ringkasan">${esc(ringkasanSatuKalimat(lap))}</p>
         </div>
-        <span class="buka-riwayat">Lihat Detail &rarr;</span>
-      </a>`).join("")}</section>`;
+        <div class="riwayat-status">${pilStatus(statusKeseluruhan(lap))}
+          <span class="riwayat-kamera-normal"><strong>${h.normal} dari ${h.total}</strong> kamera normal</span></div>
+        <span class="buka-riwayat" aria-hidden="true">&rarr;</span>
+        <span class="sr-saja">Lihat Detail</span>
+      </a>`;
+    }).join("")}</section>`;
   return `
-    <section class="daftar-villa">${rows.map(({ villa, lap }) => `
-      <a class="kartu-villa" href="#/villa/${villa.id}/${lap.tanggalISO}">
+    <section class="daftar-villa daftar-kartu-riwayat">${rows.map(({ villa, lap }) => {
+      const h = hitung(lap);
+      return `
+      <a class="kartu-villa kartu-riwayat-owner" href="#/villa/${villa.id}/${lap.tanggalISO}">
+        <div class="riwayat-kartu-atas">
+          <span class="riwayat-tanggal-chip">${labelTanggal(lap.tanggalISO)}</span>
+          ${pilStatus(statusKeseluruhan(lap))}
+        </div>
         <h3>${esc(villa.nama)}</h3>
-        <div class="area">${labelTanggal(lap.tanggalISO)} &bull; ${esc(villa.area)}</div>
-        <div class="baris-status">${pilStatus(statusKeseluruhan(lap))}</div>
-        ${metaRiwayatOwner(villa, lap)}
-        <div class="buka">Lihat detail hasil pengecekan &rarr;</div>
-      </a>`).join("")}</section>`;
+        <div class="area">${esc(villa.area)}${labelSistem(villa) ? ` &bull; ${esc(labelSistem(villa))}` : ""}</div>
+        <p class="riwayat-ringkasan">${esc(ringkasanSatuKalimat(lap))}</p>
+        <div class="riwayat-kartu-bawah">
+          <span class="riwayat-kamera-normal"><strong>${h.normal} dari ${h.total}</strong> kamera normal</span>
+          <span class="buka">Lihat Detail &rarr;</span>
+        </div>
+      </a>`;
+    }).join("")}</section>`;
 }
 function perbaruiRiwayatOwner() {
   const wadah = document.getElementById("daftarRiwayatOwner");
@@ -1755,11 +1877,7 @@ function gantiTampilanRiwayatOwner(mode) {
   if (!["kartu", "daftar", "tabel"].includes(mode)) return;
   tampilanRiwayatOwner = mode;
   try { localStorage.setItem("laporanGtgTampilanRiwayatOwner", mode); } catch {}
-  document.querySelectorAll("[data-tampilan-riwayat]").forEach((b) => {
-    const aktif = b.dataset.tampilanRiwayat === mode;
-    b.classList.toggle("aktif", aktif);
-    b.setAttribute("aria-pressed", aktif ? "true" : "false");
-  });
+  tandaiTampilanOwner("tampilan-riwayat", mode);
   perbaruiRiwayatOwner();
 }
 function halamanRiwayatOwner() {
@@ -1802,13 +1920,9 @@ function halamanRiwayatOwner() {
           <option value="terbaru"${f.urutan === "terbaru" ? " selected" : ""}>Terbaru Dulu</option>
           <option value="terlama"${f.urutan === "terlama" ? " selected" : ""}>Terlama Dulu</option>
         </select></label>
-      <div class="ganti-tampilan" role="group" aria-label="Ganti tampilan riwayat laporan">
-        <span>Tampilan:</span>
-        ${[["kartu", "Kartu"], ["daftar", "Daftar"], ["tabel", "Tabel"]].map(([mode, teks]) =>
-          `<button type="button" class="pilih ${tampilanRiwayatOwner === mode ? "aktif" : ""}"
-            data-tampilan-riwayat="${mode}" aria-pressed="${tampilanRiwayatOwner === mode}"
-            onclick="gantiTampilanRiwayatOwner('${mode}')">${teks}</button>`).join("")}
-      </div>
+      ${kontrolTampilanOwner({ modeAktif: tampilanRiwayatOwner,
+        atribut: "tampilan-riwayat", fungsi: "gantiTampilanRiwayatOwner",
+        label: "Ganti tampilan riwayat laporan" })}
       <button type="button" class="tombol reset-riwayat"
         onclick="resetFilterRiwayatOwner()">Reset Filter</button>
     </section>
