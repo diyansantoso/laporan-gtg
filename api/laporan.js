@@ -256,21 +256,23 @@ async function sesiOwnerMasihBerlaku(sesi) {
 
 
 /* ---------- Aktivitas Owner (khusus admin) ----------
-   Admin bisa melihat owner terakhir masuk dari perangkat/IP apa.
-   Yang dicatat HANYA: waktu login, terakhir aktif, waktu keluar,
-   nama owner, IP, ringkasan perangkat/browser dari User-Agent, dan
-   halaman tujuan saat login. Kode owner, isi laporan, dan lokasi
-   GPS TIDAK dicatat. Tersimpan di app_settings kunci
-   "laporan_aktivitas_owner" (tanpa SQL baru) sebagai daftar entri
-   per sesi login, dipangkas otomatis: maksimal 90 hari dan 1000
-   entri terbaru. IP + perangkat hanya dikirim ke sesi admin.
-   Aktivitas TIDAK ikut backup (data pribadi, bukan data laporan),
-   dan ikut terhapus saat Bersihkan Semua Data / restore, jadi
-   restore tidak menghidupkan riwayat yang sudah dibersihkan. */
+   Admin memonitoring owner: login, durasi sesi, lama tab aktif
+   (perkiraan dari heartbeat 60 detik saat tab terlihat), halaman
+   terakhir, perangkat/IP, keluar, dan riwayat aksi aman (buka
+   halaman, Print, Unduh, keputusan, tanda tangan). Kode owner, isi
+   laporan, GPS, catatan rahasia, dan ketikan owner TIDAK dicatat.
+   Tersimpan di app_settings kunci "laporan_aktivitas_owner" (tanpa
+   SQL baru) sebagai {sesi:[...], aksi:[...]}; bentuk lama berupa
+   daftar sesi saja tetap terbaca. Dipangkas 90 hari, maks 1000 sesi
+   dan 2000 aksi. IP/perangkat/aksi hanya dikirim ke sesi admin.
+   Aktivitas TIDAK ikut backup dan ikut terhapus saat Bersihkan
+   Semua Data / restore. */
 const KUNCI_AKTIVITAS_OWNER = "laporan_aktivitas_owner";
 const AKTIVITAS_BATAS_HARI = 90;
 const AKTIVITAS_MAKS_ENTRI = 1000;
-const AKTIVITAS_THROTTLE_MS = 10 * 60 * 1000; // terakhir aktif: maks 1x/10 mnt
+const AKTIVITAS_MAKS_AKSI = 2000;
+const AKTIVITAS_THROTTLE_MS = 45 * 1000; // heartbeat/data: maks ~1x/menit
+const AKTIVITAS_KREDIT_MAKS_DETIK = 90;  // satu heartbeat maks 90 detik aktif
 function ringkasPerangkat(userAgent) {
   const ua = String(userAgent || "");
   let alat = "Perangkat lain";
@@ -290,22 +292,52 @@ function ringkasPerangkat(userAgent) {
   else if (/Safari\//i.test(ua)) browser = "Safari";
   return browser ? `${alat} · ${browser}` : alat;
 }
-// Halaman tujuan saat login: hanya rute hash laporan yang dikenal,
-// tanpa query/isi lain, supaya tidak ada data pribadi ikut tercatat.
+// Rute hash owner yang dikenal saja; query/isi lain dibuang.
 function tujuanAktivitasBersih(tujuan) {
-  const t = String(tujuan || "").trim().slice(0, 80);
-  return /^#\/(a4|tanggal|bermasalah|villa|riwayat|cara)(\/[\w-]+)?$/.test(t)
+  const t = String(tujuan || "").trim().slice(0, 100);
+  return /^#\/(a4|tanggal|bermasalah|villa|lokasi|riwayat|cara)(\/[\w-]+){0,2}$/.test(t)
     ? t : "#/ (Ringkasan Laporan)";
 }
-function normalisasiAktivitas(daftar, kiniMs = Date.now()) {
-  if (!Array.isArray(daftar)) return [];
-  const batas = kiniMs - AKTIVITAS_BATAS_HARI * 24 * 60 * 60 * 1000;
-  const hasil = [];
-  for (const e of daftar) {
+function labelHalamanAktivitas(tujuan, konteks) {
+  const t = String(tujuan || "");
+  const k = teksBersih(konteks, 160);
+  if (t.startsWith("#/a4/")) return "Lembar ringkasan A4" + (k ? " — " + k : "");
+  if (t.startsWith("#/tanggal/")) return "Ringkasan Laporan" + (k ? " — " + k : "");
+  if (t.startsWith("#/villa/")) return "Detail lokasi" + (k ? " — " + k : "");
+  if (t.startsWith("#/lokasi")) return "Data Lokasi CCTV";
+  if (t.startsWith("#/riwayat")) return "Riwayat Laporan";
+  if (t.startsWith("#/bermasalah")) return "Tindak Lanjut";
+  if (t.startsWith("#/cara")) return "Panduan Laporan";
+  if (t === "(sesi lama)") return "Sesi lama (sebelum pencatatan)";
+  return "Ringkasan Laporan";
+}
+function kunciHariWita(ms) {
+  return new Date(ms + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+function normalisasiAktifHari(nilai, kiniMs) {
+  const hasil = {};
+  const batas = kunciHariWita(kiniMs - AKTIVITAS_BATAS_HARI * 86400000);
+  for (const [hari, detik] of Object.entries(nilai || {})) {
+    const n = Math.min(86400, Math.max(0, Math.floor(Number(detik) || 0)));
+    if (/^\d{4}-\d{2}-\d{2}$/.test(hari) && hari >= batas && n > 0)
+      hasil[hari] = n;
+  }
+  return hasil;
+}
+function normalisasiAktivitas(nilai, kiniMs = Date.now()) {
+  const daftarSesi = Array.isArray(nilai) ? nilai : (nilai?.sesi || []);
+  const daftarAksi = Array.isArray(nilai) ? [] : (nilai?.aksi || []);
+  const batas = kiniMs - AKTIVITAS_BATAS_HARI * 86400000;
+  const sesi = [];
+  for (const e of Array.isArray(daftarSesi) ? daftarSesi : []) {
     const terakhir = Date.parse(e?.terakhirAktif || "");
     if (!e || typeof e.id !== "string" || !e.id ||
         !Number.isFinite(terakhir) || terakhir < batas) continue;
-    hasil.push({
+    const aktifHari = normalisasiAktifHari(e.aktifHari, kiniMs);
+    const aktifDetik = Math.max(
+      Math.min(90 * 86400, Math.max(0, Math.floor(Number(e.aktifDetik) || 0))),
+      Object.values(aktifHari).reduce((a, b) => a + b, 0));
+    sesi.push({
       id: e.id.slice(0, 80),
       ownerKey: String(e.ownerKey || "").slice(0, 120),
       nama: teksBersih(e.nama, 120),
@@ -316,53 +348,128 @@ function normalisasiAktivitas(daftar, kiniMs = Date.now()) {
         ? new Date(e.keluarPada).toISOString() : "",
       ip: teksBersih(e.ip, 60),
       perangkat: teksBersih(e.perangkat, 60),
-      tujuan: teksBersih(e.tujuan, 80),
+      tujuan: teksBersih(e.tujuan, 100),
+      halamanTerakhir: teksBersih(e.halamanTerakhir, 200) ||
+        labelHalamanAktivitas(e.tujuan),
+      halamanPada: Number.isFinite(Date.parse(e.halamanPada || ""))
+        ? new Date(e.halamanPada).toISOString() : "",
+      aktifDetik, aktifHari,
     });
   }
-  hasil.sort((a, b) =>
-    Date.parse(b.terakhirAktif) - Date.parse(a.terakhirAktif));
-  return hasil.slice(0, AKTIVITAS_MAKS_ENTRI);
+  sesi.sort((a, b) => Date.parse(b.terakhirAktif) - Date.parse(a.terakhirAktif));
+  const sesiTerpangkas = sesi.slice(0, AKTIVITAS_MAKS_ENTRI);
+  const idSesi = new Set(sesiTerpangkas.map((e) => e.id));
+  const aksi = [];
+  for (const a of Array.isArray(daftarAksi) ? daftarAksi : []) {
+    const waktu = Date.parse(a?.waktu || "");
+    if (!a || !Number.isFinite(waktu) || waktu < batas) continue;
+    aksi.push({
+      id: teksBersih(a.id, 80) || ("aksi-" + waktu),
+      sesiId: teksBersih(a.sesiId, 80),
+      ownerKey: String(a.ownerKey || "").slice(0, 120),
+      nama: teksBersih(a.nama, 120),
+      waktu: new Date(waktu).toISOString(),
+      jenis: teksBersih(a.jenis, 30),
+      label: teksBersih(a.label, 200),
+      konteks: teksBersih(a.konteks, 200),
+    });
+  }
+  aksi.sort((a, b) => Date.parse(b.waktu) - Date.parse(a.waktu));
+  return { sesi: sesiTerpangkas,
+    aksi: aksi.filter((a) => !a.sesiId || idSesi.has(a.sesiId))
+      .slice(0, AKTIVITAS_MAKS_AKSI) };
 }
 async function bacaAktivitasOwner() {
   const { nilai, terbaca } = await bacaSettingJSON(KUNCI_AKTIVITAS_OWNER);
-  return { daftar: terbaca ? normalisasiAktivitas(nilai) : [], terbaca };
+  const data = terbaca ? normalisasiAktivitas(nilai)
+    : { sesi: [], aksi: [] };
+  return { daftar: data.sesi, aksi: data.aksi, terbaca };
 }
-// Tulis aktivitas diserialkan per instance server supaya login
-// bersamaan tidak saling menimpa daftar. Kegagalan mencatat tidak
-// boleh menggagalkan login/data/keluar owner (best effort).
+async function simpanAktivitasOwner(data) {
+  await simpanSettingJSON(KUNCI_AKTIVITAS_OWNER,
+    normalisasiAktivitas(data));
+}
+const LABEL_AKSI_OWNER = {
+  login: "Login", keluar: "Keluar", buka: "Membuka halaman",
+  print: "Print", unduh: "Unduh", keputusan: "Memberi keputusan",
+  "tanda-tangan": "Tanda tangan",
+};
+// Tulis diserialkan per instance supaya heartbeat/login bersamaan
+// tidak saling menimpa. Kegagalan mencatat tidak menggagalkan
+// login/data/keputusan/tanda tangan owner (best effort).
 let antreAktivitas = Promise.resolve();
 function catatAktivitasOwner(jenis, info) {
   const kerja = async () => {
-    const { daftar, terbaca } = await bacaAktivitasOwner();
+    const { daftar, aksi, terbaca } = await bacaAktivitasOwner();
     if (!terbaca) return;
-    const kini = new Date();
-    const kiniIso = kini.toISOString();
+    const kiniMs = Date.now();
+    const kiniIso = new Date(kiniMs).toISOString();
     const idx = daftar.findIndex((e) => e.id === info.id);
-    if (jenis === "aktif" && idx >= 0 && !daftar[idx].keluarPada &&
-        kini - Date.parse(daftar[idx].terakhirAktif) < AKTIVITAS_THROTTLE_MS &&
-        daftar[idx].ip === info.ip &&
-        daftar[idx].perangkat === info.perangkat) {
-      return; // throttle: belum perlu menulis lagi
+    const lama = idx >= 0 ? daftar[idx] : null;
+    const halamanBaru = info.halaman
+      ? labelHalamanAktivitas(info.tujuan, info.konteksHalaman) : "";
+    // Throttle heartbeat/data tanpa aksi/halaman baru: belum 45 detik
+    // sejak terakhir aktif = tidak menulis database lagi.
+    if ((jenis === "heartbeat" || jenis === "aktif") && lama &&
+        !info.aksiJenis && !lama.keluarPada &&
+        kiniMs - Date.parse(lama.terakhirAktif) < AKTIVITAS_THROTTLE_MS &&
+        (!halamanBaru || halamanBaru === lama.halamanTerakhir) &&
+        lama.ip === info.ip && lama.perangkat === info.perangkat) return;
+    // Lama tab aktif: heartbeat berkala 60 detik saat tab terlihat.
+    // Jeda yang wajar dikreditkan penuh (maks 90 detik); jeda sangat
+    // panjang (tab ditinggal/ditutup) hanya dikreditkan 60 detik
+    // terakhir yang terbukti, bukan seluruh jedanya.
+    let aktifDetik = lama?.aktifDetik || 0;
+    const aktifHari = { ...(lama?.aktifHari || {}) };
+    if (jenis === "heartbeat" && lama && !lama.keluarPada) {
+      const jeda = Math.floor((kiniMs - Date.parse(lama.terakhirAktif)) / 1000);
+      const kredit = jeda <= 0 ? 0
+        : jeda <= AKTIVITAS_KREDIT_MAKS_DETIK ? jeda : 60;
+      if (kredit > 0) {
+        aktifDetik += kredit;
+        const hari = kunciHariWita(kiniMs);
+        aktifHari[hari] = (aktifHari[hari] || 0) + kredit;
+      }
     }
-    if (idx >= 0) {
-      daftar[idx] = { ...daftar[idx], nama: info.nama || daftar[idx].nama,
-        ownerKey: info.ownerKey || daftar[idx].ownerKey,
-        terakhirAktif: kiniIso, ip: info.ip, perangkat: info.perangkat,
-        keluarPada: jenis === "keluar" ? kiniIso
-          : jenis === "login" ? "" : daftar[idx].keluarPada,
-        loginPada: jenis === "login" ? kiniIso : daftar[idx].loginPada,
-        tujuan: jenis === "login" ? info.tujuan : daftar[idx].tujuan };
-    } else {
-      daftar.unshift({ id: info.id, ownerKey: info.ownerKey,
-        nama: info.nama,
-        loginPada: jenis === "login" ? kiniIso : "",
-        terakhirAktif: kiniIso,
-        keluarPada: jenis === "keluar" ? kiniIso : "",
-        ip: info.ip, perangkat: info.perangkat,
-        tujuan: jenis === "login" ? info.tujuan : "(sesi lama)" });
+    const entri = {
+      id: info.id,
+      ownerKey: info.ownerKey || lama?.ownerKey || "",
+      nama: info.nama || lama?.nama || "",
+      loginPada: jenis === "login" ? kiniIso : (lama?.loginPada || ""),
+      terakhirAktif: kiniIso,
+      keluarPada: jenis === "keluar" ? kiniIso
+        : jenis === "login" ? "" : (lama?.keluarPada || ""),
+      ip: info.ip, perangkat: info.perangkat,
+      tujuan: jenis === "login" ? info.tujuan
+        : (lama?.tujuan || info.tujuan || "(sesi lama)"),
+      halamanTerakhir: halamanBaru || lama?.halamanTerakhir ||
+        labelHalamanAktivitas(info.tujuan || lama?.tujuan),
+      halamanPada: halamanBaru && halamanBaru !== lama?.halamanTerakhir
+        ? kiniIso : (lama?.halamanPada || kiniIso),
+      aktifDetik: jenis === "login" ? 0 : aktifDetik,
+      aktifHari: jenis === "login" ? {} : aktifHari,
+    };
+    if (idx >= 0) daftar[idx] = entri; else daftar.unshift(entri);
+    // Riwayat aksi: login/keluar otomatis; buka/print/unduh dari
+    // heartbeat owner; keputusan/tanda tangan dari server sesudah
+    // berhasil tersimpan. Buka halaman yang sama berulang dalam
+    // 2 menit tidak digandakan.
+    const jenisAksi = jenis === "login" ? "login"
+      : jenis === "keluar" ? "keluar" : (info.aksiJenis || "");
+    if (jenisAksi && LABEL_AKSI_OWNER[jenisAksi]) {
+      const label = jenisAksi === "buka"
+        ? "Membuka " + entri.halamanTerakhir
+        : LABEL_AKSI_OWNER[jenisAksi];
+      const konteks = teksBersih(info.konteksAksi, 200);
+      const dobel = jenisAksi === "buka" && aksi.some((a) =>
+        a.sesiId === info.id && a.jenis === "buka" && a.label === label &&
+        kiniMs - Date.parse(a.waktu) < 2 * 60 * 1000);
+      if (!dobel) aksi.unshift({
+        id: crypto.randomUUID(), sesiId: info.id,
+        ownerKey: entri.ownerKey, nama: entri.nama, waktu: kiniIso,
+        jenis: jenisAksi, label, konteks });
     }
-    await simpanSettingJSON(KUNCI_AKTIVITAS_OWNER,
-      normalisasiAktivitas(daftar));
+    await simpanAktivitasOwner({ sesi: daftar, aksi });
   };
   antreAktivitas = antreAktivitas.then(kerja, kerja).catch(() => {});
   return antreAktivitas;
@@ -377,18 +484,19 @@ function infoAktivitasDariReq(req, ip, sesi, sid) {
     ip, perangkat,
   };
 }
-// Ganti nama owner: riwayat aktivitas ikut nama/kunci baru.
-// Hapus owner: riwayat aktivitasnya ikut dihapus (data pribadi).
+// Ganti nama owner: riwayat sesi + aksi ikut nama/kunci baru.
+// Hapus owner: riwayatnya ikut dihapus (data pribadi).
 async function sesuaikanAktivitasOwner(kunciLama, kunciBaru, namaBaru) {
   try {
-    const { daftar, terbaca } = await bacaAktivitasOwner();
-    if (!terbaca || !daftar.some((e) => e.ownerKey === kunciLama)) return;
-    const hasil = kunciBaru
-      ? daftar.map((e) => e.ownerKey === kunciLama
-          ? { ...e, ownerKey: kunciBaru, nama: namaBaru || e.nama } : e)
-      : daftar.filter((e) => e.ownerKey !== kunciLama);
-    await simpanSettingJSON(KUNCI_AKTIVITAS_OWNER,
-      normalisasiAktivitas(hasil));
+    const { daftar, aksi, terbaca } = await bacaAktivitasOwner();
+    if (!terbaca || (!daftar.some((e) => e.ownerKey === kunciLama) &&
+        !aksi.some((a) => a.ownerKey === kunciLama))) return;
+    const ubah = (e) => e.ownerKey === kunciLama
+      ? { ...e, ownerKey: kunciBaru, nama: namaBaru || e.nama } : e;
+    await simpanAktivitasOwner(kunciBaru
+      ? { sesi: daftar.map(ubah), aksi: aksi.map(ubah) }
+      : { sesi: daftar.filter((e) => e.ownerKey !== kunciLama),
+          aksi: aksi.filter((a) => a.ownerKey !== kunciLama) });
   } catch { /* best effort, tidak menggagalkan simpan/hapus owner */ }
 }
 
@@ -1177,7 +1285,7 @@ async function bersihkanSemuaData() {
   // Aktivitas owner (IP/perangkat) adalah data pribadi: ikut
   // terhapus, dan tidak ikut backup, jadi restore tidak
   // menghidupkannya lagi. Gagal di sini = proses batal.
-  await simpanSettingJSON(KUNCI_AKTIVITAS_OWNER, []);
+  await simpanSettingJSON(KUNCI_AKTIVITAS_OWNER, { sesi: [], aksi: [] });
   await simpanSettingJSON(KUNCI_CATATAN_RAHASIA, {});
   const foto = await ambilSemuaBaris("laporan_foto");
   if (foto.length) {
@@ -1574,7 +1682,8 @@ module.exports = async (req, res) => {
         await catatAktivitasOwner("login", {
           ...infoAktivitasDariReq(req, ip,
             { ownerKey, nama: namaOwner }, sid),
-          tujuan: tujuanAktivitasBersih(body.tujuan) });
+          tujuan: tujuanAktivitasBersih(body.tujuan),
+          halaman: true });
         return kirim(res, 200, { ok: true, peran: "owner",
             owner: namaOwner, jumlahVilla: milikOwner.length },
           { "Set-Cookie": buatCookieSesi(
@@ -1605,19 +1714,42 @@ module.exports = async (req, res) => {
       return true;
     };
 
-    /* --- Admin: Aktivitas Owner (login + perangkat, khusus admin) --- */
+    /* --- Owner: heartbeat tab aktif + aksi Print/Unduh/buka halaman ---
+       Hanya sesi owner; admin ditolak supaya pratinjau admin tidak
+       tercatat sebagai aktivitas owner. Isi yang diterima hanya rute
+       halaman yang dikenal + konteks aman pendek. */
+    if (aksi === "owner-aktif") {
+      if (sesi.peran !== "owner") {
+        return kirim(res, 403, { ok: false,
+          pesan: "Heartbeat aktivitas hanya untuk sesi owner." });
+      }
+      const tujuan = tujuanAktivitasBersih(body.halaman);
+      const jenisAksi = ["buka", "print", "unduh"].includes(body.aksiJenis)
+        ? body.aksiJenis : "";
+      await catatAktivitasOwner("heartbeat", {
+        ...infoAktivitasDariReq(req, ip, sesi), tujuan, halaman: true,
+        konteksHalaman: teksBersih(body.konteksHalaman, 160),
+        aksiJenis: jenisAksi,
+        konteksAksi: teksBersih(body.konteksAksi, 200) });
+      return kirim(res, 200, { ok: true });
+    }
+
+    /* --- Admin: Aktivitas Owner (monitoring, khusus admin) --- */
     if (aksi === "aktivitas-owner") {
       if (!wajibAdmin()) return;
-      const { daftar, terbaca } = await bacaAktivitasOwner();
+      const { daftar, aksi: daftarAksi, terbaca } =
+        await bacaAktivitasOwner();
       if (!terbaca) {
         return kirim(res, 503, { ok: false,
           pesan: "Penyimpanan aktivitas owner belum siap (tabel app_settings Supabase GTG tidak terbaca)." });
       }
       // Pangkas >90 hari juga saat dibaca, simpan hasil pangkasnya.
-      simpanSettingJSON(KUNCI_AKTIVITAS_OWNER, daftar).catch(() => {});
+      simpanAktivitasOwner({ sesi: daftar, aksi: daftarAksi }).catch(() => {});
       return kirim(res, 200, { ok: true, aktivitas: daftar,
+        aksiOwner: daftarAksi,
         batasHari: AKTIVITAS_BATAS_HARI,
         maksEntri: AKTIVITAS_MAKS_ENTRI,
+        maksAksi: AKTIVITAS_MAKS_AKSI,
         sekarang: new Date().toISOString() });
     }
 
@@ -2670,6 +2802,10 @@ module.exports = async (req, res) => {
       };
       ttdInfo.data.owner[kunci] = catatan;
       await simpanSettingJSON(KUNCI_TANDA_TANGAN, ttdInfo.data);
+      await catatAktivitasOwner("aksi", {
+        ...infoAktivitasDariReq(req, ip, sesi),
+        aksiJenis: "tanda-tangan",
+        konteksAksi: "Laporan tanggal " + labelTanggal(tanggalISO) });
       return kirim(res, 200, { ok: true, tandaTangan: catatan,
         pesan: `Terima kasih, laporan tanggal ${labelTanggal(tanggalISO)} sudah ditandatangani ${nama} dan sekarang terkunci, tidak bisa diedit lagi.` });
     }
@@ -2709,6 +2845,22 @@ module.exports = async (req, res) => {
       });
       if (!hasil.length) {
         return kirim(res, 404, { ok: false, pesan: "Laporan pengecekan tidak ditemukan." });
+      }
+      if (sesi.peran === "owner") {
+        let konteks = keputusan === "setuju"
+          ? "Setuju ditindaklanjuti" : "Ditunda";
+        try {
+          const [cek] = await rest(
+            `laporan_cek?select=villa_id,tanggal&id=eq.${encodeURIComponent(cekId)}`);
+          const [villa] = cek ? await rest(
+            `laporan_villa?select=nama&id=eq.${encodeURIComponent(cek.villa_id)}`) : [];
+          if (villa?.nama) konteks += " — " + villa.nama;
+          if (cek?.tanggal) konteks += ", " +
+            labelTanggal(String(cek.tanggal).slice(0, 10));
+        } catch { /* konteks tambahan saja, keputusan sudah tersimpan */ }
+        await catatAktivitasOwner("aksi", {
+          ...infoAktivitasDariReq(req, ip, sesi),
+          aksiJenis: "keputusan", konteksAksi: konteks });
       }
       return kirim(res, 200, { ok: true });
     }

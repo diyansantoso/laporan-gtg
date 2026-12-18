@@ -117,7 +117,7 @@ tidak rusak; yang berubah hanya bahasa yang tampil.
      sudah/belum dicek, lokasi bermasalah, keputusan owner masuk),
      Input Pengecekan, Data Lokasi CCTV, Laporan Pengecekan (tab Semua
      Laporan / Laporan per Tanggal / Semua Lokasi CCTV / Kamera
-     Bermasalah), Aktivitas Owner (login/perangkat/IP owner, khusus admin,
+     Bermasalah), Aktivitas Owner (monitoring durasi sesi, lama tab aktif perkiraan, halaman terakhir, riwayat aksi, perangkat/IP owner, khusus admin,
 maksimal 90 hari), Backup & Restore, Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
      laporan tersimpan dan di Data Lokasi CCTV. Tombol keputusan hanya untuk

@@ -260,21 +260,27 @@ identifier kode dipertahankan demi kompatibilitas database/tautan.
   hapus lokasi menghapusnya. Field catatan admin biasa dan aplikasi/
   akun tetap JANGAN isi password; pengecualian hanya field rahasia ini.
   Aktivitas Owner (menu admin #/admin/aktivitas, hanya admin, disetujui
-  Diyan 18 Des 2026): login owner berhasil, terakhir aktif (diperbarui
-  saat data dimuat, throttle maksimal 1x/10 menit per sesi), dan keluar
-  dicatat per sesi login di app_settings kunci laporan_aktivitas_owner
-  (tanpa SQL baru): waktu, nama owner, IP, ringkasan perangkat/browser
-  dari User-Agent, halaman tujuan login. Kode owner, isi laporan, dan
-  lokasi GPS TIDAK dicatat; IP/perangkat tidak pernah dikirim ke
-  owner/tamu (aksi aktivitas-owner wajib sesi admin di server).
-  Dipangkas otomatis maksimal 90 hari dan 1000 entri terbaru. Status
-  "Sedang aktif" di tampilan adalah perkiraan dari aktivitas terakhir
-  <15 menit, bukan koneksi live persis, dan wajib ditulis begitu.
-  Login bersamaan tetap tidak logout yang lain; ganti kode owner tetap
-  memutus sesi lama. Aktivitas TIDAK ikut backup dan ikut terhapus saat
-  Bersihkan Semua Data/restore (restore tidak menghidupkannya); ganti
-  nama owner memindahkan riwayat ke kunci baru, hapus owner menghapus
-  riwayatnya.
+  Diyan 18 Des 2026, monitoring diperluas hari yang sama): per sesi login
+  dicatat waktu login/keluar, durasi sesi, lama tab aktif PERKIRAAN dari
+  heartbeat owner tiap 60 detik saat tab terlihat (+ saat pindah halaman,
+  throttle server 45 detik, kredit maks 90 detik per heartbeat, jeda
+  panjang hanya dikreditkan 60 detik), halaman terakhir dibuka (nama
+  ramah + konteks lokasi/tanggal), nama owner, IP, ringkasan perangkat/
+  browser, dan riwayat aksi aman: login, membuka Ringkasan/Data Lokasi/
+  Riwayat/detail lokasi, Print, Unduh, memberi keputusan (jenis +
+  lokasi/tanggal), tanda tangan (tanggal), keluar. Tersimpan di
+  app_settings kunci laporan_aktivitas_owner sebagai {sesi, aksi} (tanpa
+  SQL baru; bentuk lama daftar sesi tetap terbaca), dipangkas 90 hari,
+  maks 1000 sesi + 2000 aksi; lama aktif per hari WITA disimpan untuk
+  total hari ini/7 hari. Ringkasan admin: owner sedang aktif perkiraan,
+  total sesi, lama aktif hari ini/7 hari, aksi terbaru; pencarian/filter
+  owner + shortcut Kartu/Daftar/Tabel. Kode owner, isi laporan, GPS,
+  catatan rahasia, dan ketikan owner TIDAK dicatat; IP/perangkat/aksi
+  hanya sesi admin (tamu 401, owner 403; heartbeat owner-aktif hanya sesi
+  owner, admin/pratinjau tidak tercatat). Login bersamaan tetap tidak
+  logout yang lain. Aktivitas TIDAK ikut backup dan ikut terhapus saat
+  Bersihkan Semua Data/restore; ganti nama owner memindahkan riwayat
+  sesi + aksi, hapus owner menghapusnya.
   Backup & Restore (menu admin #/admin/backup, hanya admin): backup
   JSON lengkap (semua tabel laporan_* + isi file foto base64 + hash
   kode owner custom) disimpan di bucket Storage privat laporan-backup

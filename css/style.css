@@ -1784,3 +1784,26 @@ body.lightbox-terbuka { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .segmen-tampilan .tombol-tampilan { transition: none; }
 }
+
+/* Aktivitas Owner monitoring: ringkasan, aksi sesi, tabel. */
+.ringkas-aktivitas {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0;
+}
+.ringkas-aktivitas span {
+  flex: 1 1 170px; border: 1px solid var(--garis); border-radius: 12px;
+  padding: 10px 12px; background: var(--latar); color: var(--teks-lembut);
+}
+.ringkas-aktivitas strong { color: var(--navy); font-size: 18px; }
+.aksi-sesi-aktivitas, .daftar-aksi-owner {
+  margin: 8px 0 0; padding-left: 18px; color: var(--teks-lembut);
+  font-size: 13.5px; line-height: 1.55;
+}
+.aksi-sesi-aktivitas span, .daftar-aksi-owner span { white-space: nowrap; }
+.daftar-aksi-owner li { margin: 5px 0; overflow-wrap: anywhere; }
+.tabel-aktivitas-admin table { min-width: 1080px; }
+.filter-aktivitas .ganti-tampilan-owner { flex: 0 1 auto; }
+@media (max-width: 760px) {
+  .ringkas-aktivitas span { flex-basis: calc(50% - 8px); }
+  .filter-aktivitas .ganti-tampilan-owner { flex: 1 1 100%; }
+  .aksi-sesi-aktivitas span, .daftar-aksi-owner span { white-space: normal; }
+}

@@ -364,6 +364,50 @@ async function api(aksi, body, batasMs) {
     throw new Error(hasil.pesan || "Server tidak menjawab (" + resp.status + ").");
   return hasil;
 }
+/* ---------- Monitoring aktivitas owner (heartbeat) ----------
+   Saat owner masuk dan tab terlihat, kirim tanda aktif ringan tiap
+   60 detik + saat pindah halaman. Server menghitung lama tab aktif
+   perkiraan, halaman terakhir, dan riwayat aksi aman. Admin/
+   pratinjau admin tidak dicatat. Kode owner, isi laporan, GPS, dan
+   ketikan tidak pernah dikirim. */
+let heartbeatOwnerTerakhir = 0;
+let halamanOwnerTerakhirDicatat = "";
+function konteksHalamanOwner() {
+  const b = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (b[0] === "villa" && b[1]) {
+    const villa = semuaVilla().find((v) => v.id === b[1]);
+    const tanggal = b[2] || villa?.laporan?.[0]?.tanggalISO || "";
+    return [villa?.nama || "", tanggal ? labelTanggal(tanggal) : ""]
+      .filter(Boolean).join(", ");
+  }
+  if ((b[0] === "a4" || b[0] === "tanggal" || b[0] === "bermasalah") && b[1])
+    return labelTanggal(b[1]);
+  return "";
+}
+function kirimAktivitasOwner(aksiJenis, konteksAksi, paksa) {
+  if (sesi?.peran !== "owner" || document.visibilityState === "hidden")
+    return;
+  const kini = Date.now();
+  const halaman = location.hash || "#/";
+  if (!paksa && !aksiJenis && kini - heartbeatOwnerTerakhir < 45000) return;
+  heartbeatOwnerTerakhir = kini;
+  api("owner-aktif", { halaman, konteksHalaman: konteksHalamanOwner(),
+    aksiJenis: aksiJenis || "", konteksAksi: konteksAksi || "" }, 10000)
+    .catch(() => {}); // monitoring tidak boleh mengganggu owner
+}
+function catatHalamanOwnerDibuka() {
+  if (sesi?.peran !== "owner") return;
+  const halaman = (location.hash || "#/") + "|" + konteksHalamanOwner();
+  if (halaman === halamanOwnerTerakhirDicatat) return;
+  halamanOwnerTerakhirDicatat = halaman;
+  kirimAktivitasOwner("buka", "", true);
+}
+setInterval(() => kirimAktivitasOwner("", "", false), 60000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible")
+    kirimAktivitasOwner("", "", true);
+});
+
 /* ---------- Cegah double klik / double simpan ----------
    Semua tombol yang menyimpan data (villa, edit, laporan, foto,
    keputusan, login, hapus) lewat mulaiProses(): klik kedua saat
@@ -417,6 +461,11 @@ function cetakLaporan(tombol) {
   const judulAsli = document.title;
   const judulLembar = document.querySelector(".lembar h1")?.textContent.trim();
   if (judulLembar) document.title = judulLembar + " — GTG COMPUTER";
+  // Catat Print/Unduh owner (tombolnya sama-sama membuka dialog
+  // cetak; label tombol membedakan niat owner). Admin tidak dicatat.
+  if (sesi?.peran === "owner")
+    kirimAktivitasOwner(/unduh/i.test(tombol?.textContent || "")
+      ? "unduh" : "print", judulLembar || konteksHalamanOwner(), true);
   try { window.print(); }
   finally {
     setTimeout(() => { document.title = judulAsli; selesai(); }, 800);
@@ -483,7 +532,7 @@ function daftarMenu() {
     { teks: "Data Lokasi CCTV", href: "#/admin/villa", kunci: "villa", ikon: "\u2302", ket: "Lokasi CCTV, detail alat, dan kamera" },
     { teks: "Data Owner", href: "#/admin/owner", kunci: "owner-admin", ikon: "\u263a", ket: "Owner dan kode akses dibuat dulu" },
     { teks: "Laporan Pengecekan", href: "#/laporan", kunci: "laporan", ikon: "\u25a4", ket: "Arsip hasil pengecekan CCTV" },
-    { teks: "Aktivitas Owner", href: "#/admin/aktivitas", kunci: "aktivitas", ikon: "\u25ce", ket: "Owner terakhir masuk, perangkat, dan IP" },
+    { teks: "Aktivitas Owner", href: "#/admin/aktivitas", kunci: "aktivitas", ikon: "\u25ce", ket: "Durasi aktif, halaman terakhir, aksi, perangkat, dan IP" },
     { teks: "Backup & Restore", href: "#/admin/backup", kunci: "backup", ikon: "\u2913", ket: "Backup, restore, dan bersihkan data" },
     { teks: "Keluar", keluar: true, ikon: "\u21aa", ket: "Keluar dari akses admin" },
   ];
@@ -4105,14 +4154,16 @@ async function resetKategoriSistemAdmin(tombol) {
   await kirimKategoriSistemAdmin({ reset: true }, tombol, "Mengembalikan…");
 }
 
-/* ---------- Admin: Aktivitas Owner (login + perangkat) ----------
-   Khusus admin: owner terakhir masuk dari perangkat/IP apa, dan
-   terakhir aktifnya. Status "Sedang aktif" adalah PERKIRAAN dari
-   aktivitas terakhir (<15 menit), bukan koneksi live persis.
-   Tersimpan maksimal 90 hari / 1000 entri; kode owner, isi laporan,
-   dan lokasi GPS tidak dicatat. */
-let aktivitasAdmin = { daftar: null, pesan: "", gagal: false,
-  memuat: false, cari: "", owner: "", sekarang: "" };
+/* ---------- Admin: Aktivitas Owner (monitoring) ----------
+   Khusus admin: durasi sesi, lama tab aktif perkiraan (heartbeat
+   60 detik saat tab terlihat), halaman terakhir, perangkat/IP,
+   dan riwayat aksi owner. Status "Sedang aktif" adalah PERKIRAAN
+   dari aktivitas terakhir (<15 menit), bukan koneksi live persis.
+   Tersimpan maksimal 90 hari / 1000 sesi / 2000 aksi; kode owner,
+   isi laporan, GPS, catatan rahasia, ketikan tidak dicatat. */
+let aktivitasAdmin = { daftar: null, aksi: [], pesan: "", gagal: false,
+  memuat: false, cari: "", owner: "", sekarang: "",
+  tampilan: bacaTampilanOwner("laporanGtgTampilanAktivitasAdmin") };
 function waktuAktivitasTampil(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -4144,44 +4195,153 @@ function labelTujuanAktivitas(tujuan) {
   if (t.startsWith("#/a4/")) return "Lembar ringkasan A4";
   if (t.startsWith("#/tanggal/")) return "Ringkasan per tanggal";
   if (t.startsWith("#/villa/")) return "Detail lokasi";
+  if (t.startsWith("#/lokasi")) return "Data Lokasi CCTV";
   if (t.startsWith("#/riwayat")) return "Riwayat Laporan";
   if (t.startsWith("#/bermasalah")) return "Tindak lanjut";
   if (t.startsWith("#/cara")) return "Panduan Laporan";
   if (t === "(sesi lama)") return "Sesi lama (sebelum pencatatan)";
   return "Ringkasan Laporan";
 }
+function durasiTampil(detik) {
+  const n = Math.max(0, Math.floor(Number(detik) || 0));
+  if (n < 60) return n + " detik";
+  const menit = Math.floor(n / 60), sisa = n % 60;
+  if (menit < 60) return menit + " menit" + (sisa ? " " + sisa + " detik" : "");
+  const jam = Math.floor(menit / 60), sisaMenit = menit % 60;
+  return jam + " jam" + (sisaMenit ? " " + sisaMenit + " menit" : "");
+}
+function durasiSesiDetik(e) {
+  const mulai = Date.parse(e.loginPada || "");
+  if (!Number.isFinite(mulai)) return null;
+  const akhir = Date.parse(e.keluarPada || e.terakhirAktif || "");
+  return Number.isFinite(akhir) ? Math.max(0, Math.floor((akhir - mulai) / 1000)) : null;
+}
+function kunciHariWitaClient(ms) {
+  return new Date(ms + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+function totalAktifPeriode(daftar, hari) {
+  const batas = kunciHariWitaClient(Date.now() - (hari - 1) * 86400000);
+  return daftar.reduce((total, e) => total +
+    Object.entries(e.aktifHari || {})
+      .filter(([h]) => h >= batas)
+      .reduce((a, [, d]) => a + (Number(d) || 0), 0), 0);
+}
 function aktivitasTerfilter() {
   const cari = aktivitasAdmin.cari.trim().toLowerCase();
   return (aktivitasAdmin.daftar || []).filter((e) =>
     (!aktivitasAdmin.owner || e.ownerKey === aktivitasAdmin.owner) &&
-    (!cari || [e.nama, e.perangkat, e.ip]
+    (!cari || [e.nama, e.perangkat, e.ip, e.halamanTerakhir]
       .join(" ").toLowerCase().includes(cari)));
+}
+function aksiTerfilter() {
+  const cari = aktivitasAdmin.cari.trim().toLowerCase();
+  return (aktivitasAdmin.aksi || []).filter((a) =>
+    (!aktivitasAdmin.owner || a.ownerKey === aktivitasAdmin.owner) &&
+    (!cari || [a.nama, a.label, a.konteks]
+      .join(" ").toLowerCase().includes(cari)));
+}
+function aksiSesi(e) {
+  return (aktivitasAdmin.aksi || []).filter((a) => a.sesiId === e.id)
+    .slice(0, 5);
+}
+function barisAksiOwner(a) {
+  return `<li><span>${esc(waktuAktivitasTampil(a.waktu))}</span>
+    <strong>${esc(a.label)}</strong>${a.konteks
+      ? ` <span class="ket">— ${esc(a.konteks)}</span>` : ""}</li>`;
+}
+function infoSesiAktivitas(e) {
+  const durasi = durasiSesiDetik(e);
+  return {
+    status: statusAktivitas(e),
+    durasiSesi: durasi === null ? "— (sesi lama)" : durasiTampil(durasi),
+    lamaAktif: durasiTampil(e.aktifDetik || 0),
+    halaman: e.halamanTerakhir || labelTujuanAktivitas(e.tujuan),
+  };
+}
+function kartuAktivitas(e) {
+  const info = infoSesiAktivitas(e);
+  const aksi = aksiSesi(e);
+  return `<div class="baris-aktivitas kartu-aktivitas">
+    <div class="baris-aktivitas-info">
+      <strong>${esc(e.nama || "Owner")}</strong>
+      <span class="pil ${info.status.kelas}">${info.status.teks}</span>
+      <small>Terakhir aktif: ${esc(waktuAktivitasTampil(e.terakhirAktif))}
+        (${esc(relatifAktivitas(e.terakhirAktif))})</small>
+      <small>Login: ${e.loginPada ? esc(waktuAktivitasTampil(e.loginPada)) : "— (sesi lama)"}
+        ${e.keluarPada ? "· Keluar: " + esc(waktuAktivitasTampil(e.keluarPada)) : ""}</small>
+      <small>Durasi sesi: <strong>${esc(info.durasiSesi)}</strong> ·
+        Lama tab aktif (perkiraan): <strong>${esc(info.lamaAktif)}</strong></small>
+      <small>Halaman terakhir: <strong>${esc(info.halaman)}</strong></small>
+      ${aksi.length ? `<ul class="aksi-sesi-aktivitas">${aksi.map(barisAksiOwner).join("")}</ul>` : ""}
+    </div>
+    <div class="baris-aktivitas-alat">
+      <strong>${esc(e.perangkat || "Perangkat lain")}</strong>
+      <small>IP: ${esc(e.ip || "—")}</small>
+    </div>
+  </div>`;
+}
+function daftarAktivitasBaris(e) {
+  const info = infoSesiAktivitas(e);
+  return `<div class="baris-aktivitas baris-aktivitas-ringkas">
+    <div class="baris-aktivitas-info">
+      <strong>${esc(e.nama || "Owner")}</strong>
+      <span class="pil ${info.status.kelas}">${info.status.teks}</span>
+      <small>${esc(info.halaman)} · terakhir aktif ${esc(relatifAktivitas(e.terakhirAktif))}</small>
+    </div>
+    <div class="baris-aktivitas-alat">
+      <strong>${esc(info.lamaAktif)} aktif</strong>
+      <small>Sesi ${esc(info.durasiSesi)} · ${esc(e.perangkat || "")}</small>
+    </div>
+  </div>`;
+}
+function tabelAktivitas(daftar) {
+  return `<p class="petunjuk-geser-tabel">Geser tabel ke samping untuk melihat semua kolom.</p>
+  <div class="tabel-owner-rapi tabel-aktivitas-admin"><table>
+    <thead><tr><th>Owner</th><th>Status</th><th>Login</th><th>Terakhir Aktif</th>
+      <th>Durasi Sesi</th><th>Lama Tab Aktif</th><th>Halaman Terakhir</th>
+      <th>Perangkat / IP</th></tr></thead>
+    <tbody>${daftar.map((e) => {
+      const info = infoSesiAktivitas(e);
+      return `<tr><td><strong>${esc(e.nama || "Owner")}</strong></td>
+        <td><span class="pil ${info.status.kelas}">${info.status.teks}</span></td>
+        <td>${e.loginPada ? esc(waktuAktivitasTampil(e.loginPada)) : "— (sesi lama)"}
+          ${e.keluarPada ? `<div class="ket">Keluar ${esc(waktuAktivitasTampil(e.keluarPada))}</div>` : ""}</td>
+        <td>${esc(waktuAktivitasTampil(e.terakhirAktif))}
+          <div class="ket">${esc(relatifAktivitas(e.terakhirAktif))}</div></td>
+        <td>${esc(info.durasiSesi)}</td><td>${esc(info.lamaAktif)}</td>
+        <td>${esc(info.halaman)}</td>
+        <td>${esc(e.perangkat || "Perangkat lain")}
+          <div class="ket">IP: ${esc(e.ip || "—")}</div></td></tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+function gantiTampilanAktivitas(mode) {
+  aktivitasAdmin.tampilan = mode;
+  try { localStorage.setItem("laporanGtgTampilanAktivitasAdmin", mode); } catch {}
+  tandaiTampilanOwner("tampilan-aktivitas", mode);
+  gambarDaftarAktivitas();
 }
 function gambarDaftarAktivitas() {
   const wadah = document.getElementById("daftarAktivitas");
   if (!wadah) return;
   const daftar = aktivitasTerfilter();
-  wadah.innerHTML = daftar.length ? daftar.map((e) => {
-    const st = statusAktivitas(e);
-    return `<div class="baris-aktivitas">
-      <div class="baris-aktivitas-info">
-        <strong>${esc(e.nama || "Owner")}</strong>
-        <span class="pil ${st.kelas}">${st.teks}</span>
-        <small>Terakhir aktif: ${esc(waktuAktivitasTampil(e.terakhirAktif))}
-          (${esc(relatifAktivitas(e.terakhirAktif))})</small>
-        <small>Login: ${e.loginPada ? esc(waktuAktivitasTampil(e.loginPada)) : "— (sesi lama)"}
-          · Halaman awal: ${esc(labelTujuanAktivitas(e.tujuan))}</small>
-        ${e.keluarPada ? `<small>Keluar: ${esc(waktuAktivitasTampil(e.keluarPada))}</small>` : ""}
-      </div>
-      <div class="baris-aktivitas-alat">
-        <strong>${esc(e.perangkat || "Perangkat lain")}</strong>
-        <small>IP: ${esc(e.ip || "—")}</small>
-      </div>
-    </div>`;
-  }).join("")
-    : `<p class="pengantar">${aktivitasAdmin.daftar?.length
-        ? "Tidak ada aktivitas yang cocok dengan pencarian/filter."
-        : "Belum ada aktivitas owner tercatat. Pencatatan mulai sejak menu ini dibuat; login owner berikutnya akan tampil di sini."}</p>`;
+  const kosong = `<p class="pengantar">${aktivitasAdmin.daftar?.length
+      ? "Tidak ada aktivitas yang cocok dengan pencarian/filter."
+      : "Belum ada aktivitas owner tercatat. Pencatatan durasi, halaman, dan aksi mulai sejak fitur ini dibuat; login owner berikutnya akan tampil di sini."}</p>`;
+  wadah.innerHTML = !daftar.length ? kosong
+    : aktivitasAdmin.tampilan === "tabel" ? tabelAktivitas(daftar)
+    : aktivitasAdmin.tampilan === "daftar"
+      ? daftar.map(daftarAktivitasBaris).join("")
+      : daftar.map(kartuAktivitas).join("");
+  const wadahAksi = document.getElementById("aksiTerbaruAktivitas");
+  if (wadahAksi) {
+    const aksi = aksiTerfilter().slice(0, 30);
+    wadahAksi.innerHTML = aksi.length
+      ? `<ul class="daftar-aksi-owner">${aksi.map((a) =>
+          `<li><span>${esc(waktuAktivitasTampil(a.waktu))}</span>
+            <strong>${esc(a.nama || "Owner")}</strong> — ${esc(a.label)}${a.konteks
+              ? ` <span class="ket">(${esc(a.konteks)})</span>` : ""}</li>`).join("")}</ul>`
+      : `<p class="pengantar">Belum ada aksi owner tercatat pada filter ini.</p>`;
+  }
   const ringkas = document.getElementById("ringkasAktivitas");
   if (ringkas && aktivitasAdmin.daftar) {
     const perOwner = new Map();
@@ -4189,11 +4349,11 @@ function gambarDaftarAktivitas() {
       if (!perOwner.has(e.ownerKey)) perOwner.set(e.ownerKey, e);
     const sedangAktif = [...perOwner.values()]
       .filter((e) => statusAktivitas(e).kelas === "normal").length;
-    ringkas.innerHTML =
-      `<strong>${perOwner.size}</strong> owner tercatat · ` +
-      `<strong>${sedangAktif}</strong> sedang aktif (perkiraan) · ` +
-      `<strong>${aktivitasAdmin.daftar.length}</strong> sesi login ` +
-      `(tampil ${daftar.length})`;
+    ringkas.innerHTML = `
+      <span><strong>${sedangAktif}</strong> owner sedang aktif (perkiraan)</span>
+      <span><strong>${aktivitasAdmin.daftar.length}</strong> sesi tercatat (tampil ${daftar.length})</span>
+      <span>Lama aktif hari ini <strong>${esc(durasiTampil(totalAktifPeriode(aktivitasAdmin.daftar, 1)))}</strong></span>
+      <span>7 hari <strong>${esc(durasiTampil(totalAktifPeriode(aktivitasAdmin.daftar, 7)))}</strong></span>`;
   }
 }
 function halamanAdminAktivitas() {
@@ -4205,18 +4365,20 @@ function halamanAdminAktivitas() {
   isi.innerHTML = `
   <section class="kartu-form">
     <h1>Aktivitas Owner</h1>
-    <p class="pengantar">Owner terakhir masuk dari perangkat dan IP apa,
-      khusus untuk admin. Status <strong>Sedang aktif</strong> adalah
-      perkiraan dari aktivitas terakhir kurang dari 15 menit, bukan
-      koneksi live persis. Riwayat tersimpan maksimal
-      <strong>90 hari</strong> (maksimal 1000 sesi login); kode owner,
-      isi laporan, dan lokasi GPS tidak dicatat.</p>
+    <p class="pengantar">Monitoring owner khusus admin: kapan login,
+      durasi sesi, lama tab aktif, halaman terakhir dibuka, perangkat/IP,
+      dan riwayat aksi seperti Print, Unduh, keputusan, dan tanda tangan.
+      Lama tab aktif adalah <strong>perkiraan</strong> dari tanda aktif
+      tiap 60 detik saat tab owner terbuka dan terlihat; status
+      <strong>Sedang aktif</strong> perkiraan dari aktivitas terakhir
+      kurang dari 15 menit, bukan koneksi live persis. Riwayat tersimpan
+      maksimal <strong>90 hari</strong> (1000 sesi, 2000 aksi); kode owner,
+      isi laporan, lokasi GPS, dan ketikan owner tidak dicatat.</p>
     ${aktivitasAdmin.pesan ? `<p class="pesan-backup ${aktivitasAdmin.gagal ? "gagal" : "sukses"}" role="status">${esc(aktivitasAdmin.pesan)}</p>` : ""}
-    <p class="pengantar" id="ringkasAktivitas">${aktivitasAdmin.memuat
-      ? "Memuat aktivitas owner dari server…"
-      : "Memuat aktivitas owner…"}</p>
+    <div class="ringkas-aktivitas" id="ringkasAktivitas">${aktivitasAdmin.memuat
+      ? "Memuat aktivitas owner dari server…" : "Memuat aktivitas owner…"}</div>
     <div class="filter-aktivitas">
-      <label>Cari owner / perangkat / IP
+      <label>Cari owner / perangkat / IP / halaman
         <input type="search" id="cariAktivitas" autocomplete="off"
           placeholder="mis. nama owner atau Android"
           value="${esc(aktivitasAdmin.cari)}"
@@ -4229,10 +4391,16 @@ function halamanAdminAktivitas() {
             ${aktivitasAdmin.owner === kunci ? "selected" : ""}>${esc(nama)}</option>`).join("")}
         </select>
       </label>
+      ${kontrolTampilanOwner({ modeAktif: aktivitasAdmin.tampilan,
+        atribut: "tampilan-aktivitas", fungsi: "gantiTampilanAktivitas",
+        label: "Tampilan Aktivitas Owner" })}
       <button type="button" class="tombol besar"
         onclick="muatAktivitasAdmin(true)">Muat Ulang</button>
     </div>
+    <h2>Sesi Owner</h2>
     <div class="daftar-aktivitas" id="daftarAktivitas"></div>
+    <h2>Aksi Owner Terbaru</h2>
+    <div id="aksiTerbaruAktivitas"></div>
   </section>`;
   gambarDaftarAktivitas();
   if (!aktivitasAdmin.daftar && !aktivitasAdmin.memuat)
@@ -4244,6 +4412,7 @@ async function muatAktivitasAdmin(gambarUlang) {
   try {
     const hasil = await api("aktivitas-owner", {});
     aktivitasAdmin.daftar = hasil.aktivitas || [];
+    aktivitasAdmin.aksi = hasil.aksiOwner || [];
     aktivitasAdmin.sekarang = hasil.sekarang || "";
     aktivitasAdmin.pesan = "";
     aktivitasAdmin.gagal = false;
@@ -4523,10 +4692,11 @@ function halamanCara() {
       <li><strong>Catatan Rahasia Admin</strong> di form Data Lokasi CCTV untuk
         username/password per lokasi: hanya admin, tersimpan terenkripsi,
         dibuka dengan tombol Lihat/Salin, tidak pernah tampil ke owner.</li>
-      <li><strong>Aktivitas Owner</strong> menampilkan owner terakhir masuk,
-        perangkat/browser, IP, dan terakhir aktif (khusus admin, tersimpan
-        maksimal 90 hari; status sedang aktif adalah perkiraan dari
-        aktivitas terakhir, bukan koneksi live persis).</li>
+      <li><strong>Aktivitas Owner</strong> memonitoring durasi sesi, lama
+        tab aktif perkiraan, halaman terakhir, riwayat aksi, perangkat/
+        browser, IP, dan terakhir aktif (khusus admin, tersimpan maksimal
+        90 hari; status sedang aktif adalah perkiraan dari aktivitas
+        terakhir, bukan koneksi live persis).</li>
       <li><strong>Backup &amp; Restore</strong> untuk membuat dan mengunduh backup
         seluruh data, merestore data dari backup, dan membersihkan semua data
         (wajib ketik HAPUS SEMUA; backup pengaman dibuat otomatis dulu).</li>
@@ -4686,6 +4856,7 @@ function arahkan() {
   else if (b[0] === "tanggal") halamanDaftarTanggal();
   else if (b[0] === "semua") halamanSemuaVilla();
   else halamanBeranda(); // admin: semua laporan
+  catatHalamanOwnerDibuka();
   tutupMenu();
 }
 window.addEventListener("hashchange", arahkan);
