@@ -1093,6 +1093,7 @@ function lembarKameraBermasalah(villas, iso, opsi = {}) {
           <div class="angka-kartu"><div class="angka merah">${nOffline}</div><div class="keterangan">Tidak tampil / ada masalah</div></div>
           <div class="angka-kartu"><div class="angka">${lokasiBermasalah.length}</div><div class="keterangan">Lokasi terdampak</div></div>
         </div>
+        <h2>1. Daftar Tindak Lanjut</h2>
         <div class="filter-status filter-kamera-bermasalah no-print" role="group" aria-label="Filter kondisi tindak lanjut">
           <button type="button" class="pilih normal aktif" data-filter="" onclick="saringKameraBermasalah(this)">Semua (${rows.length})</button>
           <button type="button" class="pilih perhatian" data-filter="perhatian" onclick="saringKameraBermasalah(this)">Perlu Perhatian (${nPerhatian})</button>
@@ -1104,7 +1105,7 @@ function lembarKameraBermasalah(villas, iso, opsi = {}) {
         <p class="kartu-cara" id="kameraBermasalahKosong" hidden>Tidak ada tindak lanjut dengan kondisi ini pada tanggal tersebut.</p>`
         : `<p class="kartu-cara"><strong>Tidak ada yang perlu ditindaklanjuti</strong> pada ${labelTanggal(iso)}.
           Semua kamera dan sistem yang diperiksa normal.</p>`}
-        <h2>Kesimpulan Tindak Lanjut</h2>
+        <h2>2. Kesimpulan Tindak Lanjut</h2>
         <p>${rows.length
           ? `${rows.length} hal di ${lokasiBermasalah.length} lokasi (${lokasiBermasalah.map(esc).join(", ")}) perlu ditindaklanjuti. Yang berstatus ada masalah didahulukan, lalu yang perlu perhatian dicek/dipantau pada kunjungan berikutnya.`
           : `Tidak ada yang perlu ditindaklanjuti pada tanggal ini. Lanjutkan pengecekan rutin berikutnya.`}</p>
@@ -1370,7 +1371,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
   const pratinjau = !!opsi.pratinjau;
   const namaOwner = opsi.namaOwner || "";
   const villaAcuanId = opsi.villaAcuanId || villas[0]?.id || "";
-  const peringatanPratinjau = pratinjau ? `<div class="peringatan perhatian"><div class="ikon">!</div><div>
+  const peringatanPratinjau = pratinjau ? `<div class="peringatan perhatian no-print"><div class="ikon">!</div><div>
       <h3>Pratinjau Tampilan Owner (akses admin)</h3>
       <p>Tampilan ini sama persis dengan yang dilihat owner ${esc(namaOwner || "lokasi ini")}:
       ringkasan laporan per tanggal paling atas, satu kode akses membuka
@@ -1479,7 +1480,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
         <a class="tombol kecil" href="${tautanA4Owner(tanggalDipilih, pratinjau, villaAcuanId)}">Tanda Tangan</a>
       </div>`;
     kartuRingkasan = `
-    <section class="owner-hero ringkasan-atas ${statusTerburuk}" aria-label="Ringkasan laporan CCTV per tanggal">
+    <section class="owner-hero ringkasan-atas no-print ${statusTerburuk}" aria-label="Ringkasan laporan CCTV per tanggal">
       <p class="owner-kicker">${namaOwner ? `Halo, ${esc(namaOwner)}` : "Ringkasan Laporan CCTV"}</p>
       <h1>${tanggalDipilih === tanggalTerbaru ? "Laporan Terakhir" : "Laporan"} — ${labelTanggal(tanggalDipilih)}</h1>
       <div class="owner-status"><span class="ikon-besar">${ikonStatus(statusTerburuk)}</span>
@@ -1499,7 +1500,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
       </p>
     </section>`;
   } else {
-    kartuRingkasan = `<section class="owner-hero ringkasan-atas" aria-label="Ringkasan laporan CCTV per tanggal">
+    kartuRingkasan = `<section class="owner-hero ringkasan-atas no-print" aria-label="Ringkasan laporan CCTV per tanggal">
       <p class="owner-kicker">Ringkasan Laporan CCTV</p>
       <h1>Ringkasan Laporan</h1>
       <p class="owner-ringkas">Belum ada hasil pengecekan. Ringkasan laporan pertama
@@ -1509,7 +1510,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
   }
 
   const tabOwner = tanggalDipilih ? `
-    <nav class="tab-laporan tab-owner" aria-label="Pilihan laporan owner">
+    <nav class="tab-laporan tab-owner no-print" aria-label="Pilihan laporan owner">
       <a class="${tampilan === "singkat" ? "aktif" : ""}" href="${pratinjau ? `#/lihat-owner/${villaAcuanId}/tanggal/${tanggalDipilih}` : `#/tanggal/${tanggalDipilih}`}">Ringkasan</a>
       <a class="${tampilan === "bermasalah" ? "aktif" : ""}" href="${pratinjau ? `#/lihat-owner/${villaAcuanId}/bermasalah/${tanggalDipilih}` : `#/bermasalah/${tanggalDipilih}`}">Tindak Lanjut (${jumlahBermasalah})</a>
     </nav>` : "";
@@ -1521,7 +1522,7 @@ function renderOwnerBeranda(villas, opsi = {}) {
       <button class="tombol utama" type="button" onclick="cetakLaporan(this)">Print</button>
       <button class="tombol teal" type="button" onclick="cetakLaporan(this)">Unduh</button>
     </div>
-    <p class="pengantar pengantar-singkat-owner"><strong>Daftar yang memerlukan tindak lanjut</strong>
+    <p class="pengantar pengantar-singkat-owner no-print"><strong>Daftar yang memerlukan tindak lanjut</strong>
       pada ${labelTanggal(tanggalDipilih)}: kamera dan sistem (rekaman, penyimpanan,
       pantauan HP, alat perekam) beserta kondisi dan tindak lanjutnya.
       Pilih <strong>Detail</strong> untuk membuka laporan lokasi tersebut.</p>
@@ -2164,7 +2165,7 @@ function tabLaporan(aktif) {
     ["villa", "Semua Lokasi CCTV", "#/laporan/villa"],
     ["bermasalah", "Tindak Lanjut", "#/laporan/bermasalah"],
   ];
-  return `<nav class="tab-laporan" aria-label="Pilihan laporan">${tab.map(([kunci, teks, href]) =>
+  return `<nav class="tab-laporan no-print" aria-label="Pilihan laporan">${tab.map(([kunci, teks, href]) =>
     `<a class="${aktif === kunci ? "aktif" : ""}" href="${href}">${teks}</a>`).join("")}</nav>`;
 }
 function halamanBeranda() {
@@ -2315,7 +2316,7 @@ function halamanKameraBermasalahAdmin(isoPilihan) {
   const daftarTanggal = semuaTanggal(villas);
   const iso = daftarTanggal.includes(isoPilihan) ? isoPilihan : daftarTanggal[0];
   const pemilih = daftarTanggal.length ? `
-    <nav class="pilih-tanggal-owner" aria-label="Pilih tanggal laporan">
+    <nav class="pilih-tanggal-owner no-print" aria-label="Pilih tanggal laporan">
       <span class="label-pilih-tanggal">Tanggal laporan:</span>
       ${daftarTanggal.map((t, i) => `<a class="pil-tanggal${t === iso ? " aktif" : ""}"
         ${t === iso ? 'aria-current="true"' : ""}
@@ -2323,8 +2324,8 @@ function halamanKameraBermasalahAdmin(isoPilihan) {
     </nav>` : "";
   isi.innerHTML = `
     ${tabLaporan("bermasalah")}
-    <h1 class="judul-halaman">Tindak Lanjut</h1>
-    <p class="pengantar">Daftar kamera dan sistem yang perlu ditindaklanjuti pada satu tanggal:
+    <h1 class="judul-halaman no-print">Tindak Lanjut</h1>
+    <p class="pengantar no-print">Daftar kamera dan sistem yang perlu ditindaklanjuti pada satu tanggal:
       lokasi, kamera/sistem mana, masalahnya, dan tindak lanjutnya. Saring dengan tombol
       Perlu Perhatian / Ada Masalah, klik Detail untuk masuk ke lokasi itu.</p>
     ${pemilih}
