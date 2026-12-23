@@ -6,20 +6,33 @@
   <title>Laporan CCTV — GTG COMPUTER</title>
   <meta name="description" content="Laporan hasil pengecekan CCTV berkala untuk owner lokasi CCTV (rumah, toko, kantor, gudang, dan lokasi lain): kondisi kamera, rekaman, pantauan dari HP, rekomendasi, dan riwayat kunjungan.">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="stylesheet" href="/css/style.css?v=20261223-ui-modern-1">
-  <link rel="stylesheet" href="/css/print.css?v=20261223-ui-modern-1" media="print">
+  <link rel="stylesheet" href="/css/style.css?v=20261223-ikon-layout-1">
+  <link rel="stylesheet" href="/css/print.css?v=20261223-ikon-layout-1" media="print">
 </head>
 <body>
-  <header class="kepala no-print">
+  <aside class="sidebar no-print" aria-label="Menu utama">
     <a class="merek" href="#/">
-      <span class="merek-nama">GTG COMPUTER</span>
-      <span class="merek-tag">Laporan Pengecekan CCTV</span>
+      <span class="merek-logo" aria-hidden="true">GTG</span>
+      <span class="merek-teks"><span class="merek-nama">GTG COMPUTER</span>
+      <span class="merek-tag">Laporan Pengecekan CCTV</span></span>
     </a>
     <!-- Menu diisi js/app.js sesuai peran: belum masuk / owner / admin -->
     <nav class="menu-desktop" id="menuDesktop" aria-label="Menu utama"></nav>
+    <div class="sidebar-kaki">
+      <button type="button" class="menu-ciutkan" id="tombolCiutkan" onclick="ciutkanSidebar()"></button>
+    </div>
+  </aside>
+  <div class="shell-utama">
+  <header class="kepala no-print">
     <button class="hamburger" id="tombolMenu" aria-label="Buka menu" aria-expanded="false" aria-controls="drawer">
       <span></span><span></span><span></span>
     </button>
+    <div class="kepala-judul"><strong id="judulAtas">Laporan Pengecekan CCTV</strong>
+    <small>Laporan Pengecekan CCTV — GTG COMPUTER</small></div>
+    <div class="kepala-aksi">
+      <button type="button" class="tombol utama tombol-buat-baru" id="tombolBuatBaru" onclick="bukaSheetBuatBaru()"></button>
+      <span class="avatar-atas" id="avatarAtas" aria-hidden="true">GT</span>
+    </div>
   </header>
 
   <div class="drawer-latar no-print" id="drawerLatar" hidden></div>
@@ -39,12 +52,21 @@
     </section>
   </main>
 
+  <nav class="menu-bawah no-print" id="menuBawah" aria-label="Menu bawah"></nav>
   <footer class="kaki no-print">
     <p><strong>GTG COMPUTER</strong> · IT Support Canggu, Bali · WA: 085738127969</p>
     <p class="kaki-kecil" id="kakiContoh">Laporan CCTV bersifat pribadi. Owner masuk dengan kode akses dari GTG COMPUTER.</p>
   </footer>
 
-  <script src="/js/data.js?v=20261223-ui-modern-1"></script>
-  <script src="/js/app.js?v=20261223-ui-modern-1"></script>
+  </div>
+  <div class="sheet-latar no-print" id="sheetLatar" hidden onclick="tutupSheetBuatBaru()"></div>
+  <section class="sheet-buat-baru no-print" id="sheetBuatBaru" aria-label="Pilihan Buat Baru" aria-hidden="true">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-kepala"><div><h2>Buat Baru</h2><p>Pilih tindakan yang ingin dilakukan.</p></div>
+    <button type="button" class="sheet-tutup" onclick="tutupSheetBuatBaru()" aria-label="Tutup pilihan">&times;</button></div>
+    <div class="sheet-aksi" id="sheetAksi"></div>
+  </section>
+  <script src="/js/data.js?v=20261223-ikon-layout-1"></script>
+  <script src="/js/app.js?v=20261223-ikon-layout-1"></script>
 </body>
 </html>

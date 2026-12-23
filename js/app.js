@@ -515,26 +515,71 @@ function labelContoh() {
      Data Owner, Laporan Pengecekan, Aktivitas Owner, Backup & Restore, Keluar.
      Pratinjau tampilan owner bukan menu utama: tombol kecil sesudah
      laporan tersimpan dan di Data Lokasi CCTV. */
+
+/* Ikon SVG garis modern ala it.gtg.my.id (Lucide): stroke 2, sudut
+   membulat, ukuran seragam. Hanya tampilan menu/shell. */
+const IKON_SVG = {
+  clipboard:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/>',
+  pin:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+  help:'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  chat:'<path d="M21 15a4 4 0 0 1-4 4H7l-4 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
+  panel:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+  chev:'<path d="m9 18 6-6-6-6"/>'
+};
+function ikonSvg(nama) {
+  return `<svg class="ikon-svg" viewBox="0 0 24 24" aria-hidden="true">${IKON_SVG[nama] || IKON_SVG.clipboard}</svg>`;
+}
+function ciutkanSidebar() {
+  const ciut = document.body.classList.toggle("sidebar-ciut");
+  try { localStorage.setItem("laporanGtgSidebarCiut", ciut ? "1" : "0"); } catch (e) {}
+  gambarTombolCiutkan();
+}
+function gambarTombolCiutkan() {
+  const b = document.getElementById("tombolCiutkan");
+  if (!b) return;
+  const ciut = document.body.classList.contains("sidebar-ciut");
+  b.innerHTML = `${ikonSvg("panel")}<span class="menu-label">${ciut ? "Buka Menu" : "Ciutkan"}</span>`;
+  b.setAttribute("aria-label", ciut ? "Buka Menu" : "Ciutkan");
+  b.title = ciut ? "Buka Menu" : "Ciutkan";
+}
+function bukaSheetBuatBaru() {
+  document.getElementById("sheetLatar").hidden = false;
+  const sh = document.getElementById("sheetBuatBaru");
+  sh.classList.add("buka"); sh.setAttribute("aria-hidden", "false");
+}
+function tutupSheetBuatBaru() {
+  const latar = document.getElementById("sheetLatar");
+  if (latar) latar.hidden = true;
+  const sh = document.getElementById("sheetBuatBaru");
+  if (sh) { sh.classList.remove("buka"); sh.setAttribute("aria-hidden", "true"); }
+}
 function daftarMenu() {
-  const wa = { teks: "Hubungi Kami", href: KONTAK.whatsappLink, luar: true, ikon: "WA", ket: `Bantuan melalui WhatsApp ${KONTAK.whatsappTampil}` };
+  const wa = { teks: "Hubungi Kami", href: KONTAK.whatsappLink, luar: true, ikon: "chat", grup: "Bantuan", ket: `Bantuan melalui WhatsApp ${KONTAK.whatsappTampil}` };
   if (!sesi) return [wa];
   if (sesi.peran === "owner") return [
-    { teks: "Ringkasan Laporan", href: "#/", kunci: "owner", ikon: "\u25a4", ket: "Ringkasan laporan CCTV per tanggal" },
-    { teks: "Data Lokasi CCTV", href: "#/lokasi", kunci: "lokasi", ikon: "\u2302", ket: "Lokasi CCTV, kamera, dan perangkat Anda" },
-    { teks: "Riwayat Laporan", href: "#/riwayat", kunci: "riwayat", ikon: "\u25f7", ket: "Laporan pengecekan sebelumnya" },
-    { teks: "Panduan Laporan", href: "#/cara", kunci: "cara", ikon: "?", ket: "Penjelasan status dan tindak lanjut" },
+    { teks: "Ringkasan Laporan", href: "#/", kunci: "owner", ikon: "clipboard", grup: "Laporan", ket: "Ringkasan laporan CCTV per tanggal" },
+    { teks: "Data Lokasi CCTV", href: "#/lokasi", kunci: "lokasi", ikon: "pin", grup: "Laporan", ket: "Lokasi CCTV, kamera, dan perangkat Anda" },
+    { teks: "Riwayat Laporan", href: "#/riwayat", kunci: "riwayat", ikon: "history", grup: "Laporan", ket: "Laporan pengecekan sebelumnya" },
+    { teks: "Panduan Laporan", href: "#/cara", kunci: "cara", ikon: "help", grup: "Bantuan", ket: "Penjelasan status dan tindak lanjut" },
     wa,
-    { teks: "Keluar", keluar: true, ikon: "\u21aa", ket: "Keluar dari laporan Anda" },
+    { teks: "Keluar", keluar: true, ikon: "logout", grup: "Bantuan", ket: "Keluar dari laporan Anda" },
   ];
   return [
-    { teks: "Ringkasan", href: "/admin", kunci: "dashboard", ikon: "\u25a6", ket: "Jadwal dan status pengecekan" },
-    { teks: "Input Pengecekan", href: "#/admin", kunci: "input", ikon: "+", ket: "Catat hasil pengecekan CCTV" },
-    { teks: "Data Lokasi CCTV", href: "#/admin/villa", kunci: "villa", ikon: "\u2302", ket: "Lokasi CCTV, detail alat, dan kamera" },
-    { teks: "Data Owner", href: "#/admin/owner", kunci: "owner-admin", ikon: "\u263a", ket: "Owner dan kode akses dibuat dulu" },
-    { teks: "Laporan Pengecekan", href: "#/laporan", kunci: "laporan", ikon: "\u25a4", ket: "Arsip hasil pengecekan CCTV" },
-    { teks: "Aktivitas Owner", href: "#/admin/aktivitas", kunci: "aktivitas", ikon: "\u25ce", ket: "Durasi aktif, halaman terakhir, aksi, perangkat, dan IP" },
-    { teks: "Backup & Restore", href: "#/admin/backup", kunci: "backup", ikon: "\u2913", ket: "Backup, restore, dan bersihkan data" },
-    { teks: "Keluar", keluar: true, ikon: "\u21aa", ket: "Keluar dari akses admin" },
+    { teks: "Ringkasan", href: "/admin", kunci: "dashboard", ikon: "grid", grup: "Operasional", ket: "Jadwal dan status pengecekan" },
+    { teks: "Input Pengecekan", href: "#/admin", kunci: "input", ikon: "plus", grup: "Operasional", ket: "Catat hasil pengecekan CCTV" },
+    { teks: "Data Lokasi CCTV", href: "#/admin/villa", kunci: "villa", ikon: "pin", grup: "Data", ket: "Lokasi CCTV, detail alat, dan kamera" },
+    { teks: "Data Owner", href: "#/admin/owner", kunci: "owner-admin", ikon: "users", grup: "Data", ket: "Owner dan kode akses dibuat dulu" },
+    { teks: "Laporan Pengecekan", href: "#/laporan", kunci: "laporan", ikon: "clipboard", grup: "Operasional", ket: "Arsip hasil pengecekan CCTV" },
+    { teks: "Aktivitas Owner", href: "#/admin/aktivitas", kunci: "aktivitas", ikon: "activity", grup: "Sistem", ket: "Durasi aktif, halaman terakhir, aksi, perangkat, dan IP" },
+    { teks: "Backup & Restore", href: "#/admin/backup", kunci: "backup", ikon: "database", grup: "Sistem", ket: "Backup, restore, dan bersihkan data" },
+    { teks: "Keluar", keluar: true, ikon: "logout", grup: "Sistem", ket: "Keluar dari akses admin" },
   ];
 }
 function kunciMenuAktif() {
@@ -559,14 +604,61 @@ function perbaruiMenu() {
   if (merek) merek.href = sesi?.peran === "admin" ? "/admin" : "#/";
   const menu = daftarMenu();
   const aktif = kunciMenuAktif();
+  const itemSidebar = (m) => m.keluar
+    ? `<button type="button" class="menu-tautan menu-keluar" title="${m.teks}" aria-label="${m.teks}" onclick="keluar(this)"><span class="menu-ikon" aria-hidden="true">${ikonSvg(m.ikon)}</span><span class="menu-label">${m.teks}</span></button>`
+    : `<a class="menu-tautan ${m.luar ? "tombol-wa" : ""} ${m.kunci === aktif ? "aktif" : ""}" title="${m.teks}" aria-label="${m.teks}" ${m.luar ? 'target="_blank" rel="noopener"' : ""} ${m.kunci === aktif ? 'aria-current="page"' : ""} href="${m.href}"><span class="menu-ikon" aria-hidden="true">${ikonSvg(m.ikon)}</span><span class="menu-label">${m.teks}</span></a>`;
   const desktop = document.getElementById("menuDesktop");
-  if (desktop) desktop.innerHTML = menu.map((m) => m.keluar
-    ? `<button type="button" class="menu-keluar" onclick="keluar(this)"><span class="menu-ikon" aria-hidden="true">${m.ikon}</span>${m.teks}</button>`
-    : `<a class="menu-tautan ${m.luar ? "tombol-wa" : ""} ${m.kunci === aktif ? "aktif" : ""}" ${m.luar ? 'target="_blank" rel="noopener"' : ""} ${m.kunci === aktif ? 'aria-current="page"' : ""} href="${m.href}"><span class="menu-ikon" aria-hidden="true">${m.ikon}</span>${m.teks}</a>`).join("");
+  if (desktop) {
+    let grupTerakhir = "";
+    desktop.innerHTML = menu.map((m) => {
+      const label = m.grup && m.grup !== grupTerakhir ? `<p class="menu-grup">${m.grup}</p>` : "";
+      grupTerakhir = m.grup || grupTerakhir;
+      return label + itemSidebar(m);
+    }).join("");
+  }
   const drawerMenu = document.getElementById("menuDrawer");
   if (drawerMenu) drawerMenu.innerHTML = menu.map((m) => m.keluar
-    ? `<button type="button" class="menu-kartu menu-keluar" onclick="keluar(this)"><span class="menu-ikon" aria-hidden="true">${m.ikon}</span><span><strong>${m.teks}</strong><small>${m.ket}</small></span></button>`
-    : `<a class="menu-kartu ${m.kunci === aktif ? "aktif" : ""}" ${m.luar ? 'target="_blank" rel="noopener"' : ""} ${m.kunci === aktif ? 'aria-current="page"' : ""} href="${m.href}"><span class="menu-ikon" aria-hidden="true">${m.ikon}</span><span><strong>${m.teks}</strong><small>${m.ket}</small></span><span class="menu-panah" aria-hidden="true">&rarr;</span></a>`).join("");
+    ? `<button type="button" class="menu-kartu menu-keluar" onclick="keluar(this)"><span class="menu-ikon" aria-hidden="true">${ikonSvg(m.ikon)}</span><span><strong>${m.teks}</strong><small>${m.ket}</small></span></button>`
+    : `<a class="menu-kartu ${m.kunci === aktif ? "aktif" : ""}" ${m.luar ? 'target="_blank" rel="noopener"' : ""} ${m.kunci === aktif ? 'aria-current="page"' : ""} href="${m.href}"><span class="menu-ikon" aria-hidden="true">${ikonSvg(m.ikon)}</span><span><strong>${m.teks}</strong><small>${m.ket}</small></span><span class="menu-panah" aria-hidden="true">${ikonSvg("chev")}</span></a>`).join("");
+  // Menu bawah HP: 5 tujuan sejajar, Buat Baru membuka bottom sheet.
+  const bawah = document.getElementById("menuBawah");
+  if (bawah) {
+    const tujuan = !sesi ? []
+      : sesi.peran === "owner"
+        ? [["Beranda", "#/", "clipboard", "owner"], ["Lokasi", "#/lokasi", "pin", "lokasi"], null,
+           ["Riwayat", "#/riwayat", "history", "riwayat"], ["Hubungi", KONTAK.whatsappLink, "chat", ""]]
+        : [["Beranda", "/admin", "grid", "dashboard"], ["Input", "#/admin", "plus", "input"], null,
+           ["Lokasi", "#/admin/villa", "pin", "villa"], ["Laporan", "#/laporan", "clipboard", "laporan"]];
+    bawah.innerHTML = tujuan.map((t) => t === null
+      ? `<button type="button" class="menu-bawah-buat" onclick="bukaSheetBuatBaru()">${ikonSvg("plus")}<span>Buat Baru</span></button>`
+      : `<a class="${t[3] && t[3] === aktif ? "aktif" : ""}" ${t[1].startsWith("http") ? 'target="_blank" rel="noopener"' : ""} href="${t[1]}">${ikonSvg(t[2])}<span>${t[0]}</span></a>`).join("");
+    bawah.hidden = !sesi;
+  }
+  // Pilihan Buat Baru: hanya tautan ke halaman existing.
+  const sheetAksi = document.getElementById("sheetAksi");
+  if (sheetAksi) {
+    const pilihan = !sesi
+      ? [["Hubungi Kami", KONTAK.whatsappLink, "chat", "Bantuan melalui WhatsApp", true]]
+      : sesi.peran === "owner"
+        ? [["Lihat Laporan Terakhir", "#/", "clipboard", "Ringkasan dan tindak lanjut terbaru"],
+           ["Data Lokasi CCTV", "#/lokasi", "pin", "Lokasi, kamera, dan perangkat Anda"],
+           ["Riwayat Laporan", "#/riwayat", "history", "Laporan pengecekan sebelumnya"],
+           ["Hubungi Kami", KONTAK.whatsappLink, "chat", "Bantuan melalui WhatsApp", true]]
+        : [["Input Pengecekan Baru", "#/admin", "plus", "Catat hasil pengecekan CCTV"],
+           ["Tambah Lokasi CCTV", "#/admin/villa/baru", "pin", "Lokasi, detail alat, dan kamera"],
+           ["Tambah Owner", "#/admin/owner/baru", "users", "Owner dan kode akses dibuat dulu"],
+           ["Laporan Pengecekan", "#/laporan", "clipboard", "Arsip dan tindak lanjut"]];
+    sheetAksi.innerHTML = pilihan.map((p) =>
+      `<a class="sheet-pilihan" ${p[4] ? 'target="_blank" rel="noopener"' : ""} href="${p[1]}" onclick="tutupSheetBuatBaru()"><span class="sheet-ikon">${ikonSvg(p[2])}</span><span><strong>${p[0]}</strong><small>${p[3]}</small></span><span class="menu-panah" aria-hidden="true">${ikonSvg("chev")}</span></a>`).join("");
+  }
+  const tombolBuat = document.getElementById("tombolBuatBaru");
+  if (tombolBuat) tombolBuat.innerHTML = `${ikonSvg("plus")}<span>Buat Baru</span>`;
+  const judulAtas = document.getElementById("judulAtas");
+  if (judulAtas) judulAtas.textContent = !sesi ? "Laporan Pengecekan CCTV"
+    : (menu.find((m) => m.kunci === aktif)?.teks || "Laporan Pengecekan CCTV");
+  const avatar = document.getElementById("avatarAtas");
+  if (avatar) avatar.textContent = sesi?.peran === "admin" ? "AD" : sesi ? "OW" : "GT";
+  gambarTombolCiutkan();
   const kaki = document.getElementById("kakiContoh");
   if (kaki) kaki.textContent = !sesi
     ? "Laporan CCTV bersifat pribadi. Owner masuk dengan kode akses dari GTG COMPUTER."
@@ -4888,8 +4980,10 @@ function tutupMenu() {
 tombolMenu.addEventListener("click", bukaMenu);
 document.getElementById("tombolTutupMenu").addEventListener("click", tutupMenu);
 drawerLatar.addEventListener("click", tutupMenu);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") tutupMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { tutupMenu(); tutupSheetBuatBaru(); } });
 
+try { if (localStorage.getItem("laporanGtgSidebarCiut") === "1") document.body.classList.add("sidebar-ciut"); } catch (e) {}
+gambarTombolCiutkan();
 // Muat sesi + data asli dulu, baru tampilkan halaman.
 isi.innerHTML = "<p class=\"pengantar\">Memuat halaman laporan CCTV\u2026</p>";
 muatServer().then(arahkan);

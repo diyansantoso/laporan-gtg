@@ -25,7 +25,9 @@
   margin: 0;
 }
 html, body { margin: 0; padding: 0; background: #fff; }
-.no-print, .kepala, .kaki, .aksi-atas, .riwayat, .drawer, .drawer-latar, .lightbox-foto, .foto-perbesar,
+body { display: block !important; }
+.shell-utama { display: block !important; }
+.no-print, .kepala, .sidebar, .menu-bawah, .sheet-buat-baru, .sheet-latar, .kaki, .aksi-atas, .riwayat, .drawer, .drawer-latar, .lightbox-foto, .foto-perbesar,
 .owner-hero, .tab-laporan, .pengantar-singkat-owner, .pilih-tanggal-owner {
   display: none !important;
 }
