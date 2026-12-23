@@ -1075,7 +1075,7 @@ function lembarKameraBermasalah(villas, iso, opsi = {}) {
       <td class="ket" data-label="Masalahnya">${esc(kamera.keterangan)}</td>
       <td class="ket" data-label="Tindak Lanjut">${esc(tindakLanjutKamera(lap, kamera))}</td>
       <td class="no-print sel-detail"><a href="${tautanDetail(villa)}">Detail &rarr;</a></td></tr>`).join("");
-  return `<article class="lembar">
+  return `<article class="lembar lembar-tindak-lanjut">
       <div class="lembar-kepala">
         <div class="usaha">${KONTAK.namaUsaha}</div>
         <div class="kontak">${KONTAK.tagline} &nbsp;&bull;&nbsp; WA: ${KONTAK.whatsappTampil}</div>
@@ -1098,7 +1098,7 @@ function lembarKameraBermasalah(villas, iso, opsi = {}) {
           <button type="button" class="pilih perhatian" data-filter="perhatian" onclick="saringKameraBermasalah(this)">Perlu Perhatian (${nPerhatian})</button>
           <button type="button" class="pilih offline" data-filter="offline" onclick="saringKameraBermasalah(this)">Ada Masalah (${nOffline})</button>
         </div>
-        ${rows.length ? `<div class="tabel-bungkus"><table class="tabel-kamera tabel-kartu-hp" id="tabelKameraBermasalah">
+        ${rows.length ? `<div class="tabel-bungkus"><table class="tabel-kamera tabel-kartu-hp tabel-tindak-lanjut" id="tabelKameraBermasalah">
           <thead><tr><th>Lokasi yang Dicek</th><th>Kamera / Sistem</th><th>Kondisi</th><th>Masalahnya</th><th>Tindak Lanjut</th><th class="no-print"></th></tr></thead>
           <tbody>${baris}</tbody></table></div>
         <p class="kartu-cara" id="kameraBermasalahKosong" hidden>Tidak ada tindak lanjut dengan kondisi ini pada tanggal tersebut.</p>`
