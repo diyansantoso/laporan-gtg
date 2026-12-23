@@ -2012,6 +2012,7 @@ body.sidebar-ciut .menu-ciutkan{position:relative}
 .sheet-latar{position:fixed;inset:0;z-index:89;background:rgba(15,23,42,.5)}
 .sheet-buat-baru{position:fixed;left:50%;bottom:0;z-index:90;width:min(560px,100%);background:#fff;border-radius:24px 24px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -18px 50px rgba(15,23,42,.2);transform:translate(-50%,110%);transition:transform .25s;max-height:88dvh;overflow:auto}
 .sheet-buat-baru.buka{transform:translate(-50%,0)}
+.sheet-buat-baru[hidden]{display:none}
 .sheet-handle{width:44px;height:5px;border-radius:999px;background:#cbd5e1;margin:0 auto 14px}
 .sheet-kepala{display:flex;align-items:start;gap:12px;margin-bottom:12px}
 .sheet-kepala h2{margin:0;font-size:22px}

@@ -550,9 +550,14 @@ function gambarTombolCiutkan() {
   b.title = ciut ? "Buka Menu" : "Ciutkan";
 }
 function bukaSheetBuatBaru() {
+  // Buat Baru hanya untuk admin; owner hanya membaca, memberi
+  // keputusan, tanda tangan, Print/Unduh, dan Hubungi Kami.
+  if (sesi?.peran !== "admin") return;
   document.getElementById("sheetLatar").hidden = false;
   const sh = document.getElementById("sheetBuatBaru");
-  sh.classList.add("buka"); sh.setAttribute("aria-hidden", "false");
+  sh.hidden = false;
+  requestAnimationFrame(() => sh.classList.add("buka"));
+  sh.setAttribute("aria-hidden", "false");
 }
 function tutupSheetBuatBaru() {
   const latar = document.getElementById("sheetLatar");
@@ -620,12 +625,13 @@ function perbaruiMenu() {
   if (drawerMenu) drawerMenu.innerHTML = menu.map((m) => m.keluar
     ? `<button type="button" class="menu-kartu menu-keluar" onclick="keluar(this)"><span class="menu-ikon" aria-hidden="true">${ikonSvg(m.ikon)}</span><span><strong>${m.teks}</strong><small>${m.ket}</small></span></button>`
     : `<a class="menu-kartu ${m.kunci === aktif ? "aktif" : ""}" ${m.luar ? 'target="_blank" rel="noopener"' : ""} ${m.kunci === aktif ? 'aria-current="page"' : ""} href="${m.href}"><span class="menu-ikon" aria-hidden="true">${ikonSvg(m.ikon)}</span><span><strong>${m.teks}</strong><small>${m.ket}</small></span><span class="menu-panah" aria-hidden="true">${ikonSvg("chev")}</span></a>`).join("");
-  // Menu bawah HP: 5 tujuan sejajar, Buat Baru membuka bottom sheet.
+  // Menu bawah HP: 5 tujuan sejajar; Buat Baru hanya admin.
   const bawah = document.getElementById("menuBawah");
   if (bawah) {
     const tujuan = !sesi ? []
       : sesi.peran === "owner"
-        ? [["Beranda", "#/", "clipboard", "owner"], ["Lokasi", "#/lokasi", "pin", "lokasi"], null,
+        ? [["Beranda", "#/", "clipboard", "owner"], ["Lokasi", "#/lokasi", "pin", "lokasi"],
+           ["Panduan", "#/cara", "help", "cara"],
            ["Riwayat", "#/riwayat", "history", "riwayat"], ["Hubungi", KONTAK.whatsappLink, "chat", ""]]
         : [["Beranda", "/admin", "grid", "dashboard"], ["Input", "#/admin", "plus", "input"], null,
            ["Lokasi", "#/admin/villa", "pin", "villa"], ["Laporan", "#/laporan", "clipboard", "laporan"]];
@@ -637,13 +643,7 @@ function perbaruiMenu() {
   // Pilihan Buat Baru: hanya tautan ke halaman existing.
   const sheetAksi = document.getElementById("sheetAksi");
   if (sheetAksi) {
-    const pilihan = !sesi
-      ? [["Hubungi Kami", KONTAK.whatsappLink, "chat", "Bantuan melalui WhatsApp", true]]
-      : sesi.peran === "owner"
-        ? [["Lihat Laporan Terakhir", "#/", "clipboard", "Ringkasan dan tindak lanjut terbaru"],
-           ["Data Lokasi CCTV", "#/lokasi", "pin", "Lokasi, kamera, dan perangkat Anda"],
-           ["Riwayat Laporan", "#/riwayat", "history", "Laporan pengecekan sebelumnya"],
-           ["Hubungi Kami", KONTAK.whatsappLink, "chat", "Bantuan melalui WhatsApp", true]]
+    const pilihan = sesi?.peran !== "admin" ? []
         : [["Input Pengecekan Baru", "#/admin", "plus", "Catat hasil pengecekan CCTV"],
            ["Tambah Lokasi CCTV", "#/admin/villa/baru", "pin", "Lokasi, detail alat, dan kamera"],
            ["Tambah Owner", "#/admin/owner/baru", "users", "Owner dan kode akses dibuat dulu"],
@@ -652,7 +652,15 @@ function perbaruiMenu() {
       `<a class="sheet-pilihan" ${p[4] ? 'target="_blank" rel="noopener"' : ""} href="${p[1]}" onclick="tutupSheetBuatBaru()"><span class="sheet-ikon">${ikonSvg(p[2])}</span><span><strong>${p[0]}</strong><small>${p[3]}</small></span><span class="menu-panah" aria-hidden="true">${ikonSvg("chev")}</span></a>`).join("");
   }
   const tombolBuat = document.getElementById("tombolBuatBaru");
-  if (tombolBuat) tombolBuat.innerHTML = `${ikonSvg("plus")}<span>Buat Baru</span>`;
+  if (tombolBuat) {
+    tombolBuat.hidden = sesi?.peran !== "admin";
+    tombolBuat.innerHTML = `${ikonSvg("plus")}<span>Buat Baru</span>`;
+  }
+  if (sesi?.peran !== "admin") {
+    tutupSheetBuatBaru();
+    const sheet = document.getElementById("sheetBuatBaru");
+    if (sheet) sheet.hidden = true;
+  }
   const judulAtas = document.getElementById("judulAtas");
   if (judulAtas) judulAtas.textContent = !sesi ? "Laporan Pengecekan CCTV"
     : (menu.find((m) => m.kunci === aktif)?.teks || "Laporan Pengecekan CCTV");
