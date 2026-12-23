@@ -2038,8 +2038,8 @@ function halamanRiwayatOwner() {
   const total = semuaRiwayatOwner().length;
   const jumlahStatus = (st) => semuaRiwayatOwner()
     .filter(({ lap }) => statusKeseluruhan(lap) === st).length;
-  isi.innerHTML = `<h1 class="judul-halaman">Riwayat Laporan Pengecekan CCTV</h1>
-    <p class="pengantar">Arsip hasil pengecekan ${villas.length > 1
+  isi.innerHTML = `<h1 class="judul-halaman riwayat-judul">Riwayat Laporan Pengecekan CCTV</h1>
+    <p class="pengantar riwayat-pengantar">Arsip hasil pengecekan ${villas.length > 1
       ? `semua lokasi CCTV milik Anda (${villas.length} lokasi)` : esc(villas[0].nama)}.
       Gunakan pencarian dan filter untuk menemukan laporan berdasarkan tanggal,
       kondisi, atau lokasi, lalu pilih laporan untuk melihat detailnya.</p>

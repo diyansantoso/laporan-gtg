@@ -2048,3 +2048,27 @@ body.sidebar-ciut .menu-ciutkan{position:relative}
  .kaki{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){.sheet-buat-baru,.drawer{transition:none}}
+
+/* Riwayat HP modern — 23 Des 2026, tampilan saja */
+@media(max-width:760px){
+ .riwayat-judul{font-size:26px;line-height:1.15;letter-spacing:-.02em;margin:4px 0 8px}
+ .riwayat-pengantar{font-size:15.5px;line-height:1.55;margin:0 0 16px}
+ .alat-riwayat-owner{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;border:1px solid var(--garis);border-radius:20px;background:#fff;box-shadow:0 10px 30px rgba(15,23,42,.06)}
+ .alat-riwayat-owner .cari-riwayat,.alat-riwayat-owner .ganti-tampilan-owner,.alat-riwayat-owner .reset-riwayat{grid-column:1/-1}
+ .alat-riwayat-owner .filter-riwayat{min-width:0}
+ .alat-riwayat-owner label{font-size:13px;font-weight:800;color:#0a1829}
+ .alat-riwayat-owner input,.alat-riwayat-owner select{width:100%;min-height:52px;font-size:16px;border-radius:13px;padding:11px 12px}
+ .alat-riwayat-owner .segmen-tampilan{width:100%}
+ .alat-riwayat-owner .reset-riwayat{min-height:52px;border-radius:13px;justify-content:center}
+ #hitungRiwayatOwner{margin:14px 2px 10px;font-size:14px;font-weight:700}
+ .daftar-kartu-riwayat{display:grid;grid-template-columns:1fr;gap:14px}
+ .kartu-riwayat-owner{padding:17px;border-radius:20px;box-shadow:0 10px 28px rgba(15,23,42,.06)}
+ .riwayat-kartu-atas{align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
+ .kartu-riwayat-owner h3{font-size:19px;line-height:1.25}
+ .kartu-riwayat-owner .area{font-size:14.5px;line-height:1.45}
+ .riwayat-ringkasan{font-size:15px;line-height:1.55}
+ .riwayat-kartu-bawah{gap:10px;padding-top:14px}
+ .baris-riwayat-owner{border-radius:18px;box-shadow:0 8px 24px rgba(15,23,42,.05)}
+ .tabel-riwayat-owner{border-radius:18px}
+}
+@media(max-width:380px){.alat-riwayat-owner{grid-template-columns:1fr;padding:14px}}
