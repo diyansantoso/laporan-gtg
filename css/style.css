@@ -1807,3 +1807,152 @@ body.lightbox-terbuka { overflow: hidden; }
   .filter-aktivitas .ganti-tampilan-owner { flex: 1 1 100%; }
   .aksi-sesi-aktivitas span, .daftar-aksi-owner span { white-space: normal; }
 }
+
+/* ============================================================
+   UI MODERN LAPORAN GTG — disetujui Diyan 23 Des 2026
+   Acuan mockup: Inter, Navy #0A1829, Royal Blue #2563EB,
+   Teal #14B8A6. Hanya tampilan layar: data, login owner/admin,
+   logika, dan Print/Unduh A4 (css/print.css) tidak diubah.
+   ============================================================ */
+:root {
+  --navy: #0a1829;
+  --navy-2: #12365e;
+  --biru: #2563eb;
+  --teal: #14b8a6;
+  --teal-muda: #ccfbf1;
+  --teks: #0f172a;
+  --teks-lembut: #64748b;
+  --garis: #e2e8f0;
+  --latar: #f6f8fb;
+  --radius: 14px;
+  --bayang: 0 10px 30px rgba(10, 24, 41, .08);
+  --bayang-angkat: 0 16px 38px rgba(10, 24, 41, .14);
+}
+body {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  background:
+    radial-gradient(900px 420px at 85% -120px, rgba(20, 184, 166, .14), transparent 60%),
+    radial-gradient(760px 380px at -10% 0, rgba(37, 99, 235, .10), transparent 55%),
+    var(--latar);
+}
+::selection { background: rgba(20, 184, 166, .35); }
+:focus-visible { outline: 3px solid rgba(37, 99, 235, .45); outline-offset: 2px; }
+
+/* Kepala seragam semua halaman owner/admin */
+.kepala {
+  background: linear-gradient(135deg, #0a1829, #12365e);
+  box-shadow: 0 8px 24px rgba(10, 24, 41, .22);
+  padding-left: 20px; padding-right: 20px;
+}
+.merek-nama { font-size: 20px; letter-spacing: .02em; }
+.merek-tag { color: #b6c6da; font-size: 13px; }
+.menu-desktop { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.menu-desktop a, .menu-desktop .menu-keluar {
+  min-height: 48px; display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 14px; border-radius: 999px; font-weight: 650;
+  color: #e2e8f0; background: transparent; border: 0; cursor: pointer;
+  font: inherit; font-size: 15px; text-decoration: none;
+  transition: background .15s ease, color .15s ease;
+}
+.menu-desktop a:hover, .menu-desktop .menu-keluar:hover { background: rgba(255,255,255,.12); color: #fff; }
+.menu-desktop a.aktif { background: #fff; color: #0a1829; font-weight: 800; }
+.menu-desktop .tombol-wa {
+  background: var(--teal); color: #042f2e !important; font-weight: 800;
+  padding: 10px 16px;
+}
+.menu-desktop .tombol-wa:hover { background: #2dd4bf; color: #042f2e; }
+.hamburger { border-color: rgba(255,255,255,.35); border-radius: 14px; }
+.drawer { border-radius: 22px 0 0 22px; }
+.drawer-judul { font-size: 19px; color: var(--navy); }
+.drawer .menu-kartu { border-radius: 16px; }
+.drawer .menu-kartu.aktif { background: var(--teal-muda); }
+
+.isi { max-width: 1280px; padding: 24px 20px 52px; }
+.judul-halaman { font-size: clamp(26px, 4vw, 34px); line-height: 1.15; letter-spacing: -.01em; }
+.judul-bagian { font-size: 22px; }
+.pengantar { font-size: 16px; line-height: 1.6; }
+
+/* Kartu modern: beranda owner, lokasi, riwayat, admin */
+.hero, .kartu-villa, .kartu-cara, .kartu-form, .lembar, .angka-kartu,
+.kartu-terbaru, .kartu-tanggal, .baris-villa, .item-laporan {
+  border-radius: 18px;
+}
+.hero { background: linear-gradient(135deg, #0a1829, #12365e); box-shadow: var(--bayang); }
+.kartu-villa, .kartu-cara, .kartu-form, .angka-kartu, .kartu-tanggal {
+  border-color: var(--garis); box-shadow: var(--bayang);
+}
+.kartu-villa:hover, .kartu-tanggal:hover { box-shadow: var(--bayang-angkat); }
+.angka-kartu .angka { font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.lembar { box-shadow: var(--bayang); border: 1px solid var(--garis); }
+
+/* Kop dokumen seragam di layar (cetak tetap css/print.css) */
+.lembar-kepala {
+  background: linear-gradient(135deg, #0a1829, #12365e);
+  padding: 24px 28px 20px;
+}
+.lembar-kepala .usaha { font-size: 21px; font-weight: 850; letter-spacing: .02em; }
+.lembar-kepala .kontak { color: #b6c6da; font-size: 14.5px; margin-top: 2px; }
+.lembar-kepala h1 { font-size: clamp(23px, 3.4vw, 30px); line-height: 1.2; margin: 12px 0 8px; }
+.lembar-kepala .sub { color: #dbeafe; line-height: 1.6; max-width: 820px; }
+.lembar-isi h2 { font-size: 20px; }
+
+/* Tombol, tab, filter */
+.tombol {
+  min-height: 48px; border-radius: 12px; font-weight: 750;
+  transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
+}
+.tombol:hover { transform: translateY(-1px); box-shadow: var(--bayang); }
+.tombol.utama { background: var(--biru); border-color: var(--biru); color: #fff; }
+.tombol.teal { background: var(--teal); border-color: var(--teal); color: #042f2e; }
+.tab-laporan a, .riwayat button, .filter-status .pilih { min-height: 48px; border-radius: 999px; }
+.tab-laporan a.aktif, .riwayat button.aktif { background: var(--navy); border-color: var(--navy); }
+.pil { border-radius: 999px; font-weight: 800; white-space: nowrap; }
+
+/* Form admin/input/owner/data owner/backup */
+input, select, textarea { font-size: 16px; }
+.kartu-form input, .kartu-form select, .kartu-form textarea,
+.filter-riwayat select, .alat-lokasi input, .pencarian input {
+  min-height: 48px; border-radius: 12px; border-color: #cbd5e1;
+}
+.kartu-form input:focus, .kartu-form select:focus, .kartu-form textarea:focus {
+  border-color: var(--biru); outline: 3px solid rgba(37, 99, 235, .18);
+}
+.kartu-form label { font-size: 14px; }
+
+/* Tabel layar */
+.tabel-bungkus { border-radius: 16px; }
+.tabel-kamera th { background: #f8fafc; }
+.tabel-kamera tbody tr:hover { background: #f8fafc; }
+
+.kaki { border-top: 1px solid var(--garis); background: rgba(255,255,255,.65); }
+
+/* Tablet */
+@media (max-width: 1024px) {
+  .isi { padding: 20px 16px 46px; }
+  .ringkas-atas, .grid-4 { grid-template-columns: repeat(2, 1fr); }
+}
+/* HP: hamburger + drawer tetap, kop menumpuk rapi */
+@media (max-width: 760px) {
+  .isi { padding: 16px 14px 42px; }
+  .judul-halaman { font-size: 26px; }
+  .lembar-kepala { padding: 20px 18px 16px; }
+  .lembar-kepala h1 { font-size: 23px; }
+  .hero { padding: 22px 18px; }
+  .kartu-villa, .kartu-cara, .kartu-form { padding: 18px; }
+  .tombol { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tombol, .kartu-villa, .menu-desktop a { transition: none; }
+  .tombol:hover, .kartu-villa:hover { transform: none; }
+}
+
+/* Hamburger wajib tampil di tablet/HP, menu pill hanya desktop. */
+@media (max-width: 1024px) {
+  .menu-desktop { display: none !important; }
+  .hamburger { display: flex !important; flex: 0 0 auto; }
+}
+@media (max-width: 760px) {
+  .ringkas-atas, .grid-4 { grid-template-columns: repeat(2, 1fr) !important; }
+  .kepala { padding-left: 14px; padding-right: 14px; }
+}
