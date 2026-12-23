@@ -1986,7 +1986,7 @@ function daftarRiwayatOwner() {
         <div class="riwayat-status">${pilStatus(statusKeseluruhan(lap))}
           <span class="riwayat-kamera-normal"><strong>${h.normal} dari ${h.total}</strong> kamera normal</span></div>
         <span class="buka-riwayat" aria-hidden="true">&rarr;</span>
-        <span class="sr-saja">Lihat Detail</span>
+        <span class="buka-riwayat-teks">Lihat Detail &rarr;</span>
       </a>`;
     }).join("")}</section>`;
   return `
@@ -2013,7 +2013,9 @@ function perbaruiRiwayatOwner() {
   if (wadah) wadah.innerHTML = daftarRiwayatOwner();
   const hitungEl = document.getElementById("hitungRiwayatOwner");
   if (hitungEl) hitungEl.textContent =
-    `${riwayatOwnerTampil().length} dari ${semuaRiwayatOwner().length} laporan tampil`;
+    riwayatOwnerTampil().length === semuaRiwayatOwner().length
+      ? `${semuaRiwayatOwner().length} laporan`
+      : `${riwayatOwnerTampil().length} dari ${semuaRiwayatOwner().length} laporan`;
 }
 function ubahFilterRiwayatOwner(kunci, nilai) {
   filterRiwayatOwner[kunci] = nilai;
@@ -2038,45 +2040,44 @@ function halamanRiwayatOwner() {
   const total = semuaRiwayatOwner().length;
   const jumlahStatus = (st) => semuaRiwayatOwner()
     .filter(({ lap }) => statusKeseluruhan(lap) === st).length;
-  isi.innerHTML = `<h1 class="judul-halaman riwayat-judul">Riwayat Laporan Pengecekan CCTV</h1>
-    <p class="pengantar riwayat-pengantar">Arsip hasil pengecekan ${villas.length > 1
-      ? `semua lokasi CCTV milik Anda (${villas.length} lokasi)` : esc(villas[0].nama)}.
-      Gunakan pencarian dan filter untuk menemukan laporan berdasarkan tanggal,
-      kondisi, atau lokasi, lalu pilih laporan untuk melihat detailnya.</p>
+  isi.innerHTML = `<h1 class="judul-halaman riwayat-judul">Riwayat Laporan</h1>
+    <p class="pengantar riwayat-pengantar">Hasil pengecekan CCTV ${villas.length > 1
+      ? `di ${villas.length} lokasi Anda` : `di ${esc(villas[0].nama)}`}.
+      Ketuk laporan untuk melihat detailnya.</p>
     <section class="alat-riwayat-owner" aria-label="Pencarian dan filter riwayat laporan">
       <label class="cari-villa cari-riwayat">Cari laporan
-        <input type="search" placeholder="Nama lokasi, area, tanggal, atau temuan"
+        <input type="search" placeholder="Cari lokasi atau tanggal"
           value="${esc(f.cari)}" oninput="ubahFilterRiwayatOwner('cari', this.value)"></label>
-      <label class="filter-riwayat">Tanggal Laporan
+      <label class="filter-riwayat">Tanggal
         <select onchange="ubahFilterRiwayatOwner('tanggal', this.value)">
-          <option value="">Semua Tanggal</option>
+          <option value="">Semua tanggal</option>
           ${daftarTanggal.map((iso) => `<option value="${iso}"${f.tanggal === iso ? " selected" : ""}>${labelTanggal(iso)}</option>`).join("")}
         </select></label>
       <label class="filter-riwayat">Kondisi
         <select onchange="ubahFilterRiwayatOwner('status', this.value)">
-          <option value="">Semua Kondisi (${total})</option>
+          <option value="">Semua kondisi (${total})</option>
           <option value="normal"${f.status === "normal" ? " selected" : ""}>Normal (${jumlahStatus("normal")})</option>
           <option value="perhatian"${f.status === "perhatian" ? " selected" : ""}>Perlu Perhatian (${jumlahStatus("perhatian")})</option>
           <option value="offline"${f.status === "offline" ? " selected" : ""}>Ada Masalah (${jumlahStatus("offline")})</option>
         </select></label>
-      <label class="filter-riwayat">Lokasi CCTV
+      <label class="filter-riwayat">Lokasi
         <select onchange="ubahFilterRiwayatOwner('lokasi', this.value)">
-          <option value="">Semua Lokasi</option>
+          <option value="">Semua lokasi</option>
           ${[...villas].sort((a, b) => a.nama.localeCompare(b.nama, "id"))
             .map((v) => `<option value="${v.id}"${f.lokasi === v.id ? " selected" : ""}>${esc(v.nama)}</option>`).join("")}
         </select></label>
       <label class="filter-riwayat">Urutan
         <select onchange="ubahFilterRiwayatOwner('urutan', this.value)">
-          <option value="terbaru"${f.urutan === "terbaru" ? " selected" : ""}>Terbaru Dulu</option>
-          <option value="terlama"${f.urutan === "terlama" ? " selected" : ""}>Terlama Dulu</option>
+          <option value="terbaru"${f.urutan === "terbaru" ? " selected" : ""}>Terbaru</option>
+          <option value="terlama"${f.urutan === "terlama" ? " selected" : ""}>Terlama</option>
         </select></label>
       ${kontrolTampilanOwner({ modeAktif: tampilanRiwayatOwner,
         atribut: "tampilan-riwayat", fungsi: "gantiTampilanRiwayatOwner",
         label: "Ganti tampilan riwayat laporan" })}
       <button type="button" class="tombol reset-riwayat"
-        onclick="resetFilterRiwayatOwner()">Reset Filter</button>
+        onclick="resetFilterRiwayatOwner()">Tampilkan Semua Laporan</button>
     </section>
-    <p class="catatan-kecil hitung-villa" id="hitungRiwayatOwner" aria-live="polite">${riwayatOwnerTampil().length} dari ${total} laporan tampil</p>
+    <p class="catatan-kecil hitung-villa" id="hitungRiwayatOwner" aria-live="polite">${riwayatOwnerTampil().length === total ? `${total} laporan` : `${riwayatOwnerTampil().length} dari ${total} laporan`}</p>
     <div id="daftarRiwayatOwner">${daftarRiwayatOwner()}</div>`;
   document.title = "Riwayat Laporan Pengecekan CCTV — GTG COMPUTER";
   window.scrollTo(0, 0);

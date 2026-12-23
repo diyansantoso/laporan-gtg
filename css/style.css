@@ -2072,3 +2072,30 @@ body.sidebar-ciut .menu-ciutkan{position:relative}
  .tabel-riwayat-owner{border-radius:18px}
 }
 @media(max-width:380px){.alat-riwayat-owner{grid-template-columns:1fr;padding:14px}}
+
+/* Riwayat mobile owner jelas — 23 Des 2026.
+   Tombol + Buat Baru owner benar-benar hilang: .tombol memakai
+   inline-flex yang menimpa atribut hidden bawaan browser. */
+.tombol-buat-baru[hidden]{display:none!important}
+.buka-riwayat-teks{display:none}
+@media(max-width:760px){
+ .riwayat-judul{font-size:25px;margin:2px 0 6px}
+ .riwayat-pengantar{font-size:15px;line-height:1.5;margin-bottom:14px}
+ .alat-riwayat-owner{gap:10px;padding:14px;border-radius:18px}
+ .alat-riwayat-owner label{font-size:12.5px;letter-spacing:.01em}
+ .alat-riwayat-owner input,.alat-riwayat-owner select{min-height:48px;padding:10px 11px;border-radius:12px}
+ .alat-riwayat-owner .ganti-tampilan-owner{gap:0}
+ .alat-riwayat-owner .ganti-tampilan-owner>span{display:none}
+ .alat-riwayat-owner .segmen-tampilan{padding:3px;border-radius:13px}
+ .alat-riwayat-owner .segmen-tampilan .tombol-tampilan{min-height:48px;border-radius:10px}
+ .alat-riwayat-owner .reset-riwayat{min-height:48px;border-radius:12px;font-size:14.5px}
+ #hitungRiwayatOwner{margin:14px 2px 10px;font-size:14.5px;color:#0a1829}
+ .baris-riwayat-owner{grid-template-areas:"tanggal status" "isi isi" "detail detail";padding:16px;border-radius:18px}
+ .riwayat-tanggal span{display:none}
+ .riwayat-tanggal strong{font-size:14px;text-transform:uppercase;letter-spacing:.03em}
+ .riwayat-status{gap:5px}
+ .riwayat-isi h3{font-size:18.5px}
+ .riwayat-isi .area{font-size:14px;line-height:1.45}
+ .buka-riwayat-teks{display:block;grid-area:detail;border-top:1px solid var(--garis);padding-top:12px;text-align:right;color:#2563eb;font-weight:850}
+ .kartu-riwayat-owner .buka{color:#2563eb;font-weight:850}
+}
