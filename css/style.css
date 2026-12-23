@@ -2099,3 +2099,19 @@ body.sidebar-ciut .menu-ciutkan{position:relative}
  .buka-riwayat-teks{display:block;grid-area:detail;border-top:1px solid var(--garis);padding-top:12px;text-align:right;color:#2563eb;font-weight:850}
  .kartu-riwayat-owner .buka{color:#2563eb;font-weight:850}
 }
+
+/* Satu shortcut Saring & Tampilan di HP: panel baru muncul saat diklik. */
+.shortcut-saringan-riwayat{display:none}
+@media(max-width:760px){
+ .shortcut-saringan-riwayat{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;border:1px solid var(--garis);border-radius:16px;background:#fff;color:#0a1829;font:inherit;text-align:left;box-shadow:0 8px 24px rgba(15,23,42,.05);cursor:pointer}
+ .shortcut-saringan-ikon{width:42px;height:42px;flex:none;border-radius:12px;background:#eff6ff;color:#2563eb;display:grid;place-items:center}
+ .shortcut-saringan-teks{min-width:0;flex:1}
+ .shortcut-saringan-teks strong,.shortcut-saringan-teks small{display:block}
+ .shortcut-saringan-teks strong{font-size:15.5px}
+ .shortcut-saringan-teks small{color:var(--teks-lembut);font-size:13px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .shortcut-saringan-panah{display:inline-flex;color:#64748b;transform:rotate(90deg);transition:transform .2s}
+ .shortcut-saringan-riwayat.buka .shortcut-saringan-panah{transform:rotate(-90deg)}
+ .alat-riwayat-owner{display:none;margin-top:10px}
+ .alat-riwayat-owner.buka{display:grid}
+}
+@media(prefers-reduced-motion:reduce){.shortcut-saringan-panah{transition:none}}

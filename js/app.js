@@ -531,6 +531,7 @@ const IKON_SVG = {
   activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
   database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
   panel:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+  sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h13M21 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="19" cy="18" r="2"/>',
   chev:'<path d="m9 18 6-6-6-6"/>'
 };
 function ikonSvg(nama) {
@@ -2032,6 +2033,13 @@ function gantiTampilanRiwayatOwner(mode) {
   tandaiTampilanOwner("tampilan-riwayat", mode);
   perbaruiRiwayatOwner();
 }
+function bukaSaringanRiwayat(tombol) {
+  const panel = document.getElementById("panelSaringanRiwayat");
+  if (!panel) return;
+  const buka = panel.classList.toggle("buka");
+  tombol.setAttribute("aria-expanded", buka ? "true" : "false");
+  tombol.classList.toggle("buka", buka);
+}
 function halamanRiwayatOwner() {
   const villas = semuaVilla();
   if (!villas.length) { halamanOwnerPersonal(null, false); return; }
@@ -2044,7 +2052,14 @@ function halamanRiwayatOwner() {
     <p class="pengantar riwayat-pengantar">Hasil pengecekan CCTV ${villas.length > 1
       ? `di ${villas.length} lokasi Anda` : `di ${esc(villas[0].nama)}`}.
       Ketuk laporan untuk melihat detailnya.</p>
-    <section class="alat-riwayat-owner" aria-label="Pencarian dan filter riwayat laporan">
+    <button type="button" class="shortcut-saringan-riwayat" aria-expanded="false"
+      aria-controls="panelSaringanRiwayat" onclick="bukaSaringanRiwayat(this)">
+      <span class="shortcut-saringan-ikon">${ikonSvg("sliders")}</span>
+      <span class="shortcut-saringan-teks"><strong>Saring &amp; Tampilan</strong>
+      <small>${f.cari || f.tanggal || f.status || f.lokasi ? "Saringan sedang dipakai" : "Cari, saring, atau ganti model tampilan"}</small></span>
+      <span class="shortcut-saringan-panah">${ikonSvg("chev")}</span>
+    </button>
+    <section class="alat-riwayat-owner" id="panelSaringanRiwayat" aria-label="Pencarian, saringan, dan tampilan riwayat laporan">
       <label class="cari-villa cari-riwayat">Cari laporan
         <input type="search" placeholder="Cari lokasi atau tanggal"
           value="${esc(f.cari)}" oninput="ubahFilterRiwayatOwner('cari', this.value)"></label>
