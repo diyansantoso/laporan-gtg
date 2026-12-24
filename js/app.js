@@ -3788,6 +3788,197 @@ function cariVillaAdminUbah(nilai) {
   if (hitung) hitung.textContent =
     `${villaAdminTampil().length} dari ${semuaVilla().length} lokasi tampil`;
 }
+
+/* ---------- Export / Import Data Lokasi (Excel + PDF) ----------
+   Export Excel format SpreadsheetML (.xls) yang dibuka Excel dan
+   bisa diedit lalu di-import kembali. Isi termasuk User/Password/
+   Keterangan Catatan Rahasia Admin, jadi file export wajib dijaga.
+   Import mencocokkan baris lewat ID, atau Nama Lokasi + Area bila
+   ID kosong; owner harus sudah ada di Data Owner. Foto Admin tidak
+   ikut Excel, hanya jumlahnya. Export PDF membuka tampilan cetak
+   A4 landscape; simpan sebagai PDF dari dialog print browser. */
+const KOLOM_EXCEL_LOKASI = ["ID", "Nama Lokasi", "Area", "Owner",
+  "Jenis Sistem CCTV", "Perangkat", "Penyimpanan", "Aplikasi / Akun",
+  "Catatan Owner", "Catatan Admin", "Jumlah Kamera", "Daftar Kamera",
+  "User / Email", "Password", "Keterangan", "Jumlah Foto Admin"];
+async function barisExcelLokasi() {
+  const villas = semuaVilla().filter((v) => v.asli)
+    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+  const baris = [];
+  for (const v of villas) {
+    let rahasia = { user: "", pass: "", keterangan: "" };
+    if (v.punyaCatatanRahasia) {
+      const hasil = await api("ambil-catatan-rahasia", { villaId: v.id });
+      rahasia = parseCatatanRahasia(hasil.isi || "");
+    }
+    baris.push([v.id, v.nama, v.area || "", v.owner || "",
+      labelSistem(v) || v.kategoriKamera || "",
+      v.detailAlat?.perangkat || "", v.detailAlat?.penyimpanan || "",
+      v.detailAlat?.aplikasiAkun || "", v.detailAlat?.catatanOwner || "",
+      v.detailAlat?.catatanAdmin || "",
+      v.jumlahKamera || (v.daftarKamera || []).length,
+      (v.daftarKamera || []).join(", "),
+      rahasia.user, rahasia.pass, rahasia.keterangan,
+      v.jumlahFotoAdmin || 0]);
+  }
+  return baris;
+}
+function unduhBlob(blob, nama) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = nama;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function exportExcelLokasi(tombol) {
+  if (!confirm("File Excel ini berisi User dan Password Catatan Rahasia Admin semua lokasi. Simpan file-nya di tempat aman dan jangan kirim ke owner. Lanjut export?"))
+    return;
+  const selesai = mulaiProses("export-excel-lokasi", tombol, "Menyiapkan…");
+  if (!selesai) return;
+  try {
+    const baris = await barisExcelLokasi();
+    const sel = (nilai) => `<Cell><Data ss:Type="${typeof nilai === "number" ? "Number" : "String"}">${esc(String(nilai ?? ""))}</Data></Cell>`;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Worksheet ss:Name="Data Lokasi"><Table>
+<Row>${KOLOM_EXCEL_LOKASI.map(sel).join("")}</Row>
+${baris.map((r) => `<Row>${r.map(sel).join("")}</Row>`).join("\n")}
+</Table></Worksheet></Workbook>`;
+    unduhBlob(new Blob(["\ufeff" + xml],
+      { type: "application/vnd.ms-excel;charset=utf-8" }),
+      "data-lokasi-gtg-" + new Date().toISOString().slice(0, 10) + ".xls");
+  } catch (e) { alert("Export Excel gagal: " + e.message); }
+  finally { selesai(); }
+}
+async function exportPdfLokasi(tombol) {
+  if (!confirm("PDF ini berisi User dan Password Catatan Rahasia Admin semua lokasi. Simpan di tempat aman dan jangan kirim ke owner. Lanjut?"))
+    return;
+  const selesai = mulaiProses("export-pdf-lokasi", tombol, "Menyiapkan…");
+  if (!selesai) return;
+  try {
+    const baris = await barisExcelLokasi();
+    const w = window.open("", "_blank");
+    if (!w) throw new Error("Popup diblokir browser. Izinkan popup untuk situs ini.");
+    w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<title>Data Lokasi GTG COMPUTER</title><style>
+@page { size: A4 landscape; margin: 10mm; }
+body { font-family: Arial, sans-serif; color: #102a43; }
+h1 { font-size: 18px; margin: 0 0 4px; } p { font-size: 11px; color: #52616f; }
+table { border-collapse: collapse; width: 100%; font-size: 9px; }
+th, td { border: 1px solid #b8c6d3; padding: 4px; vertical-align: top;
+  white-space: pre-wrap; word-break: break-word; }
+th { background: #0f2a43; color: #fff; text-align: left; }
+tr:nth-child(even) td { background: #f4f8fb; }
+</style></head><body>
+<h1>Data Lokasi CCTV — GTG COMPUTER</h1>
+<p>Dicetak ${new Date().toLocaleString("id-ID")} · ${baris.length} lokasi ·
+Dokumen admin, berisi password. Jangan kirim ke owner.</p>
+<table><thead><tr>${KOLOM_EXCEL_LOKASI.map((k) => `<th>${esc(k)}</th>`).join("")}</tr></thead>
+<tbody>${baris.map((r) => `<tr>${r.map((c) => `<td>${esc(String(c ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>
+<script>window.onload = () => window.print();<\/script>
+</body></html>`);
+    w.document.close();
+  } catch (e) { alert("Export PDF gagal: " + e.message); }
+  finally { selesai(); }
+}
+function parseCsvExcel(teks) {
+  const baris = []; let sel = "", row = [], kutip = false;
+  for (let i = 0; i < teks.length; i++) {
+    const c = teks[i];
+    if (kutip) {
+      if (c === '"' && teks[i + 1] === '"') { sel += '"'; i++; }
+      else if (c === '"') kutip = false;
+      else sel += c;
+    } else if (c === '"') kutip = true;
+    else if (c === "," || c === ";") { row.push(sel); sel = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && teks[i + 1] === "\n") i++;
+      row.push(sel); sel = "";
+      if (row.some((x) => x.trim())) baris.push(row);
+      row = [];
+    } else sel += c;
+  }
+  row.push(sel);
+  if (row.some((x) => x.trim())) baris.push(row);
+  return baris;
+}
+function parseExcelLokasi(teks) {
+  if (!teks.includes("<Workbook") && !teks.includes("<Table"))
+    return parseCsvExcel(teks.replace(/^\ufeff/, ""));
+  const doc = new DOMParser().parseFromString(teks, "text/xml");
+  return [...doc.getElementsByTagName("Row")].map((row) =>
+    [...row.getElementsByTagName("Cell")].map((cell) =>
+      cell.getElementsByTagName("Data")[0]?.textContent || ""));
+}
+async function importExcelLokasi(input) {
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  try {
+    const tabel = parseExcelLokasi(await file.text());
+    if (tabel.length < 2) throw new Error("File tidak berisi baris data.");
+    const kepala = tabel[0].map((h) => h.trim().toLowerCase());
+    const idx = (nama) => kepala.indexOf(nama.toLowerCase());
+    const wajib = ["Nama Lokasi", "Owner", "Jenis Sistem CCTV", "Jumlah Kamera"];
+    for (const k of wajib)
+      if (idx(k) < 0) throw new Error(`Kolom "${k}" tidak ditemukan. Pakai file hasil Export Excel dari halaman ini.`);
+    const ambil = (row, nama) => (row[idx(nama)] || "").trim();
+    const data = tabel.slice(1).filter((r) => ambil(r, "Nama Lokasi"));
+    if (!confirm(`Import ${data.length} baris lokasi dari ${file.name}? Baris dengan ID atau Nama+Area yang sama akan diperbarui, yang belum ada akan ditambahkan. Owner harus sudah ada di Data Owner.`))
+      return;
+    let baru = 0, ubah = 0; const gagal = [];
+    for (const row of data) {
+      const nama = ambil(row, "Nama Lokasi");
+      try {
+        const owner = dataOwnerServer.find((o) =>
+          o.nama.toLowerCase() === ambil(row, "Owner").toLowerCase());
+        if (!owner) throw new Error(`Owner "${ambil(row, "Owner")}" belum ada di Data Owner`);
+        const sistemTeks = ambil(row, "Jenis Sistem CCTV").toLowerCase();
+        const kategori = KATEGORI_KAMERA.find((k) =>
+          k.nilai.toLowerCase() === sistemTeks ||
+          k.nama.toLowerCase() === sistemTeks ||
+          sistemTeks.startsWith(k.nama.toLowerCase()))?.nilai;
+        if (!kategori) throw new Error(`Jenis Sistem CCTV "${ambil(row, "Jenis Sistem CCTV")}" tidak dikenal`);
+        const jumlahKamera = Math.min(64, Math.max(1,
+          Math.floor(Number(ambil(row, "Jumlah Kamera")) || 1)));
+        let daftarKamera = ambil(row, "Daftar Kamera").split(",")
+          .map((x) => x.trim()).filter(Boolean).slice(0, jumlahKamera);
+        while (daftarKamera.length < jumlahKamera)
+          daftarKamera.push(`Cam ${daftarKamera.length + 1}`);
+        const isiForm = { nama, area: ambil(row, "Area") || "Bali",
+          ownerKey: owner.ownerKey, owner: owner.nama,
+          kategoriKamera: kategori, jumlahKamera, daftarKamera,
+          detailAlat: { perangkat: ambil(row, "Perangkat"),
+            penyimpanan: ambil(row, "Penyimpanan"),
+            aplikasiAkun: ambil(row, "Aplikasi / Akun"),
+            catatanOwner: ambil(row, "Catatan Owner"),
+            catatanAdmin: ambil(row, "Catatan Admin") } };
+        const idBaris = ambil(row, "ID");
+        const ada = semuaVilla().find((v) => v.asli &&
+          ((idBaris && v.id === idBaris) ||
+           (v.nama.toLowerCase() === nama.toLowerCase() &&
+            (v.area || "").toLowerCase() === isiForm.area.toLowerCase())));
+        const hasil = ada
+          ? await api("edit-villa", { villaId: ada.id, ...isiForm })
+          : await api("simpan-villa", { ...isiForm,
+              kunciIdempoten: "import-" + Date.now() + "-" +
+                Math.random().toString(36).slice(2) });
+        const rahasia = { user: ambil(row, "User / Email"),
+          pass: ambil(row, "Password"), keterangan: ambil(row, "Keterangan") };
+        if (rahasia.user || rahasia.pass || rahasia.keterangan)
+          await api("simpan-catatan-rahasia",
+            { villaId: hasil.villaId, isi: JSON.stringify(rahasia) });
+        if (ada) ubah++; else baru++;
+      } catch (e) { gagal.push(`${nama}: ${e.message}`); }
+    }
+    await muatServer();
+    pesanDaftarVilla = `Import Excel selesai: ${baru} lokasi baru, ${ubah} lokasi diperbarui` +
+      (gagal.length ? `. Gagal ${gagal.length}: ${gagal.join("; ")}` : ".");
+    halamanAdminVilla();
+  } catch (e) { alert("Import Excel gagal: " + e.message); }
+}
 function halamanAdminVilla() {
   if (sesi?.peran !== "admin") { halamanMasukAdmin(); return; }
   const total = semuaVilla().length;
@@ -3801,6 +3992,11 @@ function halamanAdminVilla() {
       </div>
       <p class="aksi-baris aksi-kepala-villa">
         <a class="tombol besar" href="#/admin/kategori-cctv">Atur Jenis Sistem CCTV</a>
+        <button class="tombol besar" type="button" onclick="exportExcelLokasi(this)">Export Excel</button>
+        <label class="tombol besar unggah-foto-admin">Import Excel
+          <input type="file" accept=".xls,.csv,text/csv,application/vnd.ms-excel" hidden
+            onchange="importExcelLokasi(this)"></label>
+        <button class="tombol besar" type="button" onclick="exportPdfLokasi(this)">Export PDF</button>
         <a class="tombol utama besar" href="#/admin/villa/baru">+ Tambah Lokasi</a>
       </p>
     </div>
