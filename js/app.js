@@ -2889,7 +2889,7 @@ function htmlKeteranganFotoDipilih() {
       <figcaption><strong>Foto ${jumlahTersimpan + i + 1}</strong>
       <span class="status-unggah-foto" id="status-unggah-foto-${i}">Siap diunggah otomatis</span></figcaption>
       <label>Keterangan Foto ${jumlahTersimpan + i + 1}
-      <input type="text" maxlength="160" placeholder="Keterangan foto ini, mis. layar monitor semua kamera tampil"
+      <input id="ket-dipilih-${i}" type="text" maxlength="160" placeholder="Tulis keterangan sendiri, mis. Cam 3 buram saat malam"
         value="${esc(fotoKetDipilihAdmin[i] ?? keteranganAwalFoto(i))}"
         oninput="fotoKetDipilihAdmin[${i}]=this.value"></label>
       <p class="aksi-baris aksi-ket-foto">
