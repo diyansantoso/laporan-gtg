@@ -3188,6 +3188,24 @@ function mimeFotoDariFile(file) {
   return { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
     webp: "image/webp", heic: "image/heic", heif: "image/heif" }[akhiran] || "";
 }
+
+function tampilNotice(judul, teks, berhasil = true) {
+  document.getElementById("noticeGtg")?.remove();
+  const el = document.createElement("div");
+  el.id = "noticeGtg";
+  el.className = "notice-gtg " + (berhasil ? "berhasil" : "gagal");
+  el.setAttribute("role", "status");
+  el.innerHTML = `<span class="notice-ikon">${berhasil ? "✓" : "!"}</span>
+    <span><strong>${esc(judul)}</strong><small>${esc(teks)}</small></span>
+    <button type="button" aria-label="Tutup pemberitahuan"
+      onclick="document.getElementById('noticeGtg')?.remove()">×</button>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.classList.add("tampil"), 30);
+  setTimeout(() => {
+    el.classList.remove("tampil");
+    setTimeout(() => el.remove(), 350);
+  }, 6000);
+}
 function pesanFotoAdmin(teks, berhasil) {
   // Pesan unggah tampil DI langkah 5 (tempat admin berada di HP),
   // bukan hanya di atas halaman yang tidak terlihat dari bawah.
@@ -3425,6 +3443,15 @@ async function unggahFotoAdmin(tombol) {
     halamanAdmin();
     // Tetap di langkah 5 supaya hasil/gagalnya langsung terlihat di HP.
     pesanFotoAdmin(admin.pesan, !gagal.length);
+    if (terunggah || duplikat)
+      tampilNotice("Upload foto berhasil",
+        `${terunggah + duplikat} foto tersimpan untuk ${v.nama}, ${labelTanggal(admin.tanggalISO)}.` +
+        (gagal.length ? ` ${gagal.length} foto gagal, tetap tampil untuk dicoba lagi.` : ""),
+        !gagal.length);
+    else if (gagal.length)
+      tampilNotice("Upload foto gagal",
+        `${gagal.length} foto belum terunggah. Periksa pesan di langkah foto, lalu coba lagi.`,
+        false);
   } finally { selesai(); }
 }
 async function kirimKeputusan(cekId, keputusan, tombol) {
@@ -3736,7 +3763,11 @@ async function unggahFotoAdminLokasi(villaId, input, wadahId = "galeriFotoAdmin"
     }
   }
   input.value = "";
-  if (berhasil) await muatFotoAdmin(villaId, wadahId, pesanId);
+  if (berhasil) {
+    tampilNotice("Upload Foto Admin berhasil",
+      `${berhasil} foto admin tersimpan, hanya admin yang bisa melihatnya.`);
+    await muatFotoAdmin(villaId, wadahId, pesanId);
+  }
 }
 async function hapusFotoAdminLokasi(villaId, path, tombol, wadahId = "galeriFotoAdmin", pesanId = "pesanFotoAdmin") {
   if (!confirm("Hapus foto admin ini? Foto hanya untuk admin dan akan hilang permanen."))
