@@ -2762,8 +2762,32 @@ function ringkasanAdmin() {
     tidakOk: nilai.filter((i) => i.status === "offline").length,
   };
 }
+
+function bersihkanFotoDipilihAdmin() {
+  fotoDipilihAdmin = [];
+  fotoKetDipilihAdmin = [];
+  sinkronPratinjauFoto();
+}
+function gantiKonteksAdmin(villaId, tanggalISO) {
+  const berubah = (villaId && villaId !== admin.villaId) ||
+    (tanggalISO && tanggalISO !== admin.tanggalISO);
+  if (berubah && fotoDipilihAdmin.length) {
+    if (!confirm(`${fotoDipilihAdmin.length} foto bukti yang belum terunggah akan dibersihkan supaya tidak nyangkut ke lokasi/tanggal lain. Lanjut ganti?`)) {
+      halamanAdmin();
+      return;
+    }
+    bersihkanFotoDipilihAdmin();
+  }
+  if (villaId) admin.villaId = villaId;
+  if (tanggalISO) admin.tanggalISO = tanggalISO;
+  muatItemAdmin();
+  halamanAdmin();
+}
 function inputVillaAdmin(villaId, tanggalISO) {
   if (!admin) mulaiAdmin();
+  if ((villaId !== admin.villaId ||
+      (tanggalISO && tanggalISO !== admin.tanggalISO)) &&
+      fotoDipilihAdmin.length) bersihkanFotoDipilihAdmin();
   admin.villaId = villaId;
   if (tanggalISO) admin.tanggalISO = tanggalISO;
   admin.pesan = "";
@@ -2910,18 +2934,18 @@ function halamanAdmin() {
       <h2 id="langkah1" class="judul-langkah">1. Tanggal Pengecekan di Lokasi (jadwal 16 dan 30/1)</h2>
       <div class="riwayat">${jadwalTerdekat().map((iso) =>
         `<button type="button" class="${admin.tanggalISO === iso ? "aktif" : ""}"
-          onclick="admin.tanggalISO='${iso}';muatItemAdmin();halamanAdmin()">${labelTanggal(iso)}${laporanSudahAdaAdmin(villaDipilih, iso) ? " &#10003; sudah ada laporan" : ""}</button>`).join("")}</div>
+          onclick="gantiKonteksAdmin(null, '${iso}')">${labelTanggal(iso)}${laporanSudahAdaAdmin(villaDipilih, iso) ? " &#10003; sudah ada laporan" : ""}</button>`).join("")}</div>
       <label>Tanggal pengecekan lain <input type="date" value="${admin.tanggalISO}"
-        onchange="admin.tanggalISO=this.value;muatItemAdmin();halamanAdmin()"></label>
+        onchange="gantiKonteksAdmin(null, this.value)"></label>
 
       <h2 id="langkah2" class="judul-langkah">2. Lokasi yang Dicek</h2>
-      <label>Pilih lokasi yang dicek <select onchange="admin.villaId=this.value;muatItemAdmin();halamanAdmin()">
+      <label>Pilih lokasi yang dicek <select onchange="gantiKonteksAdmin(this.value, null)">
         ${villas.map((v) => `<option value="${v.id}" ${v.id === admin.villaId ? "selected" : ""}>${esc(v.nama)} — ${esc(v.area)}${laporanSudahAdaAdmin(v, admin.tanggalISO) ? " — \u2713 sudah ada laporan tanggal ini (edit)" : ""}</option>`).join("")}
       </select></label>
       <p class="status-laporan-tanggal"><strong>Status laporan ${labelTanggal(admin.tanggalISO)}:</strong>
         ${villas.map((v) => laporanSudahAdaAdmin(v, admin.tanggalISO)
-          ? `<button type="button" class="tanda-laporan sudah" onclick="admin.villaId='${v.id}';muatItemAdmin();halamanAdmin()">&#10003; ${esc(v.nama)} — ${entriTandaTanganOwner(kunciTtdUntukVilla(v), admin.tanggalISO) ? "&#128274; terkunci (sudah ditandatangani owner)" : "sudah ada, edit"}</button>`
-          : `<button type="button" class="tanda-laporan belum" onclick="admin.villaId='${v.id}';muatItemAdmin();halamanAdmin()">${esc(v.nama)} — belum ada</button>`).join(" ")}</p>
+          ? `<button type="button" class="tanda-laporan sudah" onclick="gantiKonteksAdmin('${v.id}', null)">&#10003; ${esc(v.nama)} — ${entriTandaTanganOwner(kunciTtdUntukVilla(v), admin.tanggalISO) ? "&#128274; terkunci (sudah ditandatangani owner)" : "sudah ada, edit"}</button>`
+          : `<button type="button" class="tanda-laporan belum" onclick="gantiKonteksAdmin('${v.id}', null)">${esc(v.nama)} — belum ada</button>`).join(" ")}</p>
       ${modeEdit ? `<div class="peringatan perhatian tanda-dobel"><div class="ikon">!</div><div>
         <h3>Sudah ada laporan — ${esc(villaDipilih.nama)}, ${labelTanggal(admin.tanggalISO)}</h3>
         <p>Lokasi ini sudah dibuatkan laporan pada tanggal yang sama, jadi
@@ -3495,7 +3519,7 @@ function formVilla(villaEdit) {
               <p class="catatan-kecil">Memuat foto admin…</p></div>
             <label class="tombol kecil utama unggah-foto-admin">+ Tambah Foto Admin
               <input type="file" accept="image/*" multiple hidden
-                onchange="unggahFotoAdmin('${villaEdit.id}', this, 'galeriFotoAdminForm', 'pesanFotoAdminForm')"></label>
+                onchange="unggahFotoAdminLokasi('${villaEdit.id}', this, 'galeriFotoAdminForm', 'pesanFotoAdminForm')"></label>
             <p id="pesanFotoAdminForm" class="catatan-kecil" role="status"></p>`
           : `<p class="catatan-kecil">Simpan Data Lokasi dulu, sesudah itu foto admin bisa ditambahkan di sini.</p>`}
         </div>
@@ -3635,7 +3659,7 @@ async function lihatDataLokasiAdmin(villaId, tombol) {
         <p class="catatan-kecil">Memuat foto admin…</p></div>
       <label class="tombol kecil utama unggah-foto-admin">+ Tambah Foto Admin
         <input type="file" accept="image/*" multiple hidden
-          onchange="unggahFotoAdmin('${v.id}', this)"></label>
+          onchange="unggahFotoAdminLokasi('${v.id}', this)"></label>
       <p id="pesanFotoAdmin" class="catatan-kecil" role="status"></p>
     </div>
     <p class="catatan-kecil">Catatan di atas hanya untuk dilihat dan disalin.
@@ -3656,7 +3680,7 @@ async function muatFotoAdmin(villaId, wadahId = "galeriFotoAdmin", pesanId = "pe
           <img src="${esc(f.url)}" alt="${esc(f.nama || "Foto admin")}" loading="lazy"></a>
         <figcaption>${esc(f.nama || "Foto admin")}
           <button type="button" class="tombol kecil bahaya"
-            onclick="hapusFotoAdmin('${villaId}', '${esc(f.path)}', this, '${wadahId}', '${pesanId}')">Hapus</button>
+            onclick="hapusFotoAdminLokasi('${villaId}', '${esc(f.path)}', this, '${wadahId}', '${pesanId}')">Hapus</button>
         </figcaption>
       </figure>`).join("")
       : `<p class="catatan-kecil">Belum ada foto admin untuk lokasi ini.</p>`;
@@ -3664,7 +3688,7 @@ async function muatFotoAdmin(villaId, wadahId = "galeriFotoAdmin", pesanId = "pe
     wadah.innerHTML = `<p class="catatan-kecil">Gagal memuat foto admin: ${esc(e.message)}</p>`;
   }
 }
-async function unggahFotoAdmin(villaId, input, wadahId = "galeriFotoAdmin", pesanId = "pesanFotoAdmin") {
+async function unggahFotoAdminLokasi(villaId, input, wadahId = "galeriFotoAdmin", pesanId = "pesanFotoAdmin") {
   const pesan = document.getElementById(pesanId);
   const files = [...(input.files || [])];
   if (!files.length) return;
@@ -3690,7 +3714,7 @@ async function unggahFotoAdmin(villaId, input, wadahId = "galeriFotoAdmin", pesa
   input.value = "";
   if (berhasil) await muatFotoAdmin(villaId, wadahId, pesanId);
 }
-async function hapusFotoAdmin(villaId, path, tombol, wadahId = "galeriFotoAdmin", pesanId = "pesanFotoAdmin") {
+async function hapusFotoAdminLokasi(villaId, path, tombol, wadahId = "galeriFotoAdmin", pesanId = "pesanFotoAdmin") {
   if (!confirm("Hapus foto admin ini? Foto hanya untuk admin dan akan hilang permanen."))
     return;
   const pesan = document.getElementById(pesanId);
