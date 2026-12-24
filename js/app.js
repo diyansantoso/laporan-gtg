@@ -3707,9 +3707,9 @@ function labelDataAdminVilla(v) {
   if (!v.asli) return "";
   const label = [];
   if (v.punyaCatatanRahasia)
-    label.push(`<span class="label-admin note" title="Sudah ada Catatan Rahasia Admin">✓ Note</span>`);
+    label.push(`<span class="label-admin note" title="Sudah ada Catatan Rahasia Admin"><span class="label-admin-ikon">✓</span>Note Admin</span>`);
   if (v.jumlahFotoAdmin > 0)
-    label.push(`<span class="label-admin foto" title="Sudah ada ${v.jumlahFotoAdmin} Foto Admin">▣ Foto ${v.jumlahFotoAdmin}</span>`);
+    label.push(`<span class="label-admin foto" title="Sudah ada ${v.jumlahFotoAdmin} Foto Admin"><span class="label-admin-ikon">▣</span>Foto Admin ${v.jumlahFotoAdmin}</span>`);
   return label.length
     ? `<div class="label-admin-baris">${label.join("")}</div>` : "";
 }

@@ -2170,10 +2170,22 @@ body.sidebar-ciut .menu-ciutkan{position:relative}
 }
 .unggah-foto-admin { justify-self: start; cursor: pointer; }
 
-.label-admin-baris { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
-.label-admin {
-  padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
-  border: 1px solid;
+.label-admin-baris {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 6px; margin: 8px 0 4px;
 }
-.label-admin.note { background: #dcf5e6; color: #116b3a; border-color: #8fd3ab; }
-.label-admin.foto { background: #e1efff; color: #175a9e; border-color: #9cc4ee; }
+.label-admin {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 26px; padding: 3px 11px 3px 4px;
+  border-radius: 999px; border: 1px solid;
+  font-size: 12px; font-weight: 800; line-height: 1; white-space: nowrap;
+}
+.label-admin-ikon {
+  display: inline-grid; place-items: center;
+  width: 18px; height: 18px; border-radius: 50%;
+  font-size: 11px; font-weight: 900; color: #fff;
+}
+.label-admin.note { background: #e7f8ee; color: #116b3a; border-color: #a9dfc0; }
+.label-admin.note .label-admin-ikon { background: #1d9d5f; }
+.label-admin.foto { background: #eaf3ff; color: #175a9e; border-color: #b3d2f5; }
+.label-admin.foto .label-admin-ikon { background: #2f7fd0; }
