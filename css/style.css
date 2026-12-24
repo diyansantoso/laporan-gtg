@@ -2201,3 +2201,6 @@ body.sidebar-ciut .menu-ciutkan{position:relative}
 @media (prefers-reduced-motion: reduce) {
   .spinner-muat { animation: none; }
 }
+
+.aksi-ket-foto { margin: 8px 0 0; gap: 6px; }
+.aksi-ket-foto .tombol { flex: 1 1 auto; }

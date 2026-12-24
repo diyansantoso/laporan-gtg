@@ -2857,6 +2857,22 @@ async function hapusFotoAdmin(fotoId, nomor, tombol) {
     else alert("Gagal menghapus foto: " + e.message);
   } finally { selesai(); }
 }
+
+function kosongkanKeteranganFotoDipilih(i) {
+  fotoKetDipilihAdmin[i] = "";
+  const el = document.getElementById("ket-dipilih-" + i);
+  if (el) { el.value = ""; el.focus(); }
+}
+function hapusFotoDipilihAdmin(i) {
+  const f = fotoDipilihAdmin[i];
+  if (!f) return;
+  if (!confirm(`Hapus foto "${f.name}" dari pilihan? Foto ini tidak akan diunggah.`))
+    return;
+  fotoDipilihAdmin.splice(i, 1);
+  fotoKetDipilihAdmin.splice(i, 1);
+  sinkronPratinjauFoto();
+  halamanAdmin();
+}
 function htmlKeteranganFotoDipilih() {
   if (!fotoDipilihAdmin.length) return "";
   const pratinjau = sinkronPratinjauFoto();
@@ -2864,7 +2880,7 @@ function htmlKeteranganFotoDipilih() {
   try {
     jumlahTersimpan = laporanSudahAdaAdmin(villaAdmin(), admin.tanggalISO)?.foto?.length || 0;
   } catch { /* pratinjau tetap tampil mulai Foto 1 */ }
-  return `<div class="daftar-ket-foto"><p class="pengantar"><strong>${fotoDipilihAdmin.length} foto dipilih</strong> — langsung tampil di bawah dan otomatis diunggah sekaligus. Keterangan tiap foto bisa diedit sesudah tersimpan:</p>
+  return `<div class="daftar-ket-foto"><p class="pengantar"><strong>${fotoDipilihAdmin.length} foto dipilih</strong> — langsung tampil di bawah dan otomatis diunggah sekaligus. Keterangan tiap foto bisa kamu tambah/ubah sendiri sebelum diunggah, dan foto yang salah pilih bisa dihapus:</p>
     <div class="foto-grid foto-pratinjau-grid">` +
     fotoDipilihAdmin.map((f, i) => `<figure class="foto foto-pratinjau">
       <img src="${esc(pratinjau[i].url)}" alt="Pratinjau Foto ${jumlahTersimpan + i + 1} — ${esc(f.name)}"
@@ -2875,7 +2891,15 @@ function htmlKeteranganFotoDipilih() {
       <label>Keterangan Foto ${jumlahTersimpan + i + 1}
       <input type="text" maxlength="160" placeholder="Keterangan foto ini, mis. layar monitor semua kamera tampil"
         value="${esc(fotoKetDipilihAdmin[i] ?? keteranganAwalFoto(i))}"
-        oninput="fotoKetDipilihAdmin[${i}]=this.value"></label></figure>`).join("") +
+        oninput="fotoKetDipilihAdmin[${i}]=this.value"></label>
+      <p class="aksi-baris aksi-ket-foto">
+        <button type="button" class="tombol kecil"
+          onclick="document.getElementById('ket-dipilih-${i}')?.focus();document.getElementById('ket-dipilih-${i}')?.select()">Tambah / Edit Keterangan</button>
+        <button type="button" class="tombol kecil"
+          onclick="kosongkanKeteranganFotoDipilih(${i})">Hapus Keterangan</button>
+        <button type="button" class="tombol kecil bahaya"
+          onclick="hapusFotoDipilihAdmin(${i})">Hapus Foto Ini</button>
+      </p></figure>`).join("") +
     "</div></div>";
 }
 function halamanAdmin() {
