@@ -983,11 +983,11 @@ async function pastikanBucketFoto() {
     if (!/already exists|duplicate/i.test(e.message)) throw e;
   }
 }
-async function urlFotoBertanda(path) {
+async function urlFotoBertanda(path, masaDetik = 60 * 60) {
   try {
     const hasil = await supabase(
       `/storage/v1/object/sign/${BUCKET_FOTO}/${path.split("/").map(encodeURIComponent).join("/")}`,
-      { method: "POST", body: JSON.stringify({ expiresIn: 60 * 60 }) });
+      { method: "POST", body: JSON.stringify({ expiresIn: masaDetik }) });
     return hasil && hasil.signedURL ? SUPABASE_URL + "/storage/v1" + hasil.signedURL : "";
   } catch { return ""; }
 }
@@ -1863,9 +1863,12 @@ async function handlerLaporan(req, res) {
         pesan: "Penyimpanan foto admin belum siap." });
       const daftar = info.peta[villaId] || [];
       if (aksi === "ambil-foto-admin") {
+        const masaHari = Math.min(30, Math.max(1,
+          Math.floor(Number(body.masaHari) || 0)));
         const foto = await Promise.all(daftar.map(async (f) => ({
           path: f.path, nama: f.nama, diubah: f.diubah,
-          url: await urlFotoBertanda(f.path) })));
+          url: await urlFotoBertanda(f.path,
+            masaHari ? masaHari * 24 * 60 * 60 : 60 * 60) })));
         return kirim(res, 200, { ok: true, foto: foto.filter((f) => f.url),
           maks: FOTO_ADMIN_MAKS });
       }

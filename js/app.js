@@ -3800,7 +3800,8 @@ function cariVillaAdminUbah(nilai) {
 const KOLOM_EXCEL_LOKASI = ["ID", "Nama Lokasi", "Area", "Owner",
   "Jenis Sistem CCTV", "Perangkat", "Penyimpanan", "Aplikasi / Akun",
   "Catatan Owner", "Catatan Admin", "Jumlah Kamera", "Daftar Kamera",
-  "User / Email", "Password", "Keterangan", "Jumlah Foto Admin"];
+  "User / Email", "Password", "Keterangan", "Jumlah Foto Admin",
+  "Link Foto Admin (berlaku 7 hari)"];
 async function barisExcelLokasi() {
   const villas = semuaVilla().filter((v) => v.asli)
     .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
@@ -3811,6 +3812,12 @@ async function barisExcelLokasi() {
       const hasil = await api("ambil-catatan-rahasia", { villaId: v.id });
       rahasia = parseCatatanRahasia(hasil.isi || "");
     }
+    let linkFoto = "";
+    if (v.jumlahFotoAdmin > 0) {
+      const hasilFoto = await api("ambil-foto-admin",
+        { villaId: v.id, masaHari: 7 });
+      linkFoto = hasilFoto.foto.map((f) => f.url).join("\n");
+    }
     baris.push([v.id, v.nama, v.area || "", v.owner || "",
       labelSistem(v) || v.kategoriKamera || "",
       v.detailAlat?.perangkat || "", v.detailAlat?.penyimpanan || "",
@@ -3819,7 +3826,7 @@ async function barisExcelLokasi() {
       v.jumlahKamera || (v.daftarKamera || []).length,
       (v.daftarKamera || []).join(", "),
       rahasia.user, rahasia.pass, rahasia.keterangan,
-      v.jumlahFotoAdmin || 0]);
+      v.jumlahFotoAdmin || 0, linkFoto]);
   }
   return baris;
 }
@@ -3874,9 +3881,12 @@ tr:nth-child(even) td { background: #f4f8fb; }
 </style></head><body>
 <h1>Data Lokasi CCTV — GTG COMPUTER</h1>
 <p>Dicetak ${new Date().toLocaleString("id-ID")} · ${baris.length} lokasi ·
-Dokumen admin, berisi password. Jangan kirim ke owner.</p>
+Dokumen admin, berisi password. Link foto berlaku 7 hari sejak export. Jangan kirim ke owner.</p>
 <table><thead><tr>${KOLOM_EXCEL_LOKASI.map((k) => `<th>${esc(k)}</th>`).join("")}</tr></thead>
-<tbody>${baris.map((r) => `<tr>${r.map((c) => `<td>${esc(String(c ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>
+<tbody>${baris.map((r) => `<tr>${r.map((c, i) => i === r.length - 1 && c
+  ? `<td>${String(c).split("\n").map((url, n) =>
+      `<a href="${esc(url)}" target="_blank" rel="noopener">Foto ${n + 1}</a>`).join("<br>")}</td>`
+  : `<td>${esc(String(c ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>
 <script>window.onload = () => window.print();<\/script>
 </body></html>`);
     w.document.close();
