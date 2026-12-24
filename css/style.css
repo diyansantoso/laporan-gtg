@@ -2151,3 +2151,21 @@ body.sidebar-ciut .menu-ciutkan{position:relative}
 }
 .modal-lihat-kepala strong { color: var(--navy); font-size: 20px; }
 .modal-lihat-kartu label { display: grid; gap: 6px; font-weight: 700; color: var(--navy); }
+
+.foto-admin-box { display: grid; gap: 10px; padding-top: 6px;
+  border-top: 1px solid var(--garis); }
+.foto-admin-box > strong { color: var(--navy); font-size: 17px; }
+.galeri-foto-admin {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+}
+.foto-admin-item { margin: 0; display: grid; gap: 6px; }
+.foto-admin-item img {
+  width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+  border-radius: 14px; border: 1px solid var(--garis); display: block;
+}
+.foto-admin-item figcaption {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 8px; font-size: 13px; color: var(--teks-lembut); word-break: break-word;
+}
+.unggah-foto-admin { justify-self: start; cursor: pointer; }

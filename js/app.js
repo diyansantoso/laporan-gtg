@@ -3615,11 +3615,80 @@ async function lihatDataLokasiAdmin(villaId, tombol) {
         placeholder="Belum diisi">${esc(data.keterangan)}</textarea>
     </span></label>
     <p id="vPesanRahasia" class="catatan-kecil" role="status"></p>
-    <p class="catatan-kecil">Hanya untuk dilihat dan disalin. Untuk mengubah,
-      gunakan tombol Edit.</p>
+    <div class="foto-admin-box">
+      <strong>Foto Admin</strong>
+      <small>Foto khusus admin untuk lokasi ini, tidak tampil ke owner/laporan.
+        Bisa beberapa foto, maksimal 12.</small>
+      <div id="galeriFotoAdmin" class="galeri-foto-admin">
+        <p class="catatan-kecil">Memuat foto admin…</p></div>
+      <label class="tombol kecil utama unggah-foto-admin">+ Tambah Foto Admin
+        <input type="file" accept="image/*" multiple hidden
+          onchange="unggahFotoAdmin('${v.id}', this)"></label>
+      <p id="pesanFotoAdmin" class="catatan-kecil" role="status"></p>
+    </div>
+    <p class="catatan-kecil">Catatan di atas hanya untuk dilihat dan disalin.
+      Untuk mengubahnya, gunakan tombol Edit.</p>
   </div>`;
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.remove(); });
   document.body.appendChild(modal);
+  muatFotoAdmin(villaId);
+}
+async function muatFotoAdmin(villaId) {
+  const wadah = document.getElementById("galeriFotoAdmin");
+  if (!wadah) return;
+  try {
+    const hasil = await api("ambil-foto-admin", { villaId });
+    wadah.innerHTML = hasil.foto.length ? hasil.foto.map((f) => `
+      <figure class="foto-admin-item">
+        <a href="${esc(f.url)}" target="_blank" rel="noopener">
+          <img src="${esc(f.url)}" alt="${esc(f.nama || "Foto admin")}" loading="lazy"></a>
+        <figcaption>${esc(f.nama || "Foto admin")}
+          <button type="button" class="tombol kecil bahaya"
+            onclick="hapusFotoAdmin('${villaId}', '${esc(f.path)}', this)">Hapus</button>
+        </figcaption>
+      </figure>`).join("")
+      : `<p class="catatan-kecil">Belum ada foto admin untuk lokasi ini.</p>`;
+  } catch (e) {
+    wadah.innerHTML = `<p class="catatan-kecil">Gagal memuat foto admin: ${esc(e.message)}</p>`;
+  }
+}
+async function unggahFotoAdmin(villaId, input) {
+  const pesan = document.getElementById("pesanFotoAdmin");
+  const files = [...(input.files || [])];
+  if (!files.length) return;
+  let berhasil = 0;
+  for (const file of files) {
+    try {
+      if (pesan) pesan.textContent = `Mengunggah ${file.name}…`;
+      const hasilKompres = await kompresFoto(file);
+      const dataBase64 = await new Promise((berhasilBaca, gagalBaca) => {
+        const r = new FileReader();
+        r.onload = () => berhasilBaca(String(r.result).split(",")[1] || "");
+        r.onerror = gagalBaca;
+        r.readAsDataURL(hasilKompres.blob);
+      });
+      const hasil = await api("unggah-foto-admin",
+        { villaId, nama: file.name, mime: hasilKompres.mime, dataBase64 });
+      berhasil++;
+      if (pesan) pesan.textContent = hasil.pesan || "Foto admin tersimpan.";
+    } catch (e) {
+      if (pesan) pesan.textContent = `Foto ${file.name} gagal: ${e.message}`;
+    }
+  }
+  input.value = "";
+  if (berhasil) await muatFotoAdmin(villaId);
+}
+async function hapusFotoAdmin(villaId, path, tombol) {
+  if (!confirm("Hapus foto admin ini? Foto hanya untuk admin dan akan hilang permanen."))
+    return;
+  const pesan = document.getElementById("pesanFotoAdmin");
+  try {
+    const hasil = await api("hapus-foto-admin", { villaId, path });
+    if (pesan) pesan.textContent = hasil.pesan || "Foto admin terhapus.";
+    await muatFotoAdmin(villaId);
+  } catch (e) {
+    if (pesan) pesan.textContent = "Gagal menghapus foto admin: " + e.message;
+  }
 }
 function metaVillaAdmin(v) {
   const jumlah = v.jumlahKamera || (v.daftarKamera || []).length;

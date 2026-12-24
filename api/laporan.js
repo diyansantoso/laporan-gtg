@@ -593,6 +593,31 @@ async function bacaCatatanRahasia() {
     : { peta: {}, terbaca: false };
 }
 
+
+/* ---------- Foto Admin per lokasi (hanya admin) ----------
+   Foto pribadi teknisi per lokasi, BUKAN foto bukti laporan:
+   tidak pernah dikirim ke owner/tamu dan tidak tampil di laporan.
+   File di bucket privat laporan-foto folder admin/<villaId>/,
+   daftar file di app_settings laporan_foto_admin_lokasi. */
+const KUNCI_FOTO_ADMIN = "laporan_foto_admin_lokasi";
+const FOTO_ADMIN_MAKS = 12;
+async function bacaFotoAdmin() {
+  const { nilai, terbaca } = await bacaSettingJSON(KUNCI_FOTO_ADMIN);
+  if (!terbaca) return { peta: {}, terbaca: false };
+  const peta = {};
+  if (nilai && typeof nilai === "object" && !Array.isArray(nilai)) {
+    for (const [villaId, daftar] of Object.entries(nilai)) {
+      if (Array.isArray(daftar)) peta[villaId] = daftar
+        .filter((f) => f && typeof f.path === "string" &&
+          f.path.startsWith("admin/" + villaId + "/"))
+        .slice(0, FOTO_ADMIN_MAKS)
+        .map((f) => ({ path: f.path, nama: teksBersih(f.nama, 160),
+          diubah: teksBersih(f.diubah, 40) }));
+    }
+  }
+  return { peta, terbaca: true };
+}
+
 /* ---------- Data Owner + detail alat lokasi ----------
    Menu admin Data Owner: owner dibuat DULU (nama, WhatsApp, catatan
    admin, kode owner), baru lokasi memilih owner dari daftar, jadi
@@ -1818,6 +1843,73 @@ async function handlerLaporan(req, res) {
         pesan: isi
           ? `Catatan rahasia admin lokasi ${villa.nama} tersimpan terenkripsi, hanya admin yang bisa melihatnya.`
           : `Catatan rahasia admin lokasi ${villa.nama} sudah dihapus.` });
+    }
+
+
+    /* --- Admin: foto khusus admin per lokasi --- */
+    if (aksi === "ambil-foto-admin" || aksi === "unggah-foto-admin" ||
+        aksi === "hapus-foto-admin") {
+      if (!wajibAdmin()) return;
+      const villaId = String(body.villaId || "");
+      const [villa] = await rest(
+        `laporan_villa?select=id,nama&id=eq.${encodeURIComponent(villaId)}`);
+      if (!villa) return kirim(res, 404, { ok: false,
+        pesan: "Data lokasi tidak ditemukan." });
+      const info = await bacaFotoAdmin();
+      if (!info.terbaca) return kirim(res, 503, { ok: false,
+        pesan: "Penyimpanan foto admin belum siap." });
+      const daftar = info.peta[villaId] || [];
+      if (aksi === "ambil-foto-admin") {
+        const foto = await Promise.all(daftar.map(async (f) => ({
+          path: f.path, nama: f.nama, diubah: f.diubah,
+          url: await urlFotoBertanda(f.path) })));
+        return kirim(res, 200, { ok: true, foto: foto.filter((f) => f.url),
+          maks: FOTO_ADMIN_MAKS });
+      }
+      if (aksi === "hapus-foto-admin") {
+        const path = String(body.path || "");
+        if (!daftar.some((f) => f.path === path))
+          return kirim(res, 404, { ok: false, pesan: "Foto admin tidak ditemukan." });
+        await hapusObjekStorage(BUCKET_FOTO, [path]);
+        info.peta[villaId] = daftar.filter((f) => f.path !== path);
+        await simpanSettingJSON(KUNCI_FOTO_ADMIN, info.peta);
+        return kirim(res, 200, { ok: true,
+          pesan: "Foto admin terhapus.", jumlahFoto: info.peta[villaId].length });
+      }
+      const { dataBase64, mime, nama } = body;
+      if (!dataBase64) return kirim(res, 400, { ok: false,
+        pesan: "Pilih foto dulu." });
+      if (!["image/jpeg", "image/png", "image/webp"].includes(mime || "image/jpeg"))
+        return kirim(res, 400, { ok: false,
+          pesan: "Format foto tidak didukung. Pakai JPG, PNG, atau WebP." });
+      if (daftar.length >= FOTO_ADMIN_MAKS) return kirim(res, 400,
+        { ok: false, pesan: `Foto admin lokasi ini sudah ${daftar.length} foto (maksimal ${FOTO_ADMIN_MAKS}).` });
+      const isiFoto = Buffer.from(dataBase64, "base64");
+      if (!isiFoto.length || isiFoto.length > 5 * 1024 * 1024)
+        return kirim(res, 400, { ok: false,
+          pesan: "Foto kosong atau terlalu besar sesudah kompresi (maksimal 5 MB per foto)." });
+      const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+      const sidik = sha256(isiFoto).toString("hex").slice(0, 32);
+      const path = `admin/${villaId}/${sidik}.${ext}`;
+      if (daftar.some((f) => f.path === path))
+        return kirim(res, 200, { ok: true, sudahAda: true,
+          pesan: "Foto yang sama sudah ada.", jumlahFoto: daftar.length });
+      await pastikanBucketFoto();
+      const resp = await fetch(
+        `${SUPABASE_URL}/storage/v1/object/${BUCKET_FOTO}/${path}`, {
+          method: "POST",
+          headers: { apikey: SERVICE_KEY,
+            Authorization: "Bearer " + SERVICE_KEY,
+            "Content-Type": mime || "image/jpeg", "x-upsert": "true" },
+          body: isiFoto });
+      if (!resp.ok) throw new Error("Unggah foto admin gagal: " + (await resp.text()));
+      daftar.push({ path, nama: teksBersih(nama, 160) || "Foto admin",
+        diubah: new Date().toISOString() });
+      info.peta[villaId] = daftar;
+      await simpanSettingJSON(KUNCI_FOTO_ADMIN, info.peta);
+      return kirim(res, 200, { ok: true,
+        pesan: "Foto admin tersimpan, hanya admin yang bisa melihatnya.",
+        jumlahFoto: daftar.length });
     }
 
     /* --- Admin: Data Owner (owner + kode dibuat dulu) ---
