@@ -3482,8 +3482,8 @@ function formVilla(villaEdit) {
           <span class="field-copy">
             <button type="button" class="tombol-copy" title="Copy Keterangan"
               aria-label="Copy Keterangan" onclick="copyFieldRahasia('vRahasiaKet', this)">⧉</button>
-            <input id="vRahasiaKet" type="text" maxlength="500" autocomplete="off"
-              placeholder="Contoh: Akun Ezviz owner / DVR ruang server">
+            <textarea id="vRahasiaKet" rows="3" maxlength="2000" autocomplete="off"
+              placeholder="Contoh: Akun Ezviz owner / DVR ruang server&#10;Baris berikutnya boleh ditambah ke bawah."></textarea>
           </span></label>
         <p class="aksi-baris aksi-rahasia">
           ${villaEdit ? `<button type="button" class="tombol kecil"
