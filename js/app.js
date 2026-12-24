@@ -3702,6 +3702,17 @@ async function hapusFotoAdmin(villaId, path, tombol, wadahId = "galeriFotoAdmin"
     if (pesan) pesan.textContent = "Gagal menghapus foto admin: " + e.message;
   }
 }
+
+function labelDataAdminVilla(v) {
+  if (!v.asli) return "";
+  const label = [];
+  if (v.punyaCatatanRahasia)
+    label.push(`<span class="label-admin note" title="Sudah ada Catatan Rahasia Admin">✓ Note</span>`);
+  if (v.jumlahFotoAdmin > 0)
+    label.push(`<span class="label-admin foto" title="Sudah ada ${v.jumlahFotoAdmin} Foto Admin">▣ Foto ${v.jumlahFotoAdmin}</span>`);
+  return label.length
+    ? `<div class="label-admin-baris">${label.join("")}</div>` : "";
+}
 function metaVillaAdmin(v) {
   const jumlah = v.jumlahKamera || (v.daftarKamera || []).length;
   return `<div class="meta">
@@ -3727,7 +3738,7 @@ function daftarVillaAdmin() {
       <thead><tr><th>Lokasi</th><th>Area</th><th>Owner</th><th>Sistem CCTV</th>
         <th>Kamera</th><th>Laporan</th><th>Kondisi Terakhir</th><th>Aksi</th></tr></thead>
       <tbody>${villas.map((v) => `<tr>
-        <td class="lokasi">${esc(v.nama)}${v.asli ? "" : " (contoh)"}</td>
+        <td class="lokasi">${esc(v.nama)}${v.asli ? "" : " (contoh)"}${labelDataAdminVilla(v)}</td>
         <td>${esc(v.area)}</td>
         <td>${esc(v.owner || "-")}</td>
         <td>${esc(labelSistem(v) || "-")}</td>
@@ -3742,6 +3753,7 @@ function daftarVillaAdmin() {
         <h3>${esc(v.nama)}${v.asli ? "" : " (contoh)"}</h3>
         <div class="area">${esc(v.area)}${v.owner ? ` · Owner: ${esc(v.owner)}` : ""}</div>
         <div class="baris-status">${statusTerakhirVilla(v)}</div>
+        ${labelDataAdminVilla(v)}
         ${metaVillaAdmin(v)}
       </div>
       <div class="baris-villa-aksi">${aksiVillaAdmin(v)}</div>
@@ -3751,6 +3763,7 @@ function daftarVillaAdmin() {
       <h3>${esc(v.nama)}${v.asli ? "" : " (contoh)"}</h3>
       <div class="area">${esc(v.area)}</div>
       <div class="baris-status">${statusTerakhirVilla(v)}</div>
+      ${labelDataAdminVilla(v)}
       ${metaVillaAdmin(v)}
       ${aksiVillaAdmin(v)}
     </div>`).join("")}</section>`;

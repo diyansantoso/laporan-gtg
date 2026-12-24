@@ -2169,3 +2169,11 @@ body.sidebar-ciut .menu-ciutkan{position:relative}
   gap: 8px; font-size: 13px; color: var(--teks-lembut); word-break: break-word;
 }
 .unggah-foto-admin { justify-self: start; cursor: pointer; }
+
+.label-admin-baris { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.label-admin {
+  padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  border: 1px solid;
+}
+.label-admin.note { background: #dcf5e6; color: #116b3a; border-color: #8fd3ab; }
+.label-admin.foto { background: #e1efff; color: #175a9e; border-color: #9cc4ee; }

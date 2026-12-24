@@ -1481,6 +1481,8 @@ async function ambilData(sesi) {
   const detailInfo = await bacaDetailLokasi();
   const rahasiaInfo = sesi.peran === "admin"
     ? await bacaCatatanRahasia() : null;
+  const fotoAdminInfo = sesi.peran === "admin"
+    ? await bacaFotoAdmin() : null;
   const fotoDenganUrl = await Promise.all(foto.map(async (f) => ({
     id: f.id, cek_id: f.cek_id, keterangan: f.keterangan || "",
     url: await urlFotoBertanda(f.storage_path),
@@ -1498,7 +1500,8 @@ async function ambilData(sesi) {
     // Penanda saja untuk admin; isi catatan rahasia diambil terpisah
     // saat admin menekan Lihat/Salin. Owner tidak menerima field ini.
     ...(sesi.peran === "admin"
-      ? { punyaCatatanRahasia: !!rahasiaInfo.peta[v.id] } : {}),
+      ? { punyaCatatanRahasia: !!rahasiaInfo.peta[v.id],
+          jumlahFotoAdmin: (fotoAdminInfo.peta[v.id] || []).length } : {}),
     laporan: cek.filter((c) => c.villa_id === v.id).map((c) => {
       const items = item.filter((i) => i.cek_id === c.id);
       const sistem = (jenis, nilaiBawaan) => {
