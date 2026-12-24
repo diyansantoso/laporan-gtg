@@ -3864,10 +3864,13 @@ async function exportPdfLokasi(tombol) {
     return;
   const selesai = mulaiProses("export-pdf-lokasi", tombol, "Menyiapkan…");
   if (!selesai) return;
+  // Jendela PDF dibuka SEBELUM mengambil data: sesudah await,
+  // browser menganggapnya bukan klik pengguna dan memblokir popup.
+  const w = window.open("", "_blank");
+  if (!w) { selesai(); alert("Export PDF gagal: popup diblokir browser. Izinkan popup untuk situs ini, lalu coba lagi."); return; }
+  w.document.write("<p style='font-family:Arial,sans-serif'>Menyiapkan PDF Data Lokasi…</p>");
   try {
     const baris = await barisExcelLokasi();
-    const w = window.open("", "_blank");
-    if (!w) throw new Error("Popup diblokir browser. Izinkan popup untuk situs ini.");
     w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
 <title>Data Lokasi GTG COMPUTER</title><style>
 @page { size: A4 landscape; margin: 10mm; }
@@ -3887,10 +3890,14 @@ Dokumen admin, berisi password. Link foto berlaku 7 hari sejak export. Jangan ki
   ? `<td>${String(c).split("\n").map((url, n) =>
       `<a href="${esc(url)}" target="_blank" rel="noopener">Foto ${n + 1}</a>`).join("<br>")}</td>`
   : `<td>${esc(String(c ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>
-<script>window.onload = () => window.print();<\/script>
 </body></html>`);
     w.document.close();
-  } catch (e) { alert("Export PDF gagal: " + e.message); }
+    w.focus();
+    setTimeout(() => { try { w.print(); } catch {} }, 400);
+  } catch (e) {
+    try { w.close(); } catch {}
+    alert("Export PDF gagal: " + e.message);
+  }
   finally { selesai(); }
 }
 function parseCsvExcel(teks) {
