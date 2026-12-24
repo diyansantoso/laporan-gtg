@@ -2129,3 +2129,10 @@ body.sidebar-ciut .menu-ciutkan{position:relative}
  .alat-riwayat-owner.buka{display:grid}
 }
 @media(prefers-reduced-motion:reduce){.shortcut-saringan-panah{transition:none}}
+
+.status-rahasia {
+  justify-self: start; padding: 8px 14px; border-radius: 999px;
+  font-weight: 800; font-size: 14px;
+}
+.status-rahasia.ada { background: #dcf5e6; color: #116b3a; border: 1px solid #8fd3ab; }
+.status-rahasia.kosong { background: #f1f4f7; color: #66788a; border: 1px solid var(--garis); }

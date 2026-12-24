@@ -3458,10 +3458,12 @@ function formVilla(villaEdit) {
         <small>Note pribadi teknisi untuk lokasi ini. Jangan isi password di sini; password masuk field Catatan Rahasia Admin di bawah.</small></label>
       <div class="catatan-rahasia-box">
         <strong>Catatan Rahasia Admin</strong>
+        <span id="vStatusRahasia" class="status-rahasia ${v.punyaCatatanRahasia ? "ada" : "kosong"}">${v.punyaCatatanRahasia
+          ? "● ADA DATA TERSIMPAN — klik Lihat untuk membuka"
+          : "○ BELUM ADA DATA — isi lalu Simpan Catatan"}</span>
         <small>Hanya admin yang bisa melihat, tersimpan terenkripsi di server,
-          tidak pernah tampil ke owner/laporan. ${v.punyaCatatanRahasia
-            ? "Sudah ada catatan tersimpan untuk lokasi ini. Klik Lihat untuk membukanya."
-            : "Belum ada catatan tersimpan untuk lokasi ini."}</small>
+          tidak pernah tampil ke owner/laporan. Field kosong di bawah bukan
+          berarti data hilang; isi sengaja disembunyikan sampai Lihat ditekan.</small>
         <label>User / Email
           <span class="field-copy">
             <button type="button" class="tombol-copy" title="Copy User / Email"
@@ -4077,6 +4079,13 @@ async function lihatCatatanRahasia(villaId, tombol) {
     document.getElementById("vRahasiaPass").value = data.pass;
     document.getElementById("vRahasiaKet").value = data.keterangan;
     tandaiCatatanRahasiaDimuat();
+    const status = document.getElementById("vStatusRahasia");
+    if (status) {
+      status.className = "status-rahasia " + (hasil.ada ? "ada" : "kosong");
+      status.textContent = hasil.ada
+        ? "● ADA DATA TERSIMPAN — sedang terbuka"
+        : "○ BELUM ADA DATA — isi lalu Simpan Catatan";
+    }
     if (pesan) pesan.textContent = hasil.ada
       ? "Catatan tersimpan terbuka. Klik Sembunyikan sesudah selesai."
       : "Belum ada catatan tersimpan untuk lokasi ini. Isi lalu Simpan Catatan.";
@@ -4096,6 +4105,11 @@ async function simpanCatatanRahasiaSaja(villaId, tombol) {
     }
     const hasil = await api("simpan-catatan-rahasia", { villaId, isi });
     tandaiCatatanRahasiaDimuat();
+    const status = document.getElementById("vStatusRahasia");
+    if (status) {
+      status.className = "status-rahasia ada";
+      status.textContent = "● ADA DATA TERSIMPAN — baru saja disimpan";
+    }
     if (pesan) pesan.textContent = "Catatan admin tersimpan terenkripsi. " + (hasil.pesan || "");
   } catch (e) {
     if (pesan) pesan.textContent = "Gagal menyimpan catatan admin: " + e.message;
