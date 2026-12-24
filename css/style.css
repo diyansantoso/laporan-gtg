@@ -2136,3 +2136,18 @@ body.sidebar-ciut .menu-ciutkan{position:relative}
 }
 .status-rahasia.ada { background: #dcf5e6; color: #116b3a; border: 1px solid #8fd3ab; }
 .status-rahasia.kosong { background: #f1f4f7; color: #66788a; border: 1px solid var(--garis); }
+
+.modal-lihat-lokasi {
+  position: fixed; inset: 0; z-index: 120; display: grid; place-items: center;
+  padding: 18px; background: rgba(6, 42, 74, .55);
+}
+.modal-lihat-kartu {
+  width: min(560px, 100%); max-height: 92vh; overflow: auto;
+  display: grid; gap: 14px; padding: 24px; background: #fff;
+  border-radius: 20px; box-shadow: 0 24px 60px rgba(6, 42, 74, .3);
+}
+.modal-lihat-kepala {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+}
+.modal-lihat-kepala strong { color: var(--navy); font-size: 20px; }
+.modal-lihat-kartu label { display: grid; gap: 6px; font-weight: 700; color: var(--navy); }

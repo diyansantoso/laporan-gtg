@@ -3558,6 +3558,8 @@ function aksiVillaAdmin(v) {
     <p class="catatan-kecil">Data contoh tidak bisa diedit/dihapus.
       Daftarkan lokasi asli lewat tombol + Tambah Lokasi.</p>`;
   return `<p class="aksi-baris aksi-villa">
+      <button class="tombol kecil" type="button"
+        onclick="lihatDataLokasiAdmin('${v.id}', this)">Lihat</button>
       <a class="tombol kecil" href="#/admin/villa/${v.id}">Edit</a>
       <button class="tombol kecil" type="button"
         onclick="tampilKodeOwner('${esc(dataOwnerServer.find((o) => o.nama === v.owner)?.id || "")}', this, 'kode-${v.id}')">Kode Owner</button>
@@ -3566,6 +3568,58 @@ function aksiVillaAdmin(v) {
         onclick="bukaHapusVilla('${v.id}')">Hapus</button></p>
     <p class="catatan-kecil kode-owner-hasil" id="kode-${v.id}"></p>
     <div id="hapus-${v.id}"></div>`;
+}
+
+/* Lihat Data Lokasi (admin, hanya baca): info lokasi + Catatan
+   Rahasia Admin dengan tombol copy per field, tanpa mode edit. */
+async function lihatDataLokasiAdmin(villaId, tombol) {
+  const v = semuaVilla().find((x) => x.id === villaId);
+  if (!v) return;
+  const selesai = mulaiProses("lihat-lokasi-" + villaId, tombol, "Membuka…");
+  if (!selesai) return;
+  let data = { user: "", pass: "", keterangan: "" }, ada = false, gagal = "";
+  try {
+    const hasil = await api("ambil-catatan-rahasia", { villaId });
+    ada = !!hasil.ada;
+    data = parseCatatanRahasia(hasil.isi || "");
+  } catch (e) { gagal = e.message; }
+  finally { selesai(); }
+  document.getElementById("modalLihatLokasi")?.remove();
+  const baris = (label, id, nilai, tipe) => `
+    <label>${label}<span class="field-copy">
+      <button type="button" class="tombol-copy" title="Copy ${label}"
+        aria-label="Copy ${label}" onclick="copyFieldRahasia('${id}', this)">⧉</button>
+      <input id="${id}" type="${tipe}" readonly value="${esc(nilai)}"
+        placeholder="Belum diisi">
+      ${tipe === "password" ? `<button type="button" class="tombol kecil"
+        onclick="lihatPasswordRahasia(this)">Lihat</button>` : ""}
+    </span></label>`;
+  const modal = document.createElement("div");
+  modal.id = "modalLihatLokasi";
+  modal.className = "modal-lihat-lokasi";
+  modal.innerHTML = `<div class="modal-lihat-kartu" role="dialog" aria-modal="true">
+    <div class="modal-lihat-kepala"><strong>${esc(v.nama)}</strong>
+      <button type="button" class="tombol kecil"
+        onclick="document.getElementById('modalLihatLokasi').remove()">Tutup</button></div>
+    <p class="catatan-kecil">${esc(v.area || "")} · Owner: ${esc(v.owner || "-")} ·
+      ${esc(labelSistem(v) || "")}</p>
+    <span class="status-rahasia ${ada ? "ada" : "kosong"}">${gagal
+      ? "Gagal membuka catatan: " + esc(gagal)
+      : ada ? "● ADA DATA TERSIMPAN" : "○ BELUM ADA DATA"}</span>
+    ${baris("User / Email", "lihatRahasiaUser", data.user, "text")}
+    ${baris("Password", "lihatRahasiaPass", data.pass, "password")}
+    <label>Keterangan<span class="field-copy">
+      <button type="button" class="tombol-copy" title="Copy Keterangan"
+        aria-label="Copy Keterangan" onclick="copyFieldRahasia('lihatRahasiaKet', this)">⧉</button>
+      <textarea id="lihatRahasiaKet" rows="4" readonly
+        placeholder="Belum diisi">${esc(data.keterangan)}</textarea>
+    </span></label>
+    <p id="vPesanRahasia" class="catatan-kecil" role="status"></p>
+    <p class="catatan-kecil">Hanya untuk dilihat dan disalin. Untuk mengubah,
+      gunakan tombol Edit.</p>
+  </div>`;
+  modal.addEventListener("click", (e) => { if (e.target === modal) modal.remove(); });
+  document.body.appendChild(modal);
 }
 function metaVillaAdmin(v) {
   const jumlah = v.jumlahKamera || (v.daftarKamera || []).length;
@@ -4062,7 +4116,8 @@ async function copyFieldRahasia(id, tombol) {
   }
 }
 function lihatPasswordRahasia(tombol) {
-  const el = document.getElementById("vRahasiaPass");
+  const el = tombol.closest(".field-copy")?.querySelector("input") ||
+    document.getElementById("vRahasiaPass");
   if (!el) return;
   const tampil = el.type === "password";
   el.type = tampil ? "text" : "password";
