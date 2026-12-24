@@ -5445,5 +5445,10 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") { tutupMen
 try { if (localStorage.getItem("laporanGtgSidebarCiut") === "1") document.body.classList.add("sidebar-ciut"); } catch (e) {}
 gambarTombolCiutkan();
 // Muat sesi + data asli dulu, baru tampilkan halaman.
-isi.innerHTML = "<p class=\"pengantar\">Memuat halaman laporan CCTV\u2026</p>";
+isi.innerHTML = `<section class="kartu-form memuat-awal" role="status">
+  <span class="spinner-muat" aria-hidden="true"></span>
+  <div><strong>Memuat halaman laporan CCTV…</strong>
+  <p class="catatan-kecil">Mengambil sesi dan data lokasi dari server.
+    Biasanya beberapa detik; bila lebih dari 15 detik, periksa internet
+    lalu muat ulang.</p></div></section>`;
 muatServer().then(arahkan);
