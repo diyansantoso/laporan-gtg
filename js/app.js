@@ -3487,6 +3487,18 @@ function formVilla(villaEdit) {
             <textarea id="vRahasiaKet" rows="3" maxlength="2000" autocomplete="off"
               placeholder="Contoh: Akun Ezviz owner / DVR ruang server&#10;Baris berikutnya boleh ditambah ke bawah."></textarea>
           </span></label>
+        <div class="foto-admin-box">
+          <strong>Foto Admin (di bawah Keterangan)</strong>
+          <small>Foto khusus admin untuk lokasi ini, beberapa foto, maksimal 12.
+            Tidak tampil ke owner/laporan.</small>
+          ${villaEdit ? `<div id="galeriFotoAdminForm" class="galeri-foto-admin">
+              <p class="catatan-kecil">Memuat foto admin…</p></div>
+            <label class="tombol kecil utama unggah-foto-admin">+ Tambah Foto Admin
+              <input type="file" accept="image/*" multiple hidden
+                onchange="unggahFotoAdmin('${villaEdit.id}', this, 'galeriFotoAdminForm', 'pesanFotoAdminForm')"></label>
+            <p id="pesanFotoAdminForm" class="catatan-kecil" role="status"></p>`
+          : `<p class="catatan-kecil">Simpan Data Lokasi dulu, sesudah itu foto admin bisa ditambahkan di sini.</p>`}
+        </div>
         <p class="aksi-baris aksi-rahasia">
           ${villaEdit ? `<button type="button" class="tombol kecil"
             onclick="lihatCatatanRahasia('${villaEdit.id}', this)">Lihat</button>
@@ -3633,8 +3645,8 @@ async function lihatDataLokasiAdmin(villaId, tombol) {
   document.body.appendChild(modal);
   muatFotoAdmin(villaId);
 }
-async function muatFotoAdmin(villaId) {
-  const wadah = document.getElementById("galeriFotoAdmin");
+async function muatFotoAdmin(villaId, wadahId = "galeriFotoAdmin", pesanId = "pesanFotoAdmin") {
+  const wadah = document.getElementById(wadahId);
   if (!wadah) return;
   try {
     const hasil = await api("ambil-foto-admin", { villaId });
@@ -3644,7 +3656,7 @@ async function muatFotoAdmin(villaId) {
           <img src="${esc(f.url)}" alt="${esc(f.nama || "Foto admin")}" loading="lazy"></a>
         <figcaption>${esc(f.nama || "Foto admin")}
           <button type="button" class="tombol kecil bahaya"
-            onclick="hapusFotoAdmin('${villaId}', '${esc(f.path)}', this)">Hapus</button>
+            onclick="hapusFotoAdmin('${villaId}', '${esc(f.path)}', this, '${wadahId}', '${pesanId}')">Hapus</button>
         </figcaption>
       </figure>`).join("")
       : `<p class="catatan-kecil">Belum ada foto admin untuk lokasi ini.</p>`;
@@ -3652,8 +3664,8 @@ async function muatFotoAdmin(villaId) {
     wadah.innerHTML = `<p class="catatan-kecil">Gagal memuat foto admin: ${esc(e.message)}</p>`;
   }
 }
-async function unggahFotoAdmin(villaId, input) {
-  const pesan = document.getElementById("pesanFotoAdmin");
+async function unggahFotoAdmin(villaId, input, wadahId = "galeriFotoAdmin", pesanId = "pesanFotoAdmin") {
+  const pesan = document.getElementById(pesanId);
   const files = [...(input.files || [])];
   if (!files.length) return;
   let berhasil = 0;
@@ -3676,16 +3688,16 @@ async function unggahFotoAdmin(villaId, input) {
     }
   }
   input.value = "";
-  if (berhasil) await muatFotoAdmin(villaId);
+  if (berhasil) await muatFotoAdmin(villaId, wadahId, pesanId);
 }
-async function hapusFotoAdmin(villaId, path, tombol) {
+async function hapusFotoAdmin(villaId, path, tombol, wadahId = "galeriFotoAdmin", pesanId = "pesanFotoAdmin") {
   if (!confirm("Hapus foto admin ini? Foto hanya untuk admin dan akan hilang permanen."))
     return;
-  const pesan = document.getElementById("pesanFotoAdmin");
+  const pesan = document.getElementById(pesanId);
   try {
     const hasil = await api("hapus-foto-admin", { villaId, path });
     if (pesan) pesan.textContent = hasil.pesan || "Foto admin terhapus.";
-    await muatFotoAdmin(villaId);
+    await muatFotoAdmin(villaId, wadahId, pesanId);
   } catch (e) {
     if (pesan) pesan.textContent = "Gagal menghapus foto admin: " + e.message;
   }
@@ -3827,6 +3839,7 @@ function halamanAdminEditVilla(id) {
         onclick="bukaHapusVilla('${v.id}')">Hapus Data Lokasi Permanen</button></p>
     </section>`;
   gambarNamaKamera(v.daftarKamera || []);
+  muatFotoAdmin(v.id, "galeriFotoAdminForm", "pesanFotoAdminForm");
   document.title = `Edit Data Lokasi ${v.nama} — GTG COMPUTER`;
   window.scrollTo(0, 0);
 }
