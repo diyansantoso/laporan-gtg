@@ -3456,28 +3456,48 @@ function formVilla(villaEdit) {
         <textarea id="vCatatanAdmin" rows="3" maxlength="2000"
           placeholder="Contoh: Kabel Cam 3 lewat plafon, adaptor cadangan di gudang, kunjungan berikutnya bawa konektor BNC.">${esc(v.detailAlat?.catatanAdmin || "")}</textarea>
         <small>Note pribadi teknisi untuk lokasi ini. Jangan isi password di sini; password masuk field Catatan Rahasia Admin di bawah.</small></label>
-      <label>Catatan Rahasia Admin (Username &amp; Password)
-        <textarea id="vCatatanRahasia" class="catatan-rahasia tersembunyi"
-          rows="3" maxlength="2000" autocomplete="off" spellcheck="false"
-          data-ada="${v.punyaCatatanRahasia ? "1" : ""}"
-          placeholder="${v.punyaCatatanRahasia
-            ? "Sudah tersimpan terenkripsi. Klik Lihat untuk membuka, atau tulis catatan baru untuk menggantinya."
-            : "Contoh: DVR username admin / password ... ; aplikasi Ezviz username ... / password ..."}"></textarea>
+      <div class="catatan-rahasia-box">
+        <strong>Catatan Rahasia Admin</strong>
         <small>Hanya admin yang bisa melihat, tersimpan terenkripsi di server,
-          tidak pernah tampil ke owner/laporan. Jangan bagikan isi catatan ini
-          ke siapa pun. Kosongkan lalu Simpan untuk menghapus catatan lama
-          hanya bila tombol Hapus Catatan ditekan.</small></label>
-      <p class="aksi-baris aksi-rahasia">
-        ${villaEdit ? `<button type="button" class="tombol kecil"
-          onclick="lihatCatatanRahasia('${villaEdit.id}', this)">Lihat</button>
-        <button type="button" class="tombol kecil"
-          onclick="salinCatatanRahasia('${villaEdit.id}', this)">Salin</button>
-        <button type="button" class="tombol kecil"
-          onclick="sembunyikanCatatanRahasia(this)">Sembunyikan</button>
-        <button type="button" class="tombol kecil"
-          onclick="hapusCatatanRahasiaForm(this)">Hapus Catatan</button>` : ""}
-        <span id="vPesanRahasia" class="catatan-kecil" role="status"></span>
-      </p>
+          tidak pernah tampil ke owner/laporan. ${v.punyaCatatanRahasia
+            ? "Sudah ada catatan tersimpan untuk lokasi ini. Klik Lihat untuk membukanya."
+            : "Belum ada catatan tersimpan untuk lokasi ini."}</small>
+        <label>User / Email
+          <span class="field-copy">
+            <button type="button" class="tombol-copy" title="Copy User / Email"
+              aria-label="Copy User / Email" onclick="copyFieldRahasia('vRahasiaUser', this)">⧉</button>
+            <input id="vRahasiaUser" type="text" maxlength="300" autocomplete="off"
+              spellcheck="false" placeholder="Contoh: admin / email akun Ezviz">
+          </span></label>
+        <label>Password
+          <span class="field-copy">
+            <button type="button" class="tombol-copy" title="Copy Password"
+              aria-label="Copy Password" onclick="copyFieldRahasia('vRahasiaPass', this)">⧉</button>
+            <input id="vRahasiaPass" type="password" maxlength="300" autocomplete="off"
+              spellcheck="false" placeholder="Password akun / DVR">
+            <button type="button" class="tombol kecil"
+              onclick="lihatPasswordRahasia(this)">Lihat</button>
+          </span></label>
+        <label>Keterangan
+          <span class="field-copy">
+            <button type="button" class="tombol-copy" title="Copy Keterangan"
+              aria-label="Copy Keterangan" onclick="copyFieldRahasia('vRahasiaKet', this)">⧉</button>
+            <input id="vRahasiaKet" type="text" maxlength="500" autocomplete="off"
+              placeholder="Contoh: Akun Ezviz owner / DVR ruang server">
+          </span></label>
+        <p class="aksi-baris aksi-rahasia">
+          ${villaEdit ? `<button type="button" class="tombol kecil"
+            onclick="lihatCatatanRahasia('${villaEdit.id}', this)">Lihat</button>
+          <button type="button" class="tombol kecil"
+            onclick="sembunyikanCatatanRahasia(this)">Sembunyikan</button>
+          <button type="button" class="tombol kecil utama"
+            onclick="simpanCatatanRahasiaSaja('${villaEdit.id}', this)">Simpan Catatan</button>
+          <button type="button" class="tombol kecil"
+            onclick="hapusCatatanRahasiaForm(this)">Hapus Catatan</button>` :
+          `<small>Catatan ini ikut tersimpan saat Simpan Data Lokasi ditekan.</small>`}
+          <span id="vPesanRahasia" class="catatan-kecil" role="status"></span>
+        </p>
+      </div>
       <h2>Jenis Sistem CCTV yang Terpasang di Lokasi</h2>
       <p class="pengantar">Nama dan keterangan ketiga jenis ini bisa diubah sendiri:
         <a href="#/admin/kategori-cctv">Atur Jenis Sistem CCTV</a>. Nama baru tampil
@@ -4004,67 +4024,105 @@ async function hapusOwnerAdmin(id, tombol) {
 /* Catatan Rahasia Admin: isi hanya diambil dari server saat admin
    menekan Lihat/Salin, tidak ikut data halaman. Sembunyikan
    mengosongkan field lagi supaya tidak tertinggal di layar. */
+function parseCatatanRahasia(isi) {
+  try {
+    const o = JSON.parse(isi || "");
+    if (o && typeof o === "object")
+      return { user: o.user || "", pass: o.pass || "", keterangan: o.keterangan || "" };
+  } catch (e) {}
+  return { user: "", pass: "", keterangan: isi || "" };
+}
+function isiCatatanRahasiaForm() {
+  const user = document.getElementById("vRahasiaUser")?.value.trim() || "";
+  const pass = document.getElementById("vRahasiaPass")?.value || "";
+  const keterangan = document.getElementById("vRahasiaKet")?.value.trim() || "";
+  if (!user && !pass && !keterangan) return "";
+  return JSON.stringify({ user, pass, keterangan });
+}
+function tandaiCatatanRahasiaDimuat() {
+  const box = document.querySelector(".catatan-rahasia-box");
+  if (box) { box.dataset.dimuat = "1"; box.dataset.hapus = ""; }
+}
+async function copyFieldRahasia(id, tombol) {
+  const el = document.getElementById(id);
+  const pesan = document.getElementById("vPesanRahasia");
+  if (!el || !el.value) {
+    if (pesan) pesan.textContent = "Field masih kosong. Klik Lihat dulu bila catatan sudah tersimpan.";
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(el.value);
+    if (pesan) pesan.textContent = "Tersalin. Tempel hanya di tempat aman.";
+    const lama = tombol.textContent; tombol.textContent = "✓";
+    setTimeout(() => { tombol.textContent = lama; }, 1200);
+  } catch (e) {
+    if (pesan) pesan.textContent = "Gagal menyalin: " + e.message;
+  }
+}
+function lihatPasswordRahasia(tombol) {
+  const el = document.getElementById("vRahasiaPass");
+  if (!el) return;
+  const tampil = el.type === "password";
+  el.type = tampil ? "text" : "password";
+  tombol.textContent = tampil ? "Sembunyikan" : "Lihat";
+}
 async function lihatCatatanRahasia(villaId, tombol) {
   const selesai = mulaiProses("catatan-rahasia-lihat", tombol, "Membuka…");
   if (!selesai) return;
   const pesan = document.getElementById("vPesanRahasia");
   try {
     const hasil = await api("ambil-catatan-rahasia", { villaId });
-    const el = document.getElementById("vCatatanRahasia");
-    el.value = hasil.isi || "";
-    el.dataset.dimuat = "1";
-    el.dataset.hapus = "";
-    el.classList.remove("tersembunyi");
+    const data = parseCatatanRahasia(hasil.isi || "");
+    document.getElementById("vRahasiaUser").value = data.user;
+    document.getElementById("vRahasiaPass").value = data.pass;
+    document.getElementById("vRahasiaKet").value = data.keterangan;
+    tandaiCatatanRahasiaDimuat();
     if (pesan) pesan.textContent = hasil.ada
-      ? "Catatan rahasia terbuka. Klik Sembunyikan sesudah selesai; jangan bagikan isinya."
-      : "Belum ada catatan rahasia untuk lokasi ini. Tulis lalu Simpan Perubahan Data Lokasi.";
+      ? "Catatan tersimpan terbuka. Klik Sembunyikan sesudah selesai."
+      : "Belum ada catatan tersimpan untuk lokasi ini. Isi lalu Simpan Catatan.";
   } catch (e) {
     if (pesan) pesan.textContent = "Gagal membuka catatan rahasia: " + e.message;
   } finally { selesai(); }
 }
-async function salinCatatanRahasia(villaId, tombol) {
-  const selesai = mulaiProses("catatan-rahasia-salin", tombol, "Menyalin…");
+async function simpanCatatanRahasiaSaja(villaId, tombol) {
+  const selesai = mulaiProses("catatan-rahasia-simpan", tombol, "Menyimpan…");
   if (!selesai) return;
   const pesan = document.getElementById("vPesanRahasia");
   try {
-    const el = document.getElementById("vCatatanRahasia");
-    let isi = el.dataset.dimuat ? el.value : "";
+    const isi = isiCatatanRahasiaForm();
     if (!isi) {
-      const hasil = await api("ambil-catatan-rahasia", { villaId });
-      isi = hasil.isi || "";
-    }
-    if (!isi) {
-      if (pesan) pesan.textContent = "Belum ada catatan rahasia untuk disalin.";
+      if (pesan) pesan.textContent = "Isi minimal satu field dulu, atau gunakan Hapus Catatan.";
       return;
     }
-    await navigator.clipboard.writeText(isi);
-    if (pesan) pesan.textContent =
-      "Catatan rahasia tersalin. Tempel hanya di tempat aman, jangan kirim ke owner/orang lain.";
+    const hasil = await api("simpan-catatan-rahasia", { villaId, isi });
+    tandaiCatatanRahasiaDimuat();
+    if (pesan) pesan.textContent = "Catatan admin tersimpan terenkripsi. " + (hasil.pesan || "");
   } catch (e) {
-    if (pesan) pesan.textContent = "Gagal menyalin catatan rahasia: " + e.message;
+    if (pesan) pesan.textContent = "Gagal menyimpan catatan admin: " + e.message;
   } finally { selesai(); }
 }
 function sembunyikanCatatanRahasia() {
-  const el = document.getElementById("vCatatanRahasia");
-  if (!el) return;
-  el.value = "";
-  el.dataset.dimuat = "";
-  el.classList.add("tersembunyi");
+  ["vRahasiaUser", "vRahasiaPass", "vRahasiaKet"].forEach((id) => {
+    const el = document.getElementById(id); if (el) el.value = "";
+  });
+  const pass = document.getElementById("vRahasiaPass");
+  if (pass) pass.type = "password";
+  const box = document.querySelector(".catatan-rahasia-box");
+  if (box) box.dataset.dimuat = "";
   const pesan = document.getElementById("vPesanRahasia");
-  if (pesan) pesan.textContent = "Catatan rahasia disembunyikan lagi.";
+  if (pesan) pesan.textContent = "Catatan disembunyikan. Data tersimpan tidak berubah.";
 }
 function hapusCatatanRahasiaForm() {
-  const el = document.getElementById("vCatatanRahasia");
-  if (!el) return;
-  if (!confirm("Hapus catatan rahasia admin lokasi ini saat Simpan ditekan? Username/password yang tersimpan akan hilang."))
+  if (!confirm("Hapus catatan rahasia admin lokasi ini saat Simpan ditekan? User/password yang tersimpan akan hilang."))
     return;
-  el.value = "";
-  el.dataset.dimuat = "";
-  el.dataset.hapus = "1";
-  el.classList.add("tersembunyi");
+  ["vRahasiaUser", "vRahasiaPass", "vRahasiaKet"].forEach((id) => {
+    const el = document.getElementById(id); if (el) el.value = "";
+  });
+  const box = document.querySelector(".catatan-rahasia-box");
+  if (box) { box.dataset.dimuat = ""; box.dataset.hapus = "1"; }
   const pesan = document.getElementById("vPesanRahasia");
   if (pesan) pesan.textContent =
-    "Catatan rahasia akan dihapus saat Simpan Perubahan Data Lokasi ditekan.";
+    "Catatan akan dihapus saat Simpan Perubahan Data Lokasi ditekan.";
 }
 // idEdit kosong = tambah lokasi baru; terisi = edit/update lokasi itu.
 async function simpanVilla(idEdit, tombol) {
@@ -4116,12 +4174,13 @@ async function simpanVilla(idEdit, tombol) {
     // Catatan rahasia disimpan terpisah terenkripsi, hanya bila admin
     // mengisinya atau menekan Hapus Catatan. Field kosong yang tidak
     // dibuka tidak mengubah catatan lama.
-    const elRahasia = document.getElementById("vCatatanRahasia");
+    const boxRahasia = document.querySelector(".catatan-rahasia-box");
+    const isiRahasia = isiCatatanRahasiaForm();
     let pesanRahasia = "";
-    if (elRahasia && (elRahasia.value.trim() || elRahasia.dataset.hapus)) {
+    if (boxRahasia && (isiRahasia || boxRahasia.dataset.hapus)) {
       try {
         const hasilRahasia = await api("simpan-catatan-rahasia",
-          { villaId: hasil.villaId, isi: elRahasia.value });
+          { villaId: hasil.villaId, isi: isiRahasia });
         pesanRahasia = hasilRahasia.pesan;
       } catch (e) {
         pesanRahasia = "Data lokasi tersimpan, tetapi catatan rahasia " +
